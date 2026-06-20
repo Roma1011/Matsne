@@ -1,0 +1,142 @@
+using System.Text.Json.Serialization;
+using TeachingStudio.Core.Obs;
+using TeachingStudio.Core.Windowing;
+
+namespace TeachingStudio.Core.Studio;
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum SourceKind { Window, Camera, Color }
+
+/// <summary>What OBS does when the exact window title is not found (values match OBS's window_capture "priority").</summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum WindowFallback
+{
+    /// <summary>Match title, otherwise any window of the same class.</summary>
+    SameClass = 0,
+    /// <summary>Title must match exactly; never fall back to another window (safest for browsers).</summary>
+    ExactTitleOnly = 1,
+    /// <summary>Match title, otherwise any window of the same executable (survives title changes).</summary>
+    SameExecutable = 2,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum SourceAdapter
+{
+    None,
+    /// <summary>Crops PowerPoint's black bars / status bar so only the slide is shown.</summary>
+    PowerPointSlideShow,
+}
+
+public sealed class ObsConnectionSettings
+{
+    public string Host { get; set; } = "127.0.0.1";
+    public int Port { get; set; } = 4455;
+    public bool AutoConnect { get; set; } = true;
+}
+
+public sealed class CanvasSettings
+{
+    public int Width { get; set; } = 1920;
+    public int Height { get; set; } = 1080;
+    public int Fps { get; set; } = 30;
+    /// <summary>OBS profile [Video] ScaleType: lanczos, bicubic, bilinear, area.</summary>
+    public string DownscaleFilter { get; set; } = "lanczos";
+    public string ColorFormat { get; set; } = "NV12";
+    public string ColorSpace { get; set; } = "709";
+    public string ColorRange { get; set; } = "Partial";
+}
+
+public sealed class CropSettings
+{
+    public int Left { get; set; }
+    public int Top { get; set; }
+    public int Right { get; set; }
+    public int Bottom { get; set; }
+    public Crop ToCrop() => new(Left, Top, Right, Bottom);
+}
+
+/// <summary>A source Teaching Studio manages in OBS. The same source can appear in several scenes.</summary>
+public sealed class SourceDefinition
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
+    public string ObsName { get; set; } = "";
+    public SourceKind Kind { get; set; } = SourceKind.Window;
+    public bool Enabled { get; set; } = true;
+    public string Description { get; set; } = "";
+
+    // Window capture
+    public WindowMatchRule Match { get; set; } = new();
+    public WindowFallback Fallback { get; set; } = WindowFallback.SameExecutable;
+    public bool CaptureCursor { get; set; } = true;
+    public SourceAdapter Adapter { get; set; } = SourceAdapter.None;
+    public double SlideAspect { get; set; } = 16.0 / 9.0;
+    public CropSettings Crop { get; set; } = new();
+
+    // Camera
+    public string? CameraDeviceHint { get; set; }
+
+    // Color
+    public string Color { get; set; } = "#0B1020";
+}
+
+/// <summary>A source placed inside a scene.</summary>
+public sealed class SceneItemDefinition
+{
+    public string SourceId { get; set; } = "";
+    public Box Box { get; set; } = new(0, 0, 1920, 1080);
+    /// <summary>Layout variant this item belongs to; null = shown in every variant.</summary>
+    public string? Variant { get; set; }
+    /// <summary>OBS scene item id once created (stable for the lifetime of the scene collection).</summary>
+    public int? ObsItemId { get; set; }
+}
+
+public sealed class SceneDefinition
+{
+    public string Key { get; set; } = "";
+    public string ObsName { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+    public string Description { get; set; } = "";
+    public string Icon { get; set; } = "\uE786";
+    public string Hotkey { get; set; } = "";
+    public List<SceneItemDefinition> Items { get; set; } = [];
+    public List<string> Variants { get; set; } = [];
+    public string? ActiveVariant { get; set; }
+
+    public bool IsItemVisible(SceneItemDefinition item) =>
+        item.Variant is null || string.Equals(item.Variant, ActiveVariant ?? Variants.FirstOrDefault(), StringComparison.Ordinal);
+}
+
+public sealed class DemoBrowserSettings
+{
+    public string BrowserPath { get; set; } = @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe";
+    public string StartUrl { get; set; } = "https://localhost:5001/swagger";
+    /// <summary>App mode = a window without tabs or address bar.</summary>
+    public bool AppMode { get; set; } = false;
+    public string ProfileFolderName { get; set; } = "DemoBrowserProfile";
+}
+
+public sealed class StudioConfig
+{
+    public int Version { get; set; } = 1;
+    public ObsConnectionSettings Connection { get; set; } = new();
+    public string ProfileName { get; set; } = "Teaching Studio";
+    public string SceneCollectionName { get; set; } = "Teaching Studio";
+    public CanvasSettings Canvas { get; set; } = new();
+    public bool PreviewEnabled { get; set; } = true;
+    public int PreviewIntervalMs { get; set; } = 1000;
+    /// <summary>Resize source windows to their layout box on scene switch, so text is captured 1:1.</summary>
+    public bool PixelPerfectOnSwitch { get; set; } = false;
+    /// <summary>Hide the control panel from every screen capture (OBS, Meet, screenshots) via SetWindowDisplayAffinity.</summary>
+    public bool HideControlPanelFromCapture { get; set; } = true;
+    public DemoBrowserSettings DemoBrowser { get; set; } = new();
+    public List<SourceDefinition> Sources { get; set; } = [];
+    public List<SceneDefinition> Scenes { get; set; } = [];
+
+    public SourceDefinition? FindSource(string id) => Sources.FirstOrDefault(s => s.Id == id);
+    public SceneDefinition? FindScene(string keyOrName) => Scenes.FirstOrDefault(s =>
+        string.Equals(s.Key, keyOrName, StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(s.ObsName, keyOrName, StringComparison.OrdinalIgnoreCase));
+
+    public IEnumerable<(SceneDefinition Scene, SceneItemDefinition Item)> UsagesOf(string sourceId) =>
+        Scenes.SelectMany(s => s.Items.Where(i => i.SourceId == sourceId).Select(i => (s, i)));
+}
