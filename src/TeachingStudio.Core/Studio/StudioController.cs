@@ -1,0 +1,586 @@
+using System.Diagnostics;
+using System.Text.Json;
+using TeachingStudio.Core.Obs;
+using TeachingStudio.Core.Windowing;
+
+namespace TeachingStudio.Core.Studio;
+
+public enum SourceState { Live, Warning, Missing, Unassigned, Disabled, NotInObs, Inactive, Error }
+
+public sealed record SourceStatus(string SourceId, string Name, SourceKind Kind, SourceState State, string Detail, WindowInfo? Window)
+{
+    /// <summary>Pixel size of what OBS shows from this source after cropping (0 = unknown).</summary>
+    public int CapturedWidth { get; init; }
+    public int CapturedHeight { get; init; }
+}
+
+/// <summary>
+/// Everything the control panel and the CLI do with OBS: connect, switch scenes, keep window sources bound
+/// to the right application windows, crop slides exactly, size windows pixel-perfectly and open the
+/// student-facing projector.
+/// </summary>
+public sealed class StudioController : IAsyncDisposable
+{
+    private sealed class Binding
+    {
+        public bool Initialized;
+        public IntPtr Handle;
+        public WindowFallback? Fallback;
+        public Crop? AppliedCrop;
+    }
+
+    private readonly Dictionary<string, Binding> _bindings = new();
+    private readonly SemaphoreSlim _syncLock = new(1, 1);
+
+    public StudioController(StudioConfigStore store)
+    {
+        Store = store;
+        Config = store.LoadOrCreate();
+        Secrets = new SecretStore(store.Folder);
+        Client = new ObsWebSocketClient();
+        Api = new ObsApi(Client);
+        Client.EventReceived += OnObsEvent;
+        Client.Disconnected += reason => ConnectionChanged?.Invoke(false, reason);
+    }
+
+    public StudioConfigStore Store { get; }
+    public StudioConfig Config { get; private set; }
+    public SecretStore Secrets { get; }
+    public ObsWebSocketClient Client { get; }
+    public ObsApi Api { get; }
+    public WindowEnumerator Windows { get; } = new();
+
+    public bool IsConnected => Client.IsConnected;
+    public string CurrentProgramScene { get; private set; } = "";
+    public string CurrentSceneCollection { get; private set; } = "";
+    public bool IsStudioCollectionActive => CurrentSceneCollection == Config.SceneCollectionName;
+    public IReadOnlyList<SourceStatus> LastStatuses { get; private set; } = [];
+
+    public event Action<bool, string>? ConnectionChanged;
+    public event Action<string>? ProgramSceneChanged;
+    public event Action? StudioStateChanged;
+
+    public void SaveConfig() => Store.Save(Config);
+
+    public void ReloadConfig()
+    {
+        Config = Store.LoadOrCreate();
+        _bindings.Clear();
+    }
+
+    // ------------------------------------------------------------------ connection
+
+    public async Task ConnectAsync(CancellationToken ct = default)
+    {
+        var password = Secrets.ResolvePassword(out _);
+        await Client.ConnectAsync(Config.Connection.Host, Config.Connection.Port, password, ct);
+        _bindings.Clear();
+        await RefreshStateAsync();
+        ConnectionChanged?.Invoke(true, $"OBS {Client.ObsVersion} · WebSocket {Client.WebSocketVersion}");
+    }
+
+    public Task DisconnectAsync() => Client.DisconnectAsync();
+
+    public async Task RefreshStateAsync()
+    {
+        CurrentSceneCollection = (await Api.GetSceneCollectionListAsync()).Current;
+        CurrentProgramScene = (await Api.GetSceneListAsync()).CurrentProgramScene;
+        StudioStateChanged?.Invoke();
+        ProgramSceneChanged?.Invoke(CurrentProgramScene);
+    }
+
+    private void OnObsEvent(ObsEvent e)
+    {
+        switch (e.EventType)
+        {
+            case "CurrentProgramSceneChanged":
+                CurrentProgramScene = e.Data.GetProperty("sceneName").GetString() ?? "";
+                ProgramSceneChanged?.Invoke(CurrentProgramScene);
+                break;
+            case "CurrentSceneCollectionChanged":
+                CurrentSceneCollection = e.Data.GetProperty("sceneCollectionName").GetString() ?? "";
+                _bindings.Clear();
+                StudioStateChanged?.Invoke();
+                break;
+            case "SceneListChanged":
+            case "InputCreated":
+            case "InputRemoved":
+            case "InputNameChanged":
+                StudioStateChanged?.Invoke();
+                break;
+        }
+    }
+
+    // ------------------------------------------------------------------ scenes
+
+    public async Task SwitchSceneAsync(string sceneKey)
+    {
+        var scene = Config.FindScene(sceneKey) ?? throw new InvalidOperationException($"Unknown scene '{sceneKey}'.");
+        EnsureStudioActive();
+        if (Config.PixelPerfectOnSwitch)
+        {
+            foreach (var item in scene.Items.Where(scene.IsItemVisible))
+            {
+                var source = Config.FindSource(item.SourceId);
+                if (source?.Kind == SourceKind.Window) await TryFitWindowAsync(source, item.Box);
+            }
+        }
+        await Api.SetCurrentProgramSceneAsync(scene.ObsName);
+    }
+
+    public async Task SetVariantAsync(string sceneKey, string variant)
+    {
+        var scene = Config.FindScene(sceneKey) ?? throw new InvalidOperationException($"Unknown scene '{sceneKey}'.");
+        if (!scene.Variants.Contains(variant)) throw new InvalidOperationException($"Scene {scene.ObsName} has no layout '{variant}'.");
+        scene.ActiveVariant = variant;
+        SaveConfig();
+        if (!IsConnected || !IsStudioCollectionActive) return;
+        foreach (var item in scene.Items.Where(i => i.ObsItemId is not null))
+        {
+            var source = Config.FindSource(item.SourceId);
+            await Api.SetSceneItemEnabledAsync(scene.ObsName, item.ObsItemId!.Value,
+                scene.IsItemVisible(item) && source?.Enabled == true);
+        }
+    }
+
+    public Task<string> ProvisionAsync(IProgress<string>? log = null, CancellationToken ct = default) =>
+        RunLockedAsync(async () =>
+        {
+            var backup = await new StudioProvisioner(Api, Config, Windows).ProvisionAsync(log, ct);
+            SaveConfig();
+            _bindings.Clear();
+            await RefreshStateAsync();
+            return backup;
+        });
+
+    // ------------------------------------------------------------------ window sources
+
+    /// <summary>
+    /// One pass of source tracking: binds each window source to its current window (re-binding after an app
+    /// restart), applies crops and reports status. Cheap enough to run every couple of seconds.
+    /// </summary>
+    public Task<IReadOnlyList<SourceStatus>> SyncAsync(bool force = false) => RunLockedAsync(async () =>
+    {
+        var statuses = new List<SourceStatus>();
+        if (!IsConnected)
+        {
+            statuses.AddRange(Config.Sources.ToList().Select(s => Status(s, SourceState.Inactive, "Not connected to OBS")));
+            return Publish(statuses);
+        }
+
+        if (!IsStudioCollectionActive)
+        {
+            statuses.AddRange(Config.Sources.ToList().Select(s => Status(s, SourceState.Inactive,
+                $"OBS is on scene collection \"{CurrentSceneCollection}\" — run Set up studio")));
+            return Publish(statuses);
+        }
+
+        var inputs = (await Api.GetInputListAsync()).Select(i => i.Name).ToHashSet(StringComparer.Ordinal);
+        var snapshot = Windows.GetWindows();
+
+        foreach (var source in Config.Sources.ToList())
+        {
+            if (!inputs.Contains(source.ObsName))
+            {
+                statuses.Add(Status(source, SourceState.NotInObs, "Not in OBS yet — run Set up studio"));
+                continue;
+            }
+            if (!source.Enabled)
+            {
+                statuses.Add(Status(source, SourceState.Disabled, "Disabled"));
+                continue;
+            }
+
+            try
+            {
+                statuses.Add(source.Kind switch
+                {
+                    SourceKind.Window => await SyncWindowSourceAsync(source, snapshot, force),
+                    SourceKind.Camera => Status(source, SourceState.Live, "Camera (released when its scene is not live)"),
+                    _ => Status(source, SourceState.Live, "Ready"),
+                });
+            }
+            catch (Exception ex)
+            {
+                statuses.Add(Status(source, SourceState.Error, ex.Message));
+            }
+        }
+
+        return Publish(statuses);
+    });
+
+    private async Task<SourceStatus> SyncWindowSourceAsync(SourceDefinition source, IReadOnlyList<WindowInfo> snapshot, bool force)
+    {
+        if (source.Match.IsEmpty)
+            return Status(source, SourceState.Unassigned, "No window selected — choose one in Sources");
+
+        if (!_bindings.TryGetValue(source.Id, out var binding))
+            _bindings[source.Id] = binding = new Binding();
+
+        if (!binding.Initialized)
+        {
+            // Adopt the window OBS is already capturing, so starting the app never makes a source jump.
+            binding.Initialized = true;
+            var settings = await Api.GetInputSettingsAsync(source.ObsName);
+            var current = settings.TryGetProperty("window", out var w) && w.ValueKind == JsonValueKind.String ? w.GetString() : null;
+            var adopted = snapshot.FirstOrDefault(x => ObsWindowString.For(x) == current && source.Match.Accepts(x, Windows));
+            if (adopted is not null)
+            {
+                binding.Handle = adopted.Handle;
+                binding.Fallback = settings.TryGetProperty("priority", out var p) && p.TryGetInt32(out var pv)
+                    ? (WindowFallback)pv : null;
+            }
+        }
+
+        var window = source.Match.FindBest(snapshot, binding.Handle, Windows);
+        if (window is null)
+            return Status(source, SourceState.Missing, "Window not open: " + source.Match.Describe());
+
+        var fallback = source.Adapter == SourceAdapter.PowerPointSlideShow &&
+                       window.ClassName == WindowGeometry.FullScreenSlideShowClass
+            ? WindowFallback.SameClass // Only full-screen slide shows use this class, so the fallback is safe.
+            : source.Fallback;
+
+        if (force || window.Handle != binding.Handle || binding.Fallback != fallback)
+        {
+            await Api.SetInputSettingsAsync(source.ObsName,
+                StudioProvisioner.WindowCaptureSettings(source, ObsWindowString.For(window), fallback));
+            binding.Handle = window.Handle;
+            binding.Fallback = fallback;
+            binding.AppliedCrop = null;
+        }
+
+        var crop = source.Crop.ToCrop();
+        string? geometryNote = null;
+        if (source.Adapter == SourceAdapter.PowerPointSlideShow &&
+            WindowGeometry.MeasurePowerPointSlide(window.Handle, window.ClassName, source.SlideAspect) is { } g)
+        {
+            var m = g.Crop;
+            crop = new Crop(m.Left + crop.Left, m.Top + crop.Top, m.Right + crop.Right, m.Bottom + crop.Bottom);
+            geometryNote = $"slide {g.SlideWidth}x{g.SlideHeight}" +
+                           (g.SlideWidth == Config.Canvas.Width && g.SlideHeight == Config.Canvas.Height ? " (1:1, pixel-perfect)" : "");
+        }
+
+        if (force || binding.AppliedCrop != crop)
+        {
+            foreach (var (scene, item) in Config.UsagesOf(source.Id).ToList())
+            {
+                if (item.ObsItemId is { } id) await Api.SetSceneItemCropAsync(scene.ObsName, id, crop);
+            }
+            binding.AppliedCrop = crop;
+        }
+
+        var size = geometryNote ?? $"{window.ClientWidth}x{window.ClientHeight}";
+        if (window.IsMinimized)
+            return new SourceStatus(source.Id, source.ObsName, source.Kind, SourceState.Warning,
+                $"Minimized — restore it, minimized windows cannot be captured · {window.Title}", window);
+        return new SourceStatus(source.Id, source.ObsName, source.Kind, SourceState.Live, $"{size} · {window.Title}", window)
+        {
+            CapturedWidth = Math.Max(0, window.ClientWidth - crop.Left - crop.Right),
+            CapturedHeight = Math.Max(0, window.ClientHeight - crop.Top - crop.Bottom),
+        };
+    }
+
+    /// <summary>Resizes a source's window so it lands 1:1 in its layout box (no scaling, sharpest text).</summary>
+    public async Task<string> FitWindowAsync(string sourceId, string? sceneKey = null)
+    {
+        var source = Config.FindSource(sourceId) ?? throw new InvalidOperationException("Unknown source.");
+        var usage = Config.UsagesOf(sourceId)
+            .Where(u => sceneKey is null || u.Scene.Key == sceneKey)
+            .OrderByDescending(u => u.Item.Box.W * u.Item.Box.H)
+            .Select(u => u.Item.Box)
+            .FirstOrDefault() ?? new Box(0, 0, Config.Canvas.Width, Config.Canvas.Height);
+        var result = await TryFitWindowAsync(source, usage)
+                     ?? throw new InvalidOperationException($"{source.ObsName}: the window is not open.");
+        await SyncAsync();
+        return result;
+    }
+
+    private async Task<string?> TryFitWindowAsync(SourceDefinition source, Box box)
+    {
+        await Task.Yield();
+        var binding = _bindings.GetValueOrDefault(source.Id);
+        var window = source.Match.FindBest(Windows.GetWindows(), binding?.Handle ?? IntPtr.Zero, Windows);
+        if (window is null) return null;
+
+        if (source.Adapter == SourceAdapter.PowerPointSlideShow)
+        {
+            if (window.ClassName == WindowGeometry.FullScreenSlideShowClass)
+                return "Full-screen slide shows fill the monitor and cannot be resized. For pixel-perfect slides use " +
+                       "Slide Show → Set Up Slide Show → Browsed by an individual (window).";
+
+            var g = WindowGeometry.MeasurePowerPointSlide(window.Handle, window.ClassName, source.SlideAspect)
+                    ?? throw new InvalidOperationException("Could not measure the slide show window.");
+            var (slideW, slideH) = FitAspect(box, source.SlideAspect);
+            var (cw, ch) = WindowGeometry.SetClientSize(window.Handle, slideW + g.ExtraWidth, slideH + g.ExtraHeight);
+            var after = WindowGeometry.MeasurePowerPointSlide(window.Handle, window.ClassName, source.SlideAspect);
+            return $"Slide show window set to {cw}x{ch}; slide is {after?.SlideWidth}x{after?.SlideHeight}.";
+        }
+
+        var (w, h) = WindowGeometry.SetClientSize(window.Handle, (int)Math.Round(box.W), (int)Math.Round(box.H));
+        return $"{source.ObsName}: window client area set to {w}x{h}.";
+    }
+
+    private static (int W, int H) FitAspect(Box box, double aspect) =>
+        box.W / box.H > aspect
+            ? ((int)Math.Round(box.H * aspect), (int)Math.Round(box.H))
+            : ((int)Math.Round(box.W), (int)Math.Round(box.W / aspect));
+
+    /// <summary>Points a source at a specific window and remembers how to find that app again after restarts.</summary>
+    public async Task BindSourceToWindowAsync(string sourceId, WindowInfo window, bool matchTitle)
+    {
+        var source = Config.FindSource(sourceId) ?? throw new InvalidOperationException("Unknown source.");
+        if (source.Kind != SourceKind.Window) throw new InvalidOperationException("Only window sources can follow a window.");
+        source.Match = WindowMatchRule.FromWindow(window, matchTitle);
+        SaveConfig();
+        _bindings[source.Id] = new Binding { Initialized = true, Handle = window.Handle };
+        if (IsConnected && IsStudioCollectionActive)
+        {
+            await Api.SetInputSettingsAsync(source.ObsName,
+                StudioProvisioner.WindowCaptureSettings(source, ObsWindowString.For(window), source.Fallback));
+        }
+        await SyncAsync(force: true);
+    }
+
+    /// <summary>Adds a new window source and places it full-frame in the given scenes.</summary>
+    public async Task<SourceDefinition> AddWindowSourceAsync(string name, WindowInfo window, bool matchTitle, IEnumerable<string> sceneKeys)
+    {
+        if (Config.Sources.Any(s => s.ObsName.Equals(name, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException($"A source named \"{name}\" already exists.");
+
+        var source = new SourceDefinition
+        {
+            ObsName = name,
+            Kind = SourceKind.Window,
+            Fallback = WindowFallback.ExactTitleOnly,
+            Match = WindowMatchRule.FromWindow(window, matchTitle),
+            Description = $"Added from {window.ExeName}",
+        };
+        Config.Sources.Add(source);
+        foreach (var key in sceneKeys)
+        {
+            var scene = Config.FindScene(key);
+            scene?.Items.Add(new SceneItemDefinition { SourceId = source.Id, Box = new Box(0, 0, Config.Canvas.Width, Config.Canvas.Height) });
+        }
+        SaveConfig();
+        if (IsConnected && IsStudioCollectionActive) await ApplySourceLayoutAsync(source.Id);
+        return source;
+    }
+
+    /// <summary>Creates missing OBS items for a source and re-applies its boxes and visibility.</summary>
+    public async Task ApplySourceLayoutAsync(string sourceId)
+    {
+        EnsureStudioActive();
+        var source = Config.FindSource(sourceId) ?? throw new InvalidOperationException("Unknown source.");
+        var inputs = (await Api.GetInputListAsync()).Select(i => i.Name).ToHashSet(StringComparer.Ordinal);
+
+        foreach (var (scene, item) in Config.UsagesOf(sourceId).ToList())
+        {
+            var items = await Api.GetSceneItemListAsync(scene.ObsName);
+            var visible = scene.IsItemVisible(item) && source.Enabled;
+            if (item.ObsItemId is null || items.All(i => i.Id != item.ObsItemId))
+            {
+                if (!inputs.Contains(source.ObsName))
+                {
+                    var window = source.Match.FindBest(Windows.GetWindows(), IntPtr.Zero, Windows);
+                    item.ObsItemId = await Api.CreateInputAsync(scene.ObsName, source.ObsName, StudioProvisioner.InputKind(source),
+                        StudioProvisioner.WindowCaptureSettings(source, window is null ? "" : ObsWindowString.For(window), source.Fallback), visible);
+                    inputs.Add(source.ObsName);
+                }
+                else
+                {
+                    item.ObsItemId = await Api.CreateSceneItemAsync(scene.ObsName, source.ObsName, visible);
+                }
+            }
+
+            await Api.SetSceneItemBoxAsync(scene.ObsName, item.ObsItemId!.Value, item.Box);
+            await Api.SetSceneItemEnabledAsync(scene.ObsName, item.ObsItemId.Value, visible);
+            await Api.SetSceneItemLockedAsync(scene.ObsName, item.ObsItemId.Value, true);
+        }
+
+        if (source.Kind == SourceKind.Window && inputs.Contains(source.ObsName))
+            await Api.SetInputSettingsAsync(source.ObsName, new Dictionary<string, object> { ["cursor"] = source.CaptureCursor });
+
+        SaveConfig();
+        _bindings.Remove(sourceId);
+        await SyncAsync(force: true);
+    }
+
+    public async Task RenameSourceAsync(string sourceId, string newName)
+    {
+        var source = Config.FindSource(sourceId) ?? throw new InvalidOperationException("Unknown source.");
+        newName = newName.Trim();
+        if (newName.Length == 0 || newName == source.ObsName) return;
+        if (Config.Sources.Any(s => s.Id != sourceId && s.ObsName.Equals(newName, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException($"A source named \"{newName}\" already exists.");
+        if (IsConnected && IsStudioCollectionActive)
+        {
+            var inputs = await Api.GetInputListAsync();
+            if (inputs.Any(i => i.Name == source.ObsName)) await Api.SetInputNameAsync(source.ObsName, newName);
+        }
+        source.ObsName = newName;
+        SaveConfig();
+    }
+
+    public async Task SetSourceEnabledAsync(string sourceId, bool enabled)
+    {
+        var source = Config.FindSource(sourceId) ?? throw new InvalidOperationException("Unknown source.");
+        source.Enabled = enabled;
+        SaveConfig();
+        if (!IsConnected || !IsStudioCollectionActive) return;
+        foreach (var (scene, item) in Config.UsagesOf(sourceId))
+        {
+            if (item.ObsItemId is { } id)
+                await Api.SetSceneItemEnabledAsync(scene.ObsName, id, enabled && scene.IsItemVisible(item));
+        }
+    }
+
+    /// <summary>Removes a source from every scene and from OBS. Built-in sources are kept but unassigned.</summary>
+    public async Task RemoveSourceAsync(string sourceId)
+    {
+        var source = Config.FindSource(sourceId) ?? throw new InvalidOperationException("Unknown source.");
+        var builtIn = StudioDefaults.Create().Sources.Any(s => s.Id == sourceId);
+
+        if (IsConnected && IsStudioCollectionActive)
+        {
+            foreach (var (scene, item) in Config.UsagesOf(sourceId).ToList())
+            {
+                if (item.ObsItemId is { } id)
+                {
+                    try { await Api.RemoveSceneItemAsync(scene.ObsName, id); } catch (ObsRequestException) { }
+                }
+                item.ObsItemId = null;
+            }
+            var inputs = await Api.GetInputListAsync();
+            if (inputs.Any(i => i.Name == source.ObsName)) await Api.RemoveInputAsync(source.ObsName);
+        }
+
+        if (builtIn)
+        {
+            // Keep the scene slot so "Set up studio" can recreate it; just forget the window.
+            source.Match = new WindowMatchRule();
+        }
+        else
+        {
+            foreach (var scene in Config.Scenes) scene.Items.RemoveAll(i => i.SourceId == sourceId);
+            Config.Sources.Remove(source);
+        }
+        _bindings.Remove(sourceId);
+        SaveConfig();
+    }
+
+    public async Task SetItemBoxAsync(string sceneKey, SceneItemDefinition item, Box box)
+    {
+        var scene = Config.FindScene(sceneKey) ?? throw new InvalidOperationException("Unknown scene.");
+        item.Box = box;
+        SaveConfig();
+        if (IsConnected && IsStudioCollectionActive && item.ObsItemId is { } id)
+            await Api.SetSceneItemBoxAsync(scene.ObsName, id, box);
+    }
+
+    // ------------------------------------------------------------------ output
+
+    /// <summary>
+    /// Opens OBS's windowed projector of the program output and sizes it to exactly 1920x1080 client pixels,
+    /// so Google Meet ("Present → A window") receives the canvas 1:1.
+    /// </summary>
+    public async Task<string> OpenProjectorAsync()
+    {
+        var before = FindProjectorWindows().Select(w => w.Handle).ToHashSet();
+        await Api.OpenProgramProjectorAsync();
+
+        WindowInfo? projector = null;
+        for (var i = 0; i < 30 && projector is null; i++)
+        {
+            await Task.Delay(100);
+            projector = FindProjectorWindows().FirstOrDefault(w => !before.Contains(w.Handle));
+        }
+        projector ??= FindProjectorWindows().FirstOrDefault();
+        if (projector is null) return "Projector opened. Resize it so it is not minimized, then share it in Meet.";
+
+        return SizeProjector(projector);
+    }
+
+    /// <summary>Re-applies the exact 1920x1080 size to an already open projector.</summary>
+    public string SnapProjector()
+    {
+        var projector = FindProjectorWindows().FirstOrDefault()
+                        ?? throw new InvalidOperationException("No OBS program projector is open. Use Open student output first.");
+        return SizeProjector(projector);
+    }
+
+    private string SizeProjector(WindowInfo projector)
+    {
+        var (w, h) = WindowGeometry.SetClientSize(projector.Handle, Config.Canvas.Width, Config.Canvas.Height);
+        WindowGeometry.MoveToTopRight(projector.Handle);
+        return $"Student output window \"{projector.Title}\" is {w}x{h}. In Google Meet choose Present now → A window → this window.";
+    }
+
+    public IReadOnlyList<WindowInfo> FindProjectorWindows() =>
+        Windows.GetWindows(includeExcluded: true)
+            .Where(w => w.ExeName.Equals("obs64.exe", StringComparison.OrdinalIgnoreCase) &&
+                        w.Title.Contains("Projector", StringComparison.OrdinalIgnoreCase) &&
+                        !w.Title.Contains("Preview", StringComparison.OrdinalIgnoreCase) &&
+                        !w.Title.Contains("Multiview", StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(w => w.Title.Contains("Program", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+    public async Task<byte[]?> GetProgramPreviewAsync(int width)
+    {
+        if (!IsConnected || string.IsNullOrEmpty(CurrentProgramScene)) return null;
+        return await Api.GetSourceScreenshotAsync(CurrentProgramScene, width, "jpg", 75);
+    }
+
+    /// <summary>Starts the dedicated demo browser (own profile: no personal tabs, history or sign-ins).</summary>
+    public string LaunchDemoBrowser()
+    {
+        var settings = Config.DemoBrowser;
+        var browser = new[]
+        {
+            settings.BrowserPath,
+            @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+            @"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        }.FirstOrDefault(File.Exists) ?? throw new InvalidOperationException("No Edge or Chrome installation found. Set the browser path in Settings.");
+
+        var profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "TeachingStudio", settings.ProfileFolderName);
+        Directory.CreateDirectory(profile);
+
+        var start = new ProcessStartInfo(browser) { UseShellExecute = false };
+        start.ArgumentList.Add($"--user-data-dir={profile}");
+        start.ArgumentList.Add("--no-first-run");
+        start.ArgumentList.Add("--no-default-browser-check");
+        start.ArgumentList.Add("--disable-notifications");
+        start.ArgumentList.Add("--window-size=1920,1080");
+        start.ArgumentList.Add(settings.AppMode ? $"--app={settings.StartUrl}" : settings.StartUrl);
+        Process.Start(start);
+        return $"Demo browser started with its own clean profile ({Path.GetFileName(browser)}).";
+    }
+
+    public async ValueTask DisposeAsync() => await Client.DisposeAsync();
+
+    // ------------------------------------------------------------------ helpers
+
+    private void EnsureStudioActive()
+    {
+        if (!IsConnected) throw new InvalidOperationException("Not connected to OBS.");
+        if (!IsStudioCollectionActive)
+            throw new InvalidOperationException($"OBS is using the \"{CurrentSceneCollection}\" scene collection. Click Set up studio first.");
+    }
+
+    private static SourceStatus Status(SourceDefinition s, SourceState state, string detail) =>
+        new(s.Id, s.ObsName, s.Kind, state, detail, null);
+
+    private IReadOnlyList<SourceStatus> Publish(List<SourceStatus> statuses)
+    {
+        LastStatuses = statuses;
+        return statuses;
+    }
+
+    private async Task<T> RunLockedAsync<T>(Func<Task<T>> action)
+    {
+        await _syncLock.WaitAsync();
+        try { return await action(); }
+        finally { _syncLock.Release(); }
+    }
+}
