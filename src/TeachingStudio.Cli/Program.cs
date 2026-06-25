@@ -1,0 +1,155 @@
+using TeachingStudio.Core.Obs;
+using TeachingStudio.Core.Studio;
+
+// Teaching Studio command line: the same engine as the control panel, for setup, diagnostics and
+// automation (Stream Deck, scripts). Run without arguments for help.
+
+Console.OutputEncoding = System.Text.Encoding.UTF8;
+var store = new StudioConfigStore();
+await using var studio = new StudioController(store);
+var command = args.Length > 0 ? args[0].ToLowerInvariant() : "help";
+
+try
+{
+    switch (command)
+    {
+        case "windows":
+            foreach (var w in studio.Windows.GetWindows())
+                Console.WriteLine($"{w.ExeName,-22} {w.ClassName,-28} {w.ClientWidth,5}x{w.ClientHeight,-5} {(w.IsMinimized ? "[min] " : "")}{w.Title}");
+            return 0;
+
+        case "password":
+            if (args.Length > 1 && args[1] == "--from-obs")
+            {
+                var obs = ObsConfigFiles.ReadWebSocketConfig() ?? throw new InvalidOperationException("OBS WebSocket settings not found.");
+                studio.Secrets.SavePassword(obs.Password);
+                Console.WriteLine("Saved the password from OBS's WebSocket settings (encrypted for this Windows user).");
+            }
+            else
+            {
+                Console.Write("OBS WebSocket password: ");
+                studio.Secrets.SavePassword(ReadSecret());
+                Console.WriteLine("Saved (encrypted for this Windows user).");
+            }
+            return 0;
+
+        case "help" or "-h" or "--help" or "/?":
+            PrintHelp();
+            return 0;
+    }
+
+    var ws = ObsConfigFiles.ReadWebSocketConfig();
+    if (ws is { ServerEnabled: false })
+        Console.WriteLine("Note: OBS reports its WebSocket server as disabled (Tools → WebSocket Server Settings).");
+
+    await studio.ConnectAsync();
+    Console.WriteLine($"Connected: OBS {studio.Client.ObsVersion}, obs-websocket {studio.Client.WebSocketVersion}");
+
+    switch (command)
+    {
+        case "status":
+            await PrintStatusAsync(studio);
+            break;
+
+        case "setup":
+            await studio.ProvisionAsync(new Progress<string>(m => Console.WriteLine("  " + m)));
+            await Task.Delay(300);
+            await PrintStatusAsync(studio);
+            break;
+
+        case "sync":
+            do
+            {
+                foreach (var s in await studio.SyncAsync(force: args.Contains("--force")))
+                    Console.WriteLine($"  {s.State,-10} {s.Name,-22} {s.Detail}");
+                if (args.Contains("--watch")) await Task.Delay(2000);
+            } while (args.Contains("--watch"));
+            break;
+
+        case "scene":
+            await studio.SyncAsync();
+            await studio.SwitchSceneAsync(Arg(1, "scene key or name"));
+            Console.WriteLine($"Program scene: {Arg(1, "")}");
+            break;
+
+        case "layout":
+            await studio.SetVariantAsync(Arg(1, "scene key"), Arg(2, "layout name"));
+            Console.WriteLine("Layout changed.");
+            break;
+
+        case "projector":
+            Console.WriteLine(args.Length > 1 && args[1] == "snap" ? studio.SnapProjector() : await studio.OpenProjectorAsync());
+            break;
+
+        case "fit":
+            await studio.SyncAsync();
+            Console.WriteLine(await studio.FitWindowAsync(Arg(1, "source id"), args.Length > 2 ? args[2] : null));
+            break;
+
+        case "browser":
+            Console.WriteLine(studio.LaunchDemoBrowser());
+            break;
+
+        default:
+            Console.Error.WriteLine($"Unknown command '{command}'.");
+            PrintHelp();
+            return 2;
+    }
+    return 0;
+}
+catch (Exception ex)
+{
+    Console.Error.WriteLine("Error: " + ex.Message);
+    return 1;
+}
+
+string Arg(int i, string name) => args.Length > i ? args[i] : throw new ArgumentException($"Missing argument: {name}");
+
+static async Task PrintStatusAsync(StudioController studio)
+{
+    var (profile, _) = await studio.Api.GetProfileListAsync();
+    var v = await studio.Api.GetVideoSettingsAsync();
+    var scale = await studio.Api.GetProfileParameterAsync("Video", "ScaleType");
+    Console.WriteLine($"Profile: {profile} · Scene collection: {studio.CurrentSceneCollection}");
+    Console.WriteLine($"Video: base {v.BaseWidth}x{v.BaseHeight}, output {v.OutputWidth}x{v.OutputHeight}, " +
+                      $"{v.FpsNumerator}/{v.FpsDenominator} fps, downscale {scale}");
+    var scenes = await studio.Api.GetSceneListAsync();
+    Console.WriteLine($"Program scene: {scenes.CurrentProgramScene}");
+    Console.WriteLine("Scenes: " + string.Join(", ", scenes.Scenes));
+    Console.WriteLine("Sources:");
+    foreach (var s in await studio.SyncAsync())
+        Console.WriteLine($"  {s.State,-10} {s.Name,-22} {s.Detail}");
+    var projectors = studio.FindProjectorWindows();
+    Console.WriteLine(projectors.Count == 0
+        ? "Student output: no program projector open"
+        : "Student output: " + string.Join(", ", projectors.Select(p => $"\"{p.Title}\" {p.ClientWidth}x{p.ClientHeight}")));
+}
+
+static string ReadSecret()
+{
+    var sb = new System.Text.StringBuilder();
+    while (true)
+    {
+        var key = Console.ReadKey(intercept: true);
+        if (key.Key == ConsoleKey.Enter) break;
+        if (key.Key == ConsoleKey.Backspace) { if (sb.Length > 0) sb.Length--; continue; }
+        sb.Append(key.KeyChar);
+    }
+    Console.WriteLine();
+    return sb.ToString();
+}
+
+static void PrintHelp() => Console.WriteLine("""
+    Teaching Studio CLI
+
+      status                 Connection, video settings, scenes and source status
+      setup                  Create/repair the Teaching Studio profile and scene collection (backs up first)
+      sync [--watch]         Bind window sources to their current windows and apply crops
+      scene <key|name>       Switch program scene (presentation, coding, database, browser, split, camera, fullscreen)
+      layout coding "<name>" Live Coding layout: "Code only" or "Code + slides"
+      fit <source> [scene]   Resize a source window so it is captured 1:1 (slides, code, database, browser, app)
+      projector [snap]       Open the 1920x1080 student output window (or re-size an open one)
+      browser                Start the dedicated demo browser (clean profile)
+      windows                List capturable windows
+      password [--from-obs]  Save the OBS WebSocket password (DPAPI-encrypted)
+    """);
