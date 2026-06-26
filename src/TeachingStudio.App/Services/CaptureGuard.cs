@@ -1,0 +1,30 @@
+using System.Windows;
+using System.Windows.Interop;
+using TeachingStudio.Core.Windowing;
+
+namespace TeachingStudio.App.Services;
+
+/// <summary>
+/// Keeps Teaching Studio's own windows out of every screen capture (OBS, Google Meet, screenshots),
+/// so a wrongly shared screen can never show the control panel. Windows 10 2004+ (WDA_EXCLUDEFROMCAPTURE).
+/// </summary>
+public static class CaptureGuard
+{
+    public static bool Enabled { get; set; } = true;
+
+    public static void Attach(Window window)
+    {
+        window.SourceInitialized += (_, _) => Apply(window);
+    }
+
+    public static void Apply(Window window)
+    {
+        var handle = new WindowInteropHelper(window).Handle;
+        if (handle != IntPtr.Zero) WindowGeometry.ExcludeFromCapture(handle, Enabled);
+    }
+
+    public static void ApplyToAll()
+    {
+        foreach (Window window in Application.Current.Windows) Apply(window);
+    }
+}
