@@ -1,0 +1,350 @@
+<Window x:Class="TeachingStudio.App.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:TeachingStudio.App.ViewModels"
+        mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:MainViewModel}"
+        Title="Teaching Studio" Width="1480" Height="920" MinWidth="1100" MinHeight="720"
+        WindowStartupLocation="CenterScreen" Style="{StaticResource StudioWindow}">
+
+    <Window.Resources>
+        <Style x:Key="LiveTile" TargetType="Button" BasedOn="{StaticResource SceneTile}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsLive}" Value="True">
+                    <Setter Property="BorderBrush" Value="{StaticResource LiveBrush}" />
+                    <Setter Property="BorderThickness" Value="2" />
+                    <Setter Property="Background" Value="{StaticResource LiveSoftBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="VariantButton" TargetType="Button" BasedOn="{StaticResource ToolButton}">
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsActive}" Value="True">
+                    <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+                    <Setter Property="Foreground" Value="White" />
+                    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="LevelText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Level}" Value="Success">
+                    <Setter Property="Foreground" Value="{StaticResource LiveBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Level}" Value="Warning">
+                    <Setter Property="Foreground" Value="{StaticResource WarnBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Level}" Value="Error">
+                    <Setter Property="Foreground" Value="{StaticResource ErrorBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="22,16,22,18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <Grid Grid.Row="0" Margin="0,0,0,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Border Width="38" Height="38" CornerRadius="10" Background="{StaticResource AccentBrush}">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE7F4;" FontSize="20" Foreground="White"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="Teaching Studio" FontSize="20" FontWeight="SemiBold" />
+                    <TextBlock Text="OBS control panel · students see only the 1920×1080 program output" Style="{StaticResource Muted}" FontSize="12" />
+                </StackPanel>
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Border CornerRadius="16" Padding="12,6" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Style="{StaticResource Dot}" Fill="{Binding ConnectionState, Converter={StaticResource StateToBrush}}" />
+                        <TextBlock Text="{Binding ConnectionText}" Margin="8,0,0,0" MaxWidth="460" TextTrimming="CharacterEllipsis"
+                                   ToolTip="{Binding ConnectionText}" />
+                    </StackPanel>
+                </Border>
+                <Border CornerRadius="16" Padding="12,6" Margin="10,0,0,0" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="ON AIR" FontSize="11" FontWeight="Bold" Foreground="{StaticResource ErrorBrush}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding LiveSceneText}" Margin="8,0,0,0" FontWeight="SemiBold" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Style="{StaticResource ToolButton}" Command="{Binding SetupStudioCommand}" ToolTip="Create or repair the Teaching Studio profile and scene collection in OBS (backs up first)">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE90F;" VerticalAlignment="Center" />
+                        <TextBlock Text="Set up studio" Margin="8,0,0,0" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource ToolButton}" Command="{Binding OpenSourcesCommand}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE737;" VerticalAlignment="Center" />
+                        <TextBlock Text="Sources" Margin="8,0,0,0" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource ToolButton}" Command="{Binding OpenSettingsCommand}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" VerticalAlignment="Center" />
+                        <TextBlock Text="Settings" Margin="8,0,0,0" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource AccentToolButton}" Command="{Binding OpenProjectorCommand}"
+                        ToolTip="Open the OBS program output as a 1920×1080 window. Share this window in Google Meet (Present now → A window).">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE7F4;" VerticalAlignment="Center" />
+                        <TextBlock Text="Open student output" Margin="8,0,0,0" FontWeight="SemiBold" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- Guidance banner -->
+        <Border Grid.Row="1" Margin="0,0,0,12" CornerRadius="12" Padding="16,12" Background="#1FF5A524" BorderBrush="{StaticResource WarnBrush}" BorderThickness="1"
+                Visibility="{Binding HasBanner, Converter={StaticResource BoolToVisibility}}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE946;" FontSize="20" Foreground="{StaticResource WarnBrush}" VerticalAlignment="Top" Margin="0,2,14,0" />
+                <StackPanel Grid.Column="1">
+                    <TextBlock Text="{Binding BannerTitle}" FontWeight="SemiBold" FontSize="14" />
+                    <TextBlock Text="{Binding BannerText}" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource TextBrush}" />
+                </StackPanel>
+                <Button Grid.Column="2" Style="{StaticResource AccentToolButton}" Margin="16,0,0,0" VerticalAlignment="Center"
+                        Content="{Binding BannerAction}" Command="{Binding BannerCommand}" />
+            </Grid>
+        </Border>
+
+        <!-- Error bar -->
+        <Border Grid.Row="2" Margin="0,0,0,12" CornerRadius="10" Padding="14,8" Background="#26F0524F" BorderBrush="{StaticResource ErrorBrush}" BorderThickness="1"
+                Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Content="Dismiss" Command="{Binding DismissErrorCommand}" />
+                <TextBlock Style="{StaticResource Icon}" Text="&#xEA39;" Foreground="{StaticResource ErrorBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                <TextBlock Text="{Binding ErrorText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+
+        <!-- Body -->
+        <Grid Grid.Row="3">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="20" />
+                <ColumnDefinition Width="460" />
+            </Grid.ColumnDefinitions>
+
+            <Grid Grid.Column="0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <StackPanel>
+                    <TextBlock Text="SCENES" Style="{StaticResource SectionTitle}" />
+                    <ItemsControl ItemsSource="{Binding Scenes}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="4" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:SceneTileViewModel}">
+                                <Button Style="{StaticResource LiveTile}" Command="{Binding SwitchCommand}" CommandParameter="{Binding Key}"
+                                        ToolTip="{Binding Description}">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="*" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <DockPanel>
+                                            <Border DockPanel.Dock="Right" Style="{StaticResource Badge}" ToolTip="{Binding HotkeyProblem}">
+                                                <TextBlock Text="{Binding Hotkey}" FontSize="11" FontFamily="Cascadia Mono, Consolas" Foreground="{StaticResource MutedBrush}" />
+                                            </Border>
+                                            <TextBlock Style="{StaticResource Icon}" Text="{Binding Icon}" FontSize="26" HorizontalAlignment="Left" />
+                                        </DockPanel>
+                                        <StackPanel Grid.Row="1" Margin="0,10,0,0">
+                                            <TextBlock Text="{Binding DisplayName}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Description}" Style="{StaticResource Muted}" FontSize="12" Margin="0,3,0,0" MaxHeight="34" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,8,0,0"
+                                                    Visibility="{Binding IsLive, Converter={StaticResource BoolToVisibility}}">
+                                            <Ellipse Style="{StaticResource Dot}" Fill="{StaticResource LiveBrush}" />
+                                            <TextBlock Text="LIVE" FontSize="11" FontWeight="Bold" Foreground="{StaticResource LiveBrush}" Margin="6,0,0,0" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,8,0,0" HorizontalAlignment="Right"
+                                                    Visibility="{Binding HotkeyProblem, Converter={StaticResource NullToCollapsed}}">
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE7BA;" Foreground="{StaticResource WarnBrush}" FontSize="12" />
+                                            <TextBlock Text="hotkey unavailable" FontSize="11" Foreground="{StaticResource WarnBrush}" Margin="4,0,0,0" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+
+                <!-- Controls row -->
+                <UniformGrid Grid.Row="1" Columns="2" Margin="0,4,10,14">
+                    <Border Style="{StaticResource Card}" Margin="0,0,10,0">
+                        <StackPanel>
+                            <TextBlock Text="LIVE CODING LAYOUT" Style="{StaticResource SectionTitle}" />
+                            <ItemsControl ItemsSource="{Binding CodingVariants}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:VariantOptionViewModel}">
+                                        <Button Style="{StaticResource VariantButton}" Content="{Binding Name}"
+                                                Command="{Binding SelectCommand}" CommandParameter="{Binding Name}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="0,8,0,0"
+                                       Text="“Code + slides” keeps a small slide thumbnail in the top-right corner of the code view." />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="OUTPUT &amp; TOOLS" Style="{StaticResource SectionTitle}" />
+                            <WrapPanel>
+                                <Button Style="{StaticResource ToolButton}" Margin="0,0,6,6" Command="{Binding SnapProjectorCommand}"
+                                        ToolTip="Resize the open student output window to exactly 1920×1080 again">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE9A6;" VerticalAlignment="Center" />
+                                        <TextBlock Text="Snap output to 1920×1080" Margin="8,0,0,0" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource ToolButton}" Margin="0,0,6,6" Command="{Binding LaunchBrowserCommand}"
+                                        ToolTip="Start Edge/Chrome with a separate clean profile for demos (no personal tabs, bookmarks or sign-ins)">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE774;" VerticalAlignment="Center" />
+                                        <TextBlock Text="Launch demo browser" Margin="8,0,0,0" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource ToolButton}" Margin="0,0,6,6" Command="{Binding ConnectCommand}" Content="Reconnect" />
+                            </WrapPanel>
+                            <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="0,2,0,0"
+                                       Text="In Google Meet: Present now → A window → “Windowed Projector (Program)”. Never share the entire screen." />
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
+
+                <!-- Activity log -->
+                <Border Grid.Row="2" Style="{StaticResource Card}" Margin="0,0,10,0" Padding="16,12">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top">
+                            <TextBlock Text="{Binding BusyText}" DockPanel.Dock="Right" Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold" />
+                            <TextBlock Text="ACTIVITY" Style="{StaticResource SectionTitle}" />
+                        </DockPanel>
+                        <ListBox ItemsSource="{Binding LogEntries}" Background="Transparent" BorderThickness="0"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                    <Setter Property="Padding" Value="4,3" />
+                                    <Setter Property="MinHeight" Value="0" />
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:LogEntry}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="70" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding TimeText}" Foreground="{StaticResource MutedBrush}" FontFamily="Cascadia Mono, Consolas" FontSize="12" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Message}" TextWrapping="Wrap" Style="{StaticResource LevelText}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </Border>
+            </Grid>
+
+            <!-- Right column: preview + sources -->
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <StackPanel>
+                    <TextBlock Text="PROGRAM PREVIEW · WHAT STUDENTS SEE" Style="{StaticResource SectionTitle}" />
+                    <Border CornerRadius="12" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Background="Black" ClipToBounds="True" Margin="0,0,0,16">
+                        <Grid Height="248">
+                            <TextBlock Text="{Binding PreviewCaption}" Style="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Image Source="{Binding Preview}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                        </Grid>
+                    </Border>
+                </StackPanel>
+
+                <Border Grid.Row="1" Style="{StaticResource Card}" Padding="14,12">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Content="Manage…" Command="{Binding OpenSourcesCommand}" />
+                            <TextBlock Text="SOURCES" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
+                            <ItemsControl ItemsSource="{Binding Sources}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:SourceStatusViewModel}">
+                                        <Border Padding="2,8" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="22" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <Ellipse Style="{StaticResource Dot}" VerticalAlignment="Top" Margin="0,5,0,0"
+                                                         Fill="{Binding State, Converter={StaticResource StateToBrush}}" ToolTip="{Binding State}" />
+                                                <StackPanel Grid.Column="1">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Style="{StaticResource Icon}" Text="{Binding KindIcon}" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="6,0,0,0" />
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                                               TextWrapping="NoWrap" ToolTip="{Binding Detail}" />
+                                                    <TextBlock Text="{Binding QualityHint}" FontSize="12" Foreground="{StaticResource AccentBrush}"
+                                                               Visibility="{Binding QualityHint, Converter={StaticResource NullToCollapsed}}" />
+                                                </StackPanel>
+                                                <Button Grid.Column="2" Style="{StaticResource ToolButton}" Content="Fit" VerticalAlignment="Center"
+                                                        Command="{Binding FitCommand}" CommandParameter="{Binding SourceId}"
+                                                        Visibility="{Binding CanFit, Converter={StaticResource BoolToVisibility}}"
+                                                        ToolTip="Resize this window so OBS captures it 1:1 (sharpest text)" />
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>

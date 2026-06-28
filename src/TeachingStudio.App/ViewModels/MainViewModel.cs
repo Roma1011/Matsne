@@ -1,0 +1,570 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using TeachingStudio.App.Mvvm;
+using TeachingStudio.App.Services;
+using TeachingStudio.Core.Obs;
+using TeachingStudio.Core.Studio;
+
+namespace TeachingStudio.App.ViewModels;
+
+/// <summary>
+/// State and commands of the main control panel. Owns the connection loop, the source sync loop,
+/// the program preview and the global hotkeys.
+/// </summary>
+public sealed class MainViewModel : ObservableObject, IAsyncDisposable
+{
+    private const int MaxLogEntries = 250;
+
+    private readonly StudioController _studio;
+    private readonly HotkeyService _hotkeys = new();
+    private readonly Dispatcher _dispatcher = Application.Current.Dispatcher;
+    private readonly DispatcherTimer _connectTimer;
+    private readonly DispatcherTimer _syncTimer;
+    private readonly DispatcherTimer _previewTimer;
+
+    private bool _connecting;
+    private bool _syncing;
+    private bool _previewing;
+    private bool _busy;
+    private string? _lastConnectError;
+    private bool _hotkeysSuspended;
+
+    private string _connectionState = "Disconnected";
+    private string _connectionText = "Not connected";
+    private string _liveSceneText = "—";
+    private string? _bannerTitle;
+    private string? _bannerText;
+    private string? _bannerAction;
+    private ICommand? _bannerCommand;
+    private BitmapSource? _preview;
+    private string _previewCaption = "Preview appears when OBS is connected";
+    private string? _errorText;
+    private string _busyText = "";
+
+    public MainViewModel(StudioController studio)
+    {
+        _studio = studio;
+
+        SwitchSceneCommand = new AsyncCommand(p => SwitchSceneAsync((string)p!), OnError, _ => CanControlScenes);
+        SetupStudioCommand = new AsyncCommand(SetupStudioAsync, OnError, () => IsConnected && !_busy);
+        OpenProjectorCommand = new AsyncCommand(OpenProjectorAsync, OnError, () => IsStudioReady);
+        SnapProjectorCommand = new RelayCommand(() => Run(() => Log(_studio.SnapProjector(), LogLevel.Success)), () => IsConnected);
+        FitSourceCommand = new AsyncCommand(p => FitSourceAsync((string)p!), OnError, _ => IsStudioReady);
+        SetVariantCommand = new AsyncCommand(p => SetVariantAsync((string)p!), OnError);
+        ConnectCommand = new AsyncCommand(() => TryConnectAsync(userInitiated: true), OnError, () => !IsConnected);
+        LaunchBrowserCommand = new RelayCommand(() => Run(() => Log(_studio.LaunchDemoBrowser(), LogLevel.Success)));
+        StartObsCommand = new RelayCommand(StartObs);
+        OpenSourcesCommand = new RelayCommand(() => OpenSourcesRequested?.Invoke());
+        OpenSettingsCommand = new RelayCommand(() => OpenSettingsRequested?.Invoke());
+        DismissErrorCommand = new RelayCommand(() => ErrorText = null);
+        OpenBackupsCommand = new RelayCommand(() => OpenFolder(ObsConfigFiles.BackupRoot));
+
+        BuildSceneTiles();
+
+        _connectTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        _connectTimer.Tick += async (_, _) => await TryConnectAsync(userInitiated: false);
+        _syncTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        _syncTimer.Tick += async (_, _) => await SyncAsync();
+        _previewTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(Math.Max(250, _studio.Config.PreviewIntervalMs)) };
+        _previewTimer.Tick += async (_, _) => await RefreshPreviewAsync();
+
+        _studio.ConnectionChanged += (connected, text) => _dispatcher.BeginInvoke(() => OnConnectionChanged(connected, text));
+        _studio.ProgramSceneChanged += _ => _dispatcher.BeginInvoke(UpdateLiveScene);
+        _studio.StudioStateChanged += () => _dispatcher.BeginInvoke(UpdateStudioState);
+    }
+
+    // ------------------------------------------------------------------ bindable state
+
+    public StudioController Studio => _studio;
+    public ObservableCollection<SceneTileViewModel> Scenes { get; } = [];
+    public ObservableCollection<SourceStatusViewModel> Sources { get; } = [];
+    public ObservableCollection<VariantOptionViewModel> CodingVariants { get; } = [];
+    public ObservableCollection<LogEntry> LogEntries { get; } = [];
+
+    public bool IsConnected => _studio.IsConnected;
+    public bool IsStudioReady => IsConnected && _studio.IsStudioCollectionActive && !_busy;
+    private bool CanControlScenes => IsStudioReady;
+
+    public string ConnectionState { get => _connectionState; private set => Set(ref _connectionState, value); }
+    public string ConnectionText { get => _connectionText; private set => Set(ref _connectionText, value); }
+    public string LiveSceneText { get => _liveSceneText; private set => Set(ref _liveSceneText, value); }
+    public string? BannerTitle { get => _bannerTitle; private set => Set(ref _bannerTitle, value); }
+    public string? BannerText { get => _bannerText; private set => Set(ref _bannerText, value); }
+    public string? BannerAction { get => _bannerAction; private set => Set(ref _bannerAction, value); }
+    public ICommand? BannerCommand { get => _bannerCommand; private set => Set(ref _bannerCommand, value); }
+    public bool HasBanner => BannerTitle is not null;
+    public BitmapSource? Preview { get => _preview; private set => Set(ref _preview, value); }
+    public string PreviewCaption { get => _previewCaption; private set => Set(ref _previewCaption, value); }
+    public string? ErrorText { get => _errorText; private set { if (Set(ref _errorText, value)) OnPropertyChanged(nameof(HasError)); } }
+    public bool HasError => ErrorText is not null;
+    public string BusyText { get => _busyText; private set { if (Set(ref _busyText, value)) OnPropertyChanged(nameof(IsBusy)); } }
+    public bool IsBusy => _busy;
+    public bool HasCodingVariants => CodingVariants.Count > 1;
+
+    public ICommand SwitchSceneCommand { get; }
+    public ICommand SetupStudioCommand { get; }
+    public ICommand OpenProjectorCommand { get; }
+    public ICommand SnapProjectorCommand { get; }
+    public ICommand FitSourceCommand { get; }
+    public ICommand SetVariantCommand { get; }
+    public ICommand ConnectCommand { get; }
+    public ICommand LaunchBrowserCommand { get; }
+    public ICommand StartObsCommand { get; }
+    public ICommand OpenSourcesCommand { get; }
+    public ICommand OpenSettingsCommand { get; }
+    public ICommand DismissErrorCommand { get; }
+    public ICommand OpenBackupsCommand { get; }
+
+    public event Action? OpenSourcesRequested;
+    public event Action? OpenSettingsRequested;
+
+    // ------------------------------------------------------------------ lifecycle
+
+    public async Task StartAsync()
+    {
+        Log("Teaching Studio started. Students only ever see the OBS program output (1920×1080).");
+        RegisterHotkeys();
+        UpdateStudioState();
+        if (_studio.Config.Connection.AutoConnect)
+        {
+            await TryConnectAsync(userInitiated: false);
+            _connectTimer.Start();
+        }
+        _syncTimer.Start();
+        ApplyPreviewSetting();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _connectTimer.Stop();
+        _syncTimer.Stop();
+        _previewTimer.Stop();
+        _hotkeys.Dispose();
+        await _studio.DisposeAsync();
+    }
+
+    /// <summary>Called after Settings were saved: re-reads intervals, hotkeys and connection target.</summary>
+    public async Task ApplySettingsAsync(bool connectionChanged)
+    {
+        _previewTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(250, _studio.Config.PreviewIntervalMs));
+        ApplyPreviewSetting();
+        RegisterHotkeys();
+        if (connectionChanged)
+        {
+            if (IsConnected) await _studio.DisconnectAsync();
+            _lastConnectError = null;
+            await TryConnectAsync(userInitiated: true);
+        }
+        if (_studio.Config.Connection.AutoConnect) _connectTimer.Start(); else _connectTimer.Stop();
+        ConfigChanged();
+    }
+
+    /// <summary>Rebuilds everything derived from studio.json (after Sources or Settings edits).</summary>
+    public void ConfigChanged()
+    {
+        BuildSceneTiles();
+        RegisterHotkeys();
+        UpdateStudioState();
+        _ = SyncAsync();
+    }
+
+    // ------------------------------------------------------------------ hotkeys
+
+    /// <summary>Stops global hotkeys while the user records a new one in Settings.</summary>
+    public void SuspendHotkeys(bool suspend)
+    {
+        _hotkeysSuspended = suspend;
+        RegisterHotkeys();
+    }
+
+    private void RegisterHotkeys()
+    {
+        _hotkeys.UnregisterAll();
+        foreach (var tile in Scenes)
+        {
+            tile.Hotkey = tile.Scene.Hotkey;
+            tile.HotkeyProblem = null;
+            if (_hotkeysSuspended || string.IsNullOrWhiteSpace(tile.Scene.Hotkey)) continue;
+            try
+            {
+                var gesture = HotkeyGesture.Parse(tile.Scene.Hotkey);
+                var key = tile.Key;
+                var problem = _hotkeys.Register(gesture, () => SwitchSceneCommand.Execute(key));
+                if (problem is not null)
+                {
+                    tile.HotkeyProblem = problem;
+                    Log($"Hotkey for {tile.DisplayName}: {problem}", LogLevel.Warning);
+                }
+            }
+            catch (FormatException ex)
+            {
+                tile.HotkeyProblem = ex.Message;
+                Log(ex.Message, LogLevel.Warning);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ connection
+
+    private async Task TryConnectAsync(bool userInitiated)
+    {
+        if (_connecting || IsConnected) return;
+        _connecting = true;
+        // Background retries keep showing the last reason instead of flickering to "Connecting".
+        if (userInitiated || _lastConnectError is null)
+        {
+            ConnectionState = "Connecting";
+            ConnectionText = $"Connecting to OBS on {_studio.Config.Connection.Host}:{_studio.Config.Connection.Port}…";
+        }
+        try
+        {
+            await _studio.ConnectAsync();
+            _lastConnectError = null;
+        }
+        catch (Exception ex)
+        {
+            var message = DescribeConnectFailure(ex);
+            ConnectionState = "Disconnected";
+            ConnectionText = message.Short;
+            if (userInitiated || message.Long != _lastConnectError)
+                Log(message.Long, LogLevel.Warning);
+            _lastConnectError = message.Long;
+            UpdateStudioState();
+        }
+        finally
+        {
+            _connecting = false;
+            CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    private (string Short, string Long) DescribeConnectFailure(Exception ex)
+    {
+        if (Process.GetProcessesByName("obs64").Length == 0)
+            return ("OBS is not running", "OBS is not running. Start OBS (button above) — Teaching Studio connects automatically.");
+
+        var ws = ObsConfigFiles.ReadWebSocketConfig();
+        if (ws is { ServerEnabled: false })
+            return ("OBS WebSocket server is off", "OBS WebSocket server is disabled. See the instructions at the top of the window.");
+        if (ws is not null && ws.Port != _studio.Config.Connection.Port)
+            return ("Port mismatch", $"OBS listens on port {ws.Port} but Teaching Studio uses {_studio.Config.Connection.Port}. Change the port in Settings.");
+
+        return ("Not connected", "Could not connect to OBS: " + ex.Message);
+    }
+
+    private void OnConnectionChanged(bool connected, string text)
+    {
+        ConnectionState = connected ? "Connected" : "Disconnected";
+        ConnectionText = connected ? text : "Disconnected: " + text;
+        Log(connected ? $"Connected to {text}." : $"OBS connection closed ({text}).", connected ? LogLevel.Success : LogLevel.Warning);
+        if (!connected)
+        {
+            Preview = null;
+            PreviewCaption = "Preview appears when OBS is connected";
+        }
+        OnPropertyChanged(nameof(IsConnected));
+        OnPropertyChanged(nameof(IsStudioReady));
+        UpdateStudioState();
+        UpdateLiveScene();
+        CommandManager.InvalidateRequerySuggested();
+        _ = SyncAsync();
+    }
+
+    // ------------------------------------------------------------------ studio state
+
+    private void UpdateStudioState()
+    {
+        OnPropertyChanged(nameof(IsStudioReady));
+        if (!IsConnected)
+        {
+            var ws = ObsConfigFiles.ReadWebSocketConfig();
+            if (Process.GetProcessesByName("obs64").Length == 0)
+            {
+                SetBanner("OBS is not running",
+                    "Start OBS Studio. Teaching Studio connects to it automatically and keeps reconnecting if OBS restarts.",
+                    "Start OBS", StartObsCommand);
+            }
+            else if (ws is { ServerEnabled: false })
+            {
+                SetBanner("Turn on the OBS WebSocket server (one time)",
+                    "In OBS open Tools → WebSocket Server Settings. Tick “Enable WebSocket server”, keep “Enable Authentication” ticked, " +
+                    "leave the port at 4455 and click OK. Teaching Studio reads the password from OBS's own settings for your Windows account — " +
+                    "nothing is typed or stored in plain text. If Windows Firewall asks, choose Cancel or private networks only: " +
+                    "the connection is local (127.0.0.1) and works without a firewall rule.",
+                    "Retry now", ConnectCommand);
+            }
+            else
+            {
+                SetBanner(null, null, null, null);
+            }
+        }
+        else if (!_studio.IsStudioCollectionActive)
+        {
+            SetBanner("Set up the teaching studio in OBS",
+                $"OBS is using the scene collection “{_studio.CurrentSceneCollection}”. Set up studio creates a separate “{_studio.Config.ProfileName}” " +
+                "profile (1920×1080, 30 FPS, Lanczos) and scene collection with all seven scenes. Your existing profile and scenes are not changed, " +
+                "and OBS's configuration is backed up first.",
+                "Set up studio", SetupStudioCommand);
+        }
+        else
+        {
+            SetBanner(null, null, null, null);
+        }
+        CommandManager.InvalidateRequerySuggested();
+    }
+
+    private void SetBanner(string? title, string? text, string? action, ICommand? command)
+    {
+        BannerTitle = title;
+        BannerText = text;
+        BannerAction = action;
+        BannerCommand = command;
+        OnPropertyChanged(nameof(HasBanner));
+    }
+
+    private void UpdateLiveScene()
+    {
+        var live = _studio.IsConnected ? _studio.CurrentProgramScene : "";
+        foreach (var tile in Scenes) tile.IsLive = IsConnected && _studio.IsStudioCollectionActive && tile.ObsName == live;
+        LiveSceneText = string.IsNullOrEmpty(live) ? "—" : live;
+    }
+
+    private void BuildSceneTiles()
+    {
+        Scenes.Clear();
+        foreach (var scene in _studio.Config.Scenes)
+            Scenes.Add(new SceneTileViewModel(scene, SwitchSceneCommand));
+
+        CodingVariants.Clear();
+        var coding = _studio.Config.Scenes.FirstOrDefault(s => s.Variants.Count > 1);
+        if (coding is not null)
+        {
+            foreach (var variant in coding.Variants)
+                CodingVariants.Add(new VariantOptionViewModel(variant, SetVariantCommand)
+                {
+                    IsActive = variant == (coding.ActiveVariant ?? coding.Variants[0]),
+                });
+        }
+        OnPropertyChanged(nameof(HasCodingVariants));
+        UpdateLiveScene();
+    }
+
+    // ------------------------------------------------------------------ actions
+
+    private async Task SwitchSceneAsync(string key)
+    {
+        var scene = _studio.Config.FindScene(key);
+        await _studio.SwitchSceneAsync(key);
+        if (scene is not null) Log($"Live: {scene.ObsName}");
+    }
+
+    private async Task SetVariantAsync(string variant)
+    {
+        var coding = _studio.Config.Scenes.FirstOrDefault(s => s.Variants.Contains(variant));
+        if (coding is null) return;
+        await _studio.SetVariantAsync(coding.Key, variant);
+        foreach (var option in CodingVariants) option.IsActive = option.Name == variant;
+        Log($"{coding.ObsName} layout: {variant}");
+    }
+
+    private async Task SetupStudioAsync()
+    {
+        var answer = MessageBox.Show(
+            $"Set up the teaching studio in OBS?\n\n" +
+            $"• Backs up OBS's configuration first (folder: {ObsConfigFiles.BackupRoot}).\n" +
+            $"• Creates/uses the profile “{_studio.Config.ProfileName}”: 1920×1080 canvas and output, 30 FPS, Lanczos, Rec.709 SDR.\n" +
+            $"• Creates/uses the scene collection “{_studio.Config.SceneCollectionName}” with the seven teaching scenes.\n" +
+            "• Your other profiles and scene collections are not modified.\n\n" +
+            "OBS must not be streaming or recording.",
+            "Set up studio", MessageBoxButton.OKCancel, MessageBoxImage.Question);
+        if (answer != MessageBoxResult.OK) return;
+
+        await RunBusyAsync("Setting up studio…", async () =>
+        {
+            var backup = await _studio.ProvisionAsync(new Progress<string>(m => Log(m)));
+            Log($"Studio is ready. Backup of the previous OBS configuration: {backup}", LogLevel.Success);
+        });
+        BuildSceneTiles();
+        UpdateStudioState();
+        await SyncAsync(force: true);
+    }
+
+    private async Task OpenProjectorAsync()
+    {
+        var message = await _studio.OpenProjectorAsync();
+        Log(message, LogLevel.Success);
+    }
+
+    private async Task FitSourceAsync(string sourceId)
+    {
+        var message = await _studio.FitWindowAsync(sourceId);
+        Log(message, LogLevel.Success);
+    }
+
+    private void StartObs()
+    {
+        try
+        {
+            var exe = FindObsExecutable() ?? throw new InvalidOperationException("OBS Studio installation not found.");
+            Process.Start(new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe)!, UseShellExecute = true });
+            Log("Starting OBS…");
+        }
+        catch (Exception ex)
+        {
+            OnError(ex);
+        }
+    }
+
+    private static string? FindObsExecutable()
+    {
+        var installDir = Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\OBS Studio", "", null) as string;
+        var candidates = new[]
+        {
+            installDir is null ? null : Path.Combine(installDir, "bin", "64bit", "obs64.exe"),
+            @"C:\Program Files\obs-studio\bin\64bit\obs64.exe",
+        };
+        return candidates.FirstOrDefault(p => p is not null && File.Exists(p));
+    }
+
+    private static void OpenFolder(string path)
+    {
+        Directory.CreateDirectory(path);
+        Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true });
+    }
+
+    // ------------------------------------------------------------------ loops
+
+    public async Task SyncAsync(bool force = false)
+    {
+        if (_syncing) return;
+        _syncing = true;
+        try
+        {
+            var statuses = await _studio.SyncAsync(force);
+            var config = _studio.Config;
+            var keep = statuses.Select(s => s.SourceId).ToHashSet();
+            for (var i = Sources.Count - 1; i >= 0; i--)
+                if (!keep.Contains(Sources[i].SourceId)) Sources.RemoveAt(i);
+
+            for (var i = 0; i < statuses.Count; i++)
+            {
+                var status = statuses[i];
+                var row = Sources.FirstOrDefault(s => s.SourceId == status.SourceId);
+                if (row is null)
+                {
+                    row = new SourceStatusViewModel(status.SourceId, FitSourceCommand);
+                    Sources.Insert(Math.Min(i, Sources.Count), row);
+                }
+                else if (Sources.IndexOf(row) != i && i < Sources.Count)
+                {
+                    Sources.Move(Sources.IndexOf(row), i);
+                }
+                row.Update(status, config, _studio.CurrentProgramScene);
+            }
+        }
+        catch (Exception ex) when (ex is ObsRequestException or ObsConnectionException or InvalidOperationException)
+        {
+            // Transient (OBS busy, collection switching); the next tick retries.
+        }
+        finally
+        {
+            _syncing = false;
+        }
+    }
+
+    private void ApplyPreviewSetting()
+    {
+        if (_studio.Config.PreviewEnabled) _previewTimer.Start();
+        else
+        {
+            _previewTimer.Stop();
+            Preview = null;
+            PreviewCaption = "Preview is off (Settings)";
+        }
+    }
+
+    private async Task RefreshPreviewAsync()
+    {
+        if (_previewing || !IsConnected || !_studio.IsStudioCollectionActive) return;
+        _previewing = true;
+        try
+        {
+            var bytes = await _studio.GetProgramPreviewAsync(640);
+            if (bytes is null) return;
+            var image = new BitmapImage();
+            using (var stream = new MemoryStream(bytes))
+            {
+                image.BeginInit();
+                image.CacheOption = BitmapCacheOption.OnLoad;
+                image.StreamSource = stream;
+                image.EndInit();
+            }
+            image.Freeze();
+            Preview = image;
+            PreviewCaption = $"What students see · {_studio.CurrentProgramScene}";
+        }
+        catch
+        {
+            // Preview is best effort only.
+        }
+        finally
+        {
+            _previewing = false;
+        }
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private async Task RunBusyAsync(string text, Func<Task> action)
+    {
+        _busy = true;
+        BusyText = text;
+        OnPropertyChanged(nameof(IsStudioReady));
+        CommandManager.InvalidateRequerySuggested();
+        try
+        {
+            await action();
+        }
+        finally
+        {
+            _busy = false;
+            BusyText = "";
+            OnPropertyChanged(nameof(IsStudioReady));
+            CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    private void Run(Action action)
+    {
+        try { action(); }
+        catch (Exception ex) { OnError(ex); }
+    }
+
+    public void OnError(Exception ex)
+    {
+        var message = ex switch
+        {
+            ObsRequestException r => $"OBS refused {r.RequestType}: {r.Comment ?? "code " + r.Code}",
+            _ => ex.Message,
+        };
+        ErrorText = message;
+        Log(message, LogLevel.Error);
+    }
+
+    public void Log(string message, LogLevel level = LogLevel.Info)
+    {
+        if (!_dispatcher.CheckAccess())
+        {
+            _dispatcher.BeginInvoke(() => Log(message, level));
+            return;
+        }
+        LogEntries.Insert(0, new LogEntry(DateTime.Now, message, level));
+        while (LogEntries.Count > MaxLogEntries) LogEntries.RemoveAt(LogEntries.Count - 1);
+    }
+}

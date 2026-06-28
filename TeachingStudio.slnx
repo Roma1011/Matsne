@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TeachingStudio.App/TeachingStudio.App.csproj" />
+    <Project Path="src/TeachingStudio.Cli/TeachingStudio.Cli.csproj" />
+    <Project Path="src/TeachingStudio.Core/TeachingStudio.Core.csproj" />
+  </Folder>
+</Solution>

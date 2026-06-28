@@ -1,0 +1,355 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Windows;
+using System.Windows.Input;
+using TeachingStudio.App.Mvvm;
+using TeachingStudio.Core.Obs;
+using TeachingStudio.Core.Studio;
+using TeachingStudio.Core.Windowing;
+
+namespace TeachingStudio.App.ViewModels;
+
+/// <summary>
+/// Source management: discover application windows, point sources at them, add/rename/enable/remove
+/// sources, edit crops and the position/size of each source in every scene.
+/// </summary>
+public sealed class SourceManagerViewModel : ObservableObject
+{
+    private static readonly HashSet<string> BrowserExecutables = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "msedge.exe", "chrome.exe", "firefox.exe", "brave.exe", "opera.exe", "vivaldi.exe",
+    };
+
+    private readonly MainViewModel _main;
+    private readonly StudioController _studio;
+    private SourceEditorViewModel? _selected;
+    private WindowCandidateViewModel? _selectedWindow;
+    private bool _matchTitle;
+    private string _newName = "";
+    private string? _windowHint;
+
+    public SourceManagerViewModel(MainViewModel main)
+    {
+        _main = main;
+        _studio = main.Studio;
+
+        RefreshWindowsCommand = new RelayCommand(RefreshWindows);
+        BindWindowCommand = new AsyncCommand(BindWindowAsync, _main.OnError, () => Selected?.IsWindowSource == true && SelectedWindow is not null);
+        AddSourceCommand = new AsyncCommand(AddSourceAsync, _main.OnError,
+            () => SelectedWindow is not null && !string.IsNullOrWhiteSpace(NewName) && SceneChoices.Any(c => c.IsChecked));
+        RenameCommand = new AsyncCommand(() => Selected is null ? Task.CompletedTask : RenameAsync(Selected), _main.OnError, () => Selected is not null);
+        ApplyCaptureCommand = new AsyncCommand(ApplyCaptureAsync, _main.OnError, () => Selected?.IsWindowSource == true);
+        ApplyBoxCommand = new AsyncCommand(p => ApplyBoxAsync((UsageViewModel)p!), _main.OnError);
+        FullFrameCommand = new AsyncCommand(p => FullFrameAsync((UsageViewModel)p!), _main.OnError);
+        FitCommand = new AsyncCommand(FitAsync, _main.OnError, () => Selected?.IsWindowSource == true && _studio.IsConnected);
+        RemoveCommand = new AsyncCommand(RemoveAsync, _main.OnError, () => Selected is not null);
+
+        Reload();
+        RefreshWindows();
+    }
+
+    public ObservableCollection<SourceEditorViewModel> Sources { get; } = [];
+    public ObservableCollection<WindowCandidateViewModel> Windows { get; } = [];
+    public ObservableCollection<SceneChoiceViewModel> SceneChoices { get; } = [];
+    public IReadOnlyList<WindowFallback> FallbackOptions { get; } = Enum.GetValues<WindowFallback>();
+
+    public SourceEditorViewModel? Selected
+    {
+        get => _selected;
+        set
+        {
+            if (Set(ref _selected, value)) CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    public WindowCandidateViewModel? SelectedWindow
+    {
+        get => _selectedWindow;
+        set
+        {
+            if (!Set(ref _selectedWindow, value)) return;
+            WindowHint = value is null ? null
+                : BrowserExecutables.Contains(value.Window.ExeName)
+                    ? "Browser windows show their tab strip and address bar. Prefer the Demo Browser (own clean profile, launched from the main window) so personal tabs can never appear."
+                    : value.Window.IsMinimized ? "This window is minimized. Restore it before class — minimized windows cannot be captured." : null;
+            if (value is not null && string.IsNullOrWhiteSpace(NewName))
+                NewName = SuggestName(value.Window);
+            CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    public bool MatchTitle { get => _matchTitle; set => Set(ref _matchTitle, value); }
+    public string NewName { get => _newName; set { if (Set(ref _newName, value)) CommandManager.InvalidateRequerySuggested(); } }
+    public string? WindowHint { get => _windowHint; private set => Set(ref _windowHint, value); }
+
+    public ICommand RefreshWindowsCommand { get; }
+    public ICommand BindWindowCommand { get; }
+    public ICommand AddSourceCommand { get; }
+    public ICommand RenameCommand { get; }
+    public ICommand ApplyCaptureCommand { get; }
+    public ICommand ApplyBoxCommand { get; }
+    public ICommand FullFrameCommand { get; }
+    public ICommand FitCommand { get; }
+    public ICommand RemoveCommand { get; }
+
+    // ------------------------------------------------------------------ loading
+
+    private void Reload(string? selectId = null)
+    {
+        selectId ??= Selected?.Id;
+        Sources.Clear();
+        foreach (var source in _studio.Config.Sources)
+            Sources.Add(new SourceEditorViewModel(source, _studio.Config, SetEnabledAsync));
+        Selected = Sources.FirstOrDefault(s => s.Id == selectId) ?? Sources.FirstOrDefault();
+
+        SceneChoices.Clear();
+        foreach (var scene in _studio.Config.Scenes)
+            SceneChoices.Add(new SceneChoiceViewModel(scene.Key, scene.ObsName) { IsChecked = scene.Key == "fullscreen" });
+    }
+
+    private void RefreshWindows()
+    {
+        var keep = SelectedWindow?.Window.Handle;
+        Windows.Clear();
+        foreach (var w in _studio.Windows.GetWindows().Where(w => w.ClientWidth > 0 && w.ClientHeight > 0 && !IsVideoCallWindow(w)))
+            Windows.Add(new WindowCandidateViewModel(w));
+        SelectedWindow = Windows.FirstOrDefault(w => w.Window.Handle == keep);
+    }
+
+    /// <summary>
+    /// The video call itself shows the student output, so capturing it would create a mirror-in-mirror loop.
+    /// </summary>
+    private static bool IsVideoCallWindow(WindowInfo w) =>
+        (BrowserExecutables.Contains(w.ExeName) &&
+         (w.Title.StartsWith("Meet - ", StringComparison.OrdinalIgnoreCase) || w.Title.Contains("Google Meet", StringComparison.OrdinalIgnoreCase))) ||
+        w.ExeName.Equals("Zoom.exe", StringComparison.OrdinalIgnoreCase) ||
+        w.ExeName.Equals("ms-teams.exe", StringComparison.OrdinalIgnoreCase);
+
+    private static string SuggestName(WindowInfo w)
+    {
+        var name = System.IO.Path.GetFileNameWithoutExtension(w.ExeName);
+        return CultureInfo.CurrentCulture.TextInfo.ToTitleCase(name.ToLowerInvariant()) + " Window";
+    }
+
+    private void Done(string message, string? selectId = null)
+    {
+        _main.Log(message, LogLevel.Success);
+        Reload(selectId);
+        _main.ConfigChanged();
+    }
+
+    // ------------------------------------------------------------------ actions
+
+    private async Task BindWindowAsync()
+    {
+        if (Selected is null || SelectedWindow is null) return;
+        await _studio.BindSourceToWindowAsync(Selected.Id, SelectedWindow.Window, MatchTitle);
+        Done($"{Selected.Name} now follows {SelectedWindow.Window.ExeName} ({(MatchTitle ? "this exact title" : "any title")}).");
+    }
+
+    private async Task AddSourceAsync()
+    {
+        if (SelectedWindow is null) return;
+        var scenes = SceneChoices.Where(c => c.IsChecked).Select(c => c.Key).ToList();
+        var source = await _studio.AddWindowSourceAsync(NewName.Trim(), SelectedWindow.Window, MatchTitle, scenes);
+        NewName = "";
+        Done($"Added source {source.ObsName} to {string.Join(", ", SceneChoices.Where(c => c.IsChecked).Select(c => c.Name))}." +
+             (_studio.IsConnected && _studio.IsStudioCollectionActive ? "" : " It is created in OBS the next time you run Set up studio."), source.Id);
+    }
+
+    private async Task RenameAsync(SourceEditorViewModel editor)
+    {
+        var old = editor.Source.ObsName;
+        await _studio.RenameSourceAsync(editor.Id, editor.Name);
+        Done($"Renamed {old} → {editor.Source.ObsName}.", editor.Id);
+    }
+
+    private async Task SetEnabledAsync(SourceEditorViewModel editor, bool enabled)
+    {
+        try
+        {
+            await _studio.SetSourceEnabledAsync(editor.Id, enabled);
+            _main.Log($"{editor.Source.ObsName} {(enabled ? "enabled" : "disabled")}.");
+            _main.ConfigChanged();
+        }
+        catch (Exception ex)
+        {
+            _main.OnError(ex);
+        }
+    }
+
+    private async Task ApplyCaptureAsync()
+    {
+        if (Selected is null) return;
+        var source = Selected.Source;
+        source.CaptureCursor = Selected.CaptureCursor;
+        source.Fallback = Selected.Fallback;
+        source.Crop = new CropSettings
+        {
+            Left = Math.Max(0, Selected.CropLeft), Top = Math.Max(0, Selected.CropTop),
+            Right = Math.Max(0, Selected.CropRight), Bottom = Math.Max(0, Selected.CropBottom),
+        };
+        _studio.SaveConfig();
+        if (_studio.IsConnected && _studio.IsStudioCollectionActive) await _studio.ApplySourceLayoutAsync(source.Id);
+        Done($"{source.ObsName}: capture settings applied.", source.Id);
+    }
+
+    private async Task ApplyBoxAsync(UsageViewModel usage)
+    {
+        if (!usage.TryGetBox(out var box, out var problem))
+        {
+            _main.OnError(new InvalidOperationException(problem));
+            return;
+        }
+        await _studio.SetItemBoxAsync(usage.SceneKey, usage.Item, box);
+        usage.Load();
+        _main.Log($"{usage.SceneName}: {Selected?.Name} placed at {BoxText.Format(box)}.", LogLevel.Success);
+        _main.ConfigChanged();
+    }
+
+    private async Task FullFrameAsync(UsageViewModel usage)
+    {
+        usage.X = 0; usage.Y = 0;
+        usage.W = _studio.Config.Canvas.Width; usage.H = _studio.Config.Canvas.Height;
+        await ApplyBoxAsync(usage);
+    }
+
+    private async Task FitAsync()
+    {
+        if (Selected is null) return;
+        _main.Log(await _studio.FitWindowAsync(Selected.Id), LogLevel.Success);
+    }
+
+    private async Task RemoveAsync()
+    {
+        if (Selected is null) return;
+        var builtIn = StudioDefaults.Create().Sources.Any(s => s.Id == Selected.Id);
+        var question = builtIn
+            ? $"Remove “{Selected.Name}” from OBS?\n\nIt is a built-in source, so its place in the scenes is kept and it forgets its window. " +
+              "Choose a window again or run Set up studio to recreate it."
+            : $"Remove “{Selected.Name}” from every scene and from OBS?\n\nThe application window itself is not affected.";
+        if (MessageBox.Show(question, "Remove source", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
+        var name = Selected.Name;
+        await _studio.RemoveSourceAsync(Selected.Id);
+        Done($"Removed {name}.");
+    }
+}
+
+/// <summary>Editable view of one source definition.</summary>
+public sealed class SourceEditorViewModel : ObservableObject
+{
+    private readonly Func<SourceEditorViewModel, bool, Task> _setEnabled;
+    private string _name;
+    private bool _enabled;
+
+    public SourceEditorViewModel(SourceDefinition source, StudioConfig config, Func<SourceEditorViewModel, bool, Task> setEnabled)
+    {
+        Source = source;
+        _setEnabled = setEnabled;
+        _name = source.ObsName;
+        _enabled = source.Enabled;
+        CaptureCursor = source.CaptureCursor;
+        Fallback = source.Fallback;
+        CropLeft = source.Crop.Left;
+        CropTop = source.Crop.Top;
+        CropRight = source.Crop.Right;
+        CropBottom = source.Crop.Bottom;
+        foreach (var (scene, item) in config.UsagesOf(source.Id))
+            Usages.Add(new UsageViewModel(scene, item, config.Canvas.Width, config.Canvas.Height));
+    }
+
+    public SourceDefinition Source { get; }
+    public string Id => Source.Id;
+    public bool IsWindowSource => Source.Kind == SourceKind.Window;
+    public string KindText => Source.Kind switch
+    {
+        SourceKind.Window => Source.Adapter == SourceAdapter.PowerPointSlideShow ? "Window capture · PowerPoint slide show (auto-crop)" : "Window capture",
+        SourceKind.Camera => "Camera",
+        _ => "Colour background",
+    };
+    public string MatchLabel => Source.Kind switch { SourceKind.Window => "Follows: ", SourceKind.Camera => "Device: ", _ => "Colour: " };
+    public string MatchText => Source.Kind switch
+    {
+        SourceKind.Window => Source.Match.Describe(),
+        SourceKind.Camera => $"first camera whose name contains “{Source.CameraDeviceHint}”",
+        _ => Source.Color,
+    };
+    public string Description => Source.Description;
+    public ObservableCollection<UsageViewModel> Usages { get; } = [];
+
+    public string Name { get => _name; set => Set(ref _name, value); }
+
+    public bool Enabled
+    {
+        get => _enabled;
+        set
+        {
+            if (Set(ref _enabled, value)) _ = _setEnabled(this, value);
+        }
+    }
+
+    public bool CaptureCursor { get; set; }
+    public WindowFallback Fallback { get; set; }
+    public int CropLeft { get; set; }
+    public int CropTop { get; set; }
+    public int CropRight { get; set; }
+    public int CropBottom { get; set; }
+}
+
+/// <summary>Position and size of a source inside one scene.</summary>
+public sealed class UsageViewModel : ObservableObject
+{
+    private readonly int _canvasWidth;
+    private readonly int _canvasHeight;
+    private double _x, _y, _w, _h;
+
+    public UsageViewModel(SceneDefinition scene, SceneItemDefinition item, int canvasWidth, int canvasHeight)
+    {
+        _canvasWidth = canvasWidth;
+        _canvasHeight = canvasHeight;
+        SceneKey = scene.Key;
+        SceneName = scene.ObsName + (item.Variant is null ? "" : $" · {item.Variant}");
+        Item = item;
+        Load();
+    }
+
+    public string SceneKey { get; }
+    public string SceneName { get; }
+    public SceneItemDefinition Item { get; }
+    public double X { get => _x; set => Set(ref _x, value); }
+    public double Y { get => _y; set => Set(ref _y, value); }
+    public double W { get => _w; set => Set(ref _w, value); }
+    public double H { get => _h; set => Set(ref _h, value); }
+
+    public void Load()
+    {
+        X = Item.Box.X; Y = Item.Box.Y; W = Item.Box.W; H = Item.Box.H;
+    }
+
+    public bool TryGetBox(out Box box, out string problem)
+    {
+        box = new Box(Math.Round(X), Math.Round(Y), Math.Round(W), Math.Round(H));
+        problem = "";
+        if (box.W < 16 || box.H < 16) problem = "Width and height must be at least 16 pixels.";
+        else if (box.X < 0 || box.Y < 0 || box.X + box.W > _canvasWidth || box.Y + box.H > _canvasHeight)
+            problem = $"The box must stay inside the {_canvasWidth}×{_canvasHeight} canvas, otherwise part of the source would be cut off.";
+        return problem.Length == 0;
+    }
+}
+
+public sealed class WindowCandidateViewModel(WindowInfo window)
+{
+    public WindowInfo Window { get; } = window;
+    public string Exe => Window.ExeName;
+    public string Title => string.IsNullOrWhiteSpace(Window.Title) ? "(untitled)" : Window.Title;
+    public string Size => Window.IsMinimized ? "minimized" : $"{Window.ClientWidth}×{Window.ClientHeight}";
+    public string ClassName => Window.ClassName;
+}
+
+public sealed class SceneChoiceViewModel(string key, string name) : ObservableObject
+{
+    private bool _isChecked;
+    public string Key { get; } = key;
+    public string Name { get; } = name;
+    public bool IsChecked { get => _isChecked; set { if (Set(ref _isChecked, value)) CommandManager.InvalidateRequerySuggested(); } }
+}

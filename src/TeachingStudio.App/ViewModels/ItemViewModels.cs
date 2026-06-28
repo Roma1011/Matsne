@@ -1,0 +1,103 @@
+using System.Windows.Input;
+using TeachingStudio.App.Mvvm;
+using TeachingStudio.Core.Obs;
+using TeachingStudio.Core.Studio;
+
+namespace TeachingStudio.App.ViewModels;
+
+public enum LogLevel { Info, Success, Warning, Error }
+
+public sealed record LogEntry(DateTime Time, string Message, LogLevel Level)
+{
+    public string TimeText => Time.ToString("HH:mm:ss");
+    public string LevelText => Level.ToString();
+}
+
+/// <summary>A large scene button on the main window.</summary>
+public sealed class SceneTileViewModel(SceneDefinition scene, ICommand switchCommand) : ObservableObject
+{
+    private bool _isLive;
+    private string _hotkey = scene.Hotkey;
+    private string? _hotkeyProblem;
+
+    public SceneDefinition Scene { get; } = scene;
+    public string Key => Scene.Key;
+    public string ObsName => Scene.ObsName;
+    public string DisplayName => Scene.DisplayName;
+    public string Description => Scene.Description;
+    public string Icon => Scene.Icon;
+    public ICommand SwitchCommand { get; } = switchCommand;
+
+    public string Hotkey { get => _hotkey; set => Set(ref _hotkey, value); }
+    public string? HotkeyProblem { get => _hotkeyProblem; set => Set(ref _hotkeyProblem, value); }
+    public bool IsLive { get => _isLive; set => Set(ref _isLive, value); }
+}
+
+/// <summary>One row of the live source list (state dot, name, detail, quality hint).</summary>
+public sealed class SourceStatusViewModel(string sourceId, ICommand fitCommand) : ObservableObject
+{
+    private string _name = "";
+    private string _state = "Inactive";
+    private string _detail = "";
+    private string _kindIcon = "";
+    private string? _qualityHint;
+    private bool _canFit;
+
+    public string SourceId { get; } = sourceId;
+    public ICommand FitCommand { get; } = fitCommand;
+    public string Name { get => _name; set => Set(ref _name, value); }
+    public string State { get => _state; set => Set(ref _state, value); }
+    public string Detail { get => _detail; set => Set(ref _detail, value); }
+    public string KindIcon { get => _kindIcon; set => Set(ref _kindIcon, value); }
+    public string? QualityHint { get => _qualityHint; set => Set(ref _qualityHint, value); }
+    public bool CanFit { get => _canFit; set => Set(ref _canFit, value); }
+
+    public void Update(SourceStatus status, StudioConfig config, string currentProgramScene)
+    {
+        Name = status.Name;
+        State = status.State.ToString();
+        Detail = status.Detail;
+        KindIcon = status.Kind switch
+        {
+            SourceKind.Camera => "",
+            SourceKind.Color => "",
+            _ => "",
+        };
+        var source = config.FindSource(status.SourceId);
+        CanFit = status.Kind == SourceKind.Window && status.Window is not null &&
+                 status.State is SourceState.Live or SourceState.Warning;
+        QualityHint = source is null ? null : ScaleHint(status, source, config, currentProgramScene);
+    }
+
+    /// <summary>
+    /// Text is only sharp when a window is captured 1:1. Reports how much OBS has to scale the source in the
+    /// box it occupies (preferring the scene that is live right now).
+    /// </summary>
+    private static string? ScaleHint(SourceStatus status, SourceDefinition source, StudioConfig config, string liveScene)
+    {
+        if (status.State != SourceState.Live || status.CapturedWidth <= 0 || status.CapturedHeight <= 0) return null;
+        var usages = config.UsagesOf(source.Id).Where(u => u.Scene.IsItemVisible(u.Item)).ToList();
+        if (usages.Count == 0) return null;
+        var box = usages.FirstOrDefault(u => u.Scene.ObsName == liveScene).Item?.Box
+                  ?? usages.OrderByDescending(u => u.Item.Box.W * u.Item.Box.H).First().Item.Box;
+
+        var scale = Math.Min(box.W / status.CapturedWidth, box.H / status.CapturedHeight);
+        if (Math.Abs(scale - 1) < 0.03) return "1:1 · sharp";
+        return scale > 1
+            ? $"Enlarged to {scale:P0} · text soft — click Fit"
+            : $"Shrunk to {scale:P0} · click Fit for 1:1 text";
+    }
+}
+
+public sealed class VariantOptionViewModel(string name, ICommand selectCommand) : ObservableObject
+{
+    private bool _isActive;
+    public string Name { get; } = name;
+    public ICommand SelectCommand { get; } = selectCommand;
+    public bool IsActive { get => _isActive; set => Set(ref _isActive, value); }
+}
+
+public static class BoxText
+{
+    public static string Format(Box b) => $"{b.X:0},{b.Y:0}  {b.W:0}×{b.H:0}";
+}
