@@ -1,0 +1,330 @@
+# Teaching Studio
+
+A control panel for teaching C#/.NET live on Google Meet with OBS Studio.
+You switch between seven teaching scenes with one click or a hotkey. Students only ever see OBS's
+1920×1080 program output: never your desktop, OBS, notifications, other browser tabs or private windows.
+
+```
+ PowerPoint ─┐
+ Rider/VS ───┤  window capture   ┌────────────── OBS ──────────────┐   Windowed Projector   ┌─ Google Meet ─┐
+ SSMS ───────┼─────────────────► │ 1920×1080 · 30 FPS · Lanczos    │ ─────────────────────► │ Present now → │
+ Demo browser┤  (per window)     │ 7 scenes, one is "program"      │   exactly 1920×1080    │ A window      │
+ Camera ─────┘                   └──────────────▲──────────────────┘                        └───────────────┘
+                                                │ obs-websocket 5 (authenticated, 127.0.0.1)
+                                       Teaching Studio control panel (hotkeys, sources, preview)
+```
+
+## Contents
+
+1. [One-time setup](#one-time-setup)
+2. [Before every class](#before-every-class)
+3. [The seven scenes](#the-seven-scenes)
+4. [Hotkeys](#hotkeys)
+5. [Sharp, readable text](#sharp-readable-text)
+6. [Privacy guarantees](#privacy-guarantees)
+7. [Why the windowed projector, not the virtual camera](#why-the-windowed-projector-not-the-virtual-camera)
+8. [Camera, LiveDraw and other notes](#camera-livedraw-and-other-notes)
+9. [Backups and rollback](#backups-and-rollback)
+10. [Command line](#command-line)
+11. [Files and folders](#files-and-folders)
+12. [Troubleshooting](#troubleshooting)
+13. [Building from source](#building-from-source)
+
+---
+
+## One-time setup
+
+### 1. Turn on the OBS WebSocket server
+
+OBS 28+ includes obs-websocket 5. It ships turned off.
+
+1. Start OBS.
+2. Open **Tools → WebSocket Server Settings**.
+3. Tick **Enable WebSocket server**.
+4. Leave **Enable Authentication** ticked. OBS generates a strong password; you don't need to copy it.
+5. Leave **Server Port** at **4455** and click **OK**.
+6. Windows Firewall may ask whether OBS may accept connections. Choose **Cancel**, or private networks
+   only. Teaching Studio connects through `127.0.0.1` (this computer only) and needs no firewall rule.
+
+Teaching Studio reads the password from OBS's own settings for your Windows account when it connects.
+It never stores a plain-text copy.
+
+If you prefer, type the password into **Settings → New password** instead. It is then stored encrypted with
+Windows DPAPI (`%APPDATA%\TeachingStudio\obs-websocket.secret`); only your Windows account can decrypt it.
+
+### 2. Start Teaching Studio and click **Set up studio**
+
+**Set up studio** does the following:
+
+- **Backs up** OBS's configuration to `%APPDATA%\obs-studio-backups\<date>-before-teaching-studio-setup`.
+- **Creates the "Teaching Studio" profile.** It sets a 1920×1080 base (canvas) and output resolution,
+  30 FPS, the Lanczos downscale filter, NV12, Rec.709 and partial range (standard-quality SDR).
+- **Creates the "Teaching Studio" scene collection** with the seven scenes, a background and the
+  capture sources. It locks every item so it can't be dragged by accident.
+- **Leaves your existing profiles and scene collections untouched.** Switch back any time from OBS's
+  **Profile** and **Scene Collection** menus.
+
+The panel refuses to run setup while OBS is streaming, recording or running the virtual camera.
+Running it again is safe: it repairs missing pieces and keeps what already exists.
+
+### 3. PowerPoint: run the slide show in a window
+
+1. In PowerPoint, open **Slide Show → Set Up Slide Show**.
+2. Choose **Browsed by an individual (window)** and click **OK**. This is saved in the .pptx.
+
+A windowed slide show can be sized so the slide is exactly 1920×1080. OBS then captures it 1:1, with no
+scaling, and you keep your other monitor space free. Teaching Studio crops away PowerPoint's status bar
+and any black bars automatically, so students see only the slide.
+
+A full-screen slide show (**Presented by a speaker**) also works. The panel follows either kind, and
+never the editing window.
+
+### 4. Choose the windows
+
+Open **Sources** in the panel. Each window source has rules that follow an application, not one
+window handle, so restarting the app does not break the scene:
+
+| Source | Follows by default |
+|---|---|
+| Slides (PowerPoint) | The PowerPoint **Slide Show** window, full-screen or windowed. Never the editor. |
+| Code Editor | Rider, then VS Code, then Visual Studio: the most recently used one. |
+| Database Tool | SQL Server Management Studio or Azure Data Studio. |
+| Demo Browser | Only the browser started with **Launch demo browser**. It uses its own clean profile, so your personal browser and the Meet tab can never appear. |
+| Full Screen App | Nothing until you pick a window (Sources → choose a window → **Use selected window**). |
+| Camera | The first camera whose name contains "FaceCam". Change it in OBS if needed. |
+
+To point a source at a specific window: select the source, pick the window in **Window to capture**,
+and click **Use selected window**. Tick **Also require this exact window title** to lock it to one
+document or project.
+
+The window list never offers OBS, Teaching Studio, the desktop, the taskbar or Google Meet. That rules
+out recursive capture.
+
+The **Add window source** tab creates extra sources, such as a terminal or Postman, and places them in
+the scenes you choose. On the **Sources** tab you can rename, enable or disable, crop, move or resize
+each source per scene, and remove it (after a confirmation).
+
+---
+
+## Before every class
+
+1. **Start OBS, then Teaching Studio.** The panel connects by itself and reconnects if OBS restarts.
+2. **Start the slide show** (windowed) and open your editor, SSMS and, if needed, **Launch demo browser**.
+3. **Click Fit** next to *Slides* and *Code Editor* in the Sources list. The windows resize so OBS
+   captures them 1:1.
+4. **Click Open student output.** An OBS window whose content area is exactly 1920×1080 opens in the
+   top-right corner of the monitor. Leave it there; other windows may cover it, but **do not minimize it**.
+5. **Turn on Windows Do Not Disturb** (click the clock → bell). It isn't strictly needed, since only the
+   output window is shared, but it keeps your own screen quiet.
+6. **Share the output in Google Meet:** **Present now → A window →** *Windowed Projector (Program)*.
+   Never choose *Entire screen*.
+7. **Teach.** Switch scenes with the tiles or hotkeys. The **Program preview** in the panel always shows
+   exactly what students see.
+
+To end the class, stop presenting in Meet first, then close the output window.
+
+---
+
+## The seven scenes
+
+| # | Scene | Hotkey | Layout on the 1920×1080 canvas |
+|---|---|---|---|
+| 1 | PRESENTATION | Ctrl+Alt+F1 | Slide edge-to-edge, aspect preserved, slide area only. |
+| 2 | LIVE CODING | Ctrl+Alt+F2 | Editor full frame. The **Code + slides** layout adds a 416×234 slide thumbnail in the top-right corner. |
+| 3 | DATABASE | Ctrl+Alt+F3 | SSMS / Azure Data Studio full frame. |
+| 4 | BROWSER DEMO | Ctrl+Alt+F4 | The demo browser only (Swagger, your web app…). |
+| 5 | SPLIT SCREEN | Ctrl+Alt+F5 | Slides left (960×1080 box), code right (960×1080 box). |
+| 6 | PRESENTATION + CAMERA | Ctrl+Alt+F6 | Slide 1600×900. The camera (304×171) sits in the free right-hand column, so it never covers the slide. |
+| 7 | FULL SCREEN DEMO | Ctrl+Alt+F7 | Any one application you pick. |
+
+Every scene has a dark background behind it, so an area a window doesn't fill is never transparent or
+garbage. Sources keep their aspect ratio inside their box (OBS "scale to inner bounds") and are never
+stretched. If an application is closed, its area simply shows the background. OBS never falls back to a
+different application's window. The Sources list in the panel says *Window not open* in amber.
+
+---
+
+## Hotkeys
+
+The defaults are **Ctrl+Alt+F1 … Ctrl+Alt+F7** rather than plain F1–F7, on purpose. Windows delivers a
+global hotkey only to the application that registered it. If Teaching Studio took plain **F5**,
+PowerPoint would no longer start the slide show with F5, and Rider/Visual Studio would stop debugging
+with F5. **F2** (rename) and **F1** (help) would also break everywhere.
+
+Hotkeys work from any application, including during a full-screen slide show. Change them in
+**Settings → Global scene hotkeys**: click a box and press the combination. Settings warns you when a
+choice would steal a key from other apps, and the tiles show a warning if another program already owns
+a combination.
+
+Stream Deck or AutoHotkey users can call the command line instead, for example
+`TeachingStudio.Cli scene coding`.
+
+---
+
+## Sharp, readable text
+
+Text stays crisp when OBS doesn't have to scale it. Teaching Studio sets this up in four ways:
+
+- **Canvas = output = 1920×1080.** OBS applies no second scaling step, and the Lanczos filter is used
+  wherever downscaling still happens.
+- **Fit (1:1 capture).** **Fit** sets a window's client area to exactly the size of its box: 1920×1080
+  for full-frame scenes. For the slide show, it sets the window size that makes the slide itself
+  1920×1080. Each source row shows `1:1 · sharp`, or how much it is enlarged or shrunk.
+- **Pixel-perfect scene switching** (Settings, off by default). It resizes windows to the box of the
+  scene you switch to. Use it when you change often between LIVE CODING (code 1920×1080) and SPLIT
+  SCREEN (code 960×1080).
+- **The projector is exactly 1920×1080 client pixels**, so Meet receives the canvas 1:1. **Snap output
+  to 1920×1080** restores that if the window was resized.
+
+Recommended editor setup for students on laptops:
+
+- Font size **16–18 pt** in Rider or VS Code at 1920×1080. Use Rider's *Presentation Mode* or VS Code's
+  *Zen Mode* for even less chrome.
+- A dark theme with good contrast.
+- In SSMS: **Tools → Options → Environment → Fonts and Colors**, size 14+ for the text editor and the
+  grid results.
+
+The Samsung G9 is 5120×1440, so a 1920×1080 window fits with plenty of room left for your own notes.
+
+---
+
+## Privacy guarantees
+
+| Risk | How it is prevented |
+|---|---|
+| Desktop, taskbar or other apps visible | Meet receives only the OBS output window. OBS captures individual windows, never a display; there is no desktop or display capture anywhere. |
+| Notifications and toasts | They are drawn on the desktop, not inside the captured windows or the output window. |
+| Personal browser tabs | The BROWSER DEMO scene follows only the dedicated demo browser (its own profile folder). It never falls back to another window and ignores Meet tabs. |
+| OBS panels or the control panel | OBS and Teaching Studio are excluded from window pickers. The control panel also hides itself from all screen capture (Settings → Quality and privacy). |
+| Recursive "hall of mirrors" | OBS, its projector and video-call windows (Meet, Zoom, Teams) can't be chosen as sources. |
+| Wrong window after an app restart | Rules match the executable, the window class and optionally the title. "Exact title only" never switches to an unrelated window. |
+| Passwords | Not hard-coded and not in `studio.json`. They are read from OBS's own settings or stored DPAPI-encrypted. Authentication stays on. |
+
+---
+
+## Why the windowed projector, not the virtual camera
+
+OBS's Virtual Camera also works with Meet, but Meet treats a camera as a face. It sends it at a lower
+resolution with stronger compression, and in some views crops or mirrors it. A presented window is sent
+as *content*: higher resolution and tuned for sharp text, so code and SQL stay readable. That's why
+this setup uses **Present now → A window**.
+
+Two things are needed for that:
+
+- **The window must be exactly 1920×1080.** That is what Open student output and Snap do.
+- **The window must never be minimized.** Windows cannot capture a minimized window. Covered by other
+  windows is fine.
+
+You can still use your normal webcam as your Meet camera.
+
+---
+
+## Camera, LiveDraw and other notes
+
+- **Camera conflicts.** On Windows, a camera usually serves one application at a time. If Meet uses
+  your FaceCam as its camera, OBS can't open it for the PRESENTATION + CAMERA scene, and the reverse.
+  OBS releases the camera whenever that scene isn't live. Choose one:
+  - Give Meet a different camera (or none) while you use the camera scene.
+  - Or don't use the camera scene, and let Meet show your face tile.
+- **LiveDraw annotations.** These are drawn on a separate transparent window, so window capture does
+  not include them. To annotate slides, use PowerPoint's own pen during the slide show (**Ctrl+P**, and
+  **E** to erase). Its ink is part of the slide-show window and is captured.
+- **Minimized windows** can't be captured. The Sources list shows *Minimized* in amber. Covered windows
+  are fine.
+- **PowerPoint presenter view** isn't needed for the windowed slide show. If you use a full-screen
+  slide show, Teaching Studio still captures only the slide-show window, never presenter view.
+
+---
+
+## Backups and rollback
+
+Every **Set up studio** run first copies OBS's settings to
+`%APPDATA%\obs-studio-backups\<yyyyMMdd-HHmmss>-before-teaching-studio-setup\`. It copies `basic`
+(profiles and scene collections), `plugin_config`, `global.ini` and `user.ini`.
+
+**To return to your old setup without restoring anything**, pick your previous profile and scene
+collection in OBS's **Profile** and **Scene Collection** menus. Setup never changed them.
+
+**To restore a backup completely:**
+
+1. Close OBS.
+2. Copy the backed-up `basic` folder (and the other files) back into `%APPDATA%\obs-studio\`.
+3. Start OBS.
+
+**Settings → Open OBS backups** opens the backup folder.
+
+Teaching Studio's own settings are in `%APPDATA%\TeachingStudio\studio.json`. A file that can't be
+read is kept as `studio.json.broken-<date>`, and defaults are used.
+
+---
+
+## Command line
+
+`TeachingStudio.Cli.exe` uses the same engine as the panel:
+
+```
+status                 Connection, video settings, scenes and source status
+setup                  Create/repair the Teaching Studio profile and scene collection (backs up first)
+sync [--watch]         Bind window sources to their current windows and apply crops
+scene <key|name>       Switch scene: presentation, coding, database, browser, split, camera, fullscreen
+layout coding "<name>" Live Coding layout: "Code only" or "Code + slides"
+fit <source> [scene]   Resize a source window for 1:1 capture (slides, code, database, browser, app)
+projector [snap]       Open the 1920x1080 student output window (or re-size the open one)
+browser                Start the dedicated demo browser (clean profile)
+windows                List capturable windows
+password [--from-obs]  Save the OBS WebSocket password (DPAPI-encrypted)
+```
+
+The panel accepts `--allow-capture`. For that run, its windows appear in screenshots, for example to
+document it.
+
+---
+
+## Files and folders
+
+| What | Where |
+|---|---|
+| Installed app | `%LOCALAPPDATA%\Programs\TeachingStudio\TeachingStudio.exe` (Start menu: *Teaching Studio*) |
+| Settings, sources, layouts | `%APPDATA%\TeachingStudio\studio.json` |
+| Encrypted password (optional) | `%APPDATA%\TeachingStudio\obs-websocket.secret` |
+| Demo browser profile | `%LOCALAPPDATA%\TeachingStudio\DemoBrowserProfile` |
+| OBS backups | `%APPDATA%\obs-studio-backups\` |
+| Build output | `%LOCALAPPDATA%\TeachingStudio\build` (kept out of OneDrive) |
+
+---
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| Banner *Turn on the OBS WebSocket server* | Follow [One-time setup, step 1](#1-turn-on-the-obs-websocket-server). |
+| *Authentication failed* | The password changed in OBS. Settings → **Use password from OBS settings**, or type the new one. |
+| *Port mismatch* | Settings → Port must match OBS (Tools → WebSocket Server Settings). |
+| Scene tiles are greyed out | OBS isn't connected, or it's on another scene collection. Click **Set up studio**. |
+| Slides show the PowerPoint editor | That can't happen with the default rule. If the source shows *Window not open*, start the slide show. |
+| Slide has black bars | Click **Fit** next to *Slides*, or check the slide size (Design → Slide Size, 16:9). For 4:3 decks, set `SlideAspect` to `1.3333` in `studio.json`. |
+| Blurry text | Click **Fit**. The source row should read `1:1 · sharp`. |
+| Meet shows a black window | The output window is minimized. Restore it. |
+| Camera scene is black | Meet (or another app) is using the camera. See [Camera conflicts](#camera-livedraw-and-other-notes). |
+| A hotkey tile shows "hotkey unavailable" | Another program owns that combination. Pick another one in Settings. |
+
+---
+
+## Building from source
+
+The project needs the .NET 10 SDK on Windows 10 2004 or later.
+
+```
+dotnet build TeachingStudio.slnx
+dotnet publish src/TeachingStudio.App -c Release -o "%LOCALAPPDATA%\Programs\TeachingStudio"
+```
+
+The solution has three projects:
+
+- **TeachingStudio.Core**: the OBS WebSocket 5 client (authentication, requests, events), window
+  discovery and matching (Win32), slide-show geometry, studio configuration, provisioning and the
+  controller. It has no UI and no NuGet dependencies.
+- **TeachingStudio.App**: the WPF control panel (.NET 10, Fluent dark theme, MVVM). It contains the
+  view models, the hotkey service (RegisterHotKey on a message-only window) and the capture guard
+  (SetWindowDisplayAffinity).
+- **TeachingStudio.Cli**: the command line for setup, diagnostics and automation.
