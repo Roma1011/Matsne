@@ -55,9 +55,40 @@ public static class WindowGeometry
             sh = vw / slideAspect;
         }
 
-        var sx = vx + (int)Math.Round((vw - sw) / 2);
-        var sy = vy + (int)Math.Round((vh - sh) / 2);
-        return new SlideGeometry(client.Width, client.Height, vx, vy, vw, vh, sx, sy, (int)Math.Round(sw), (int)Math.Round(sh));
+        const double eps = 1e-6;
+        double left = vx + (vw - sw) / 2, top = vy + (vh - sh) / 2;
+        var sx = (int)Math.Ceiling(left - eps);
+        var sy = (int)Math.Ceiling(top - eps);
+        var w = (int)Math.Floor(left + sw + eps) - sx;
+        var h = (int)Math.Floor(top + sh + eps) - sy;
+
+        // A slide centred on a half pixel has edge rows blended with PowerPoint's black letterbox, and a crop that
+        // is a hair off 16:9 leaves a one-pixel strip of background when scaled. In that (non-1:1) case trim one
+        // pixel inside every edge and pick the largest crop whose aspect matches the slide almost exactly.
+        // Losing a few border pixels is invisible; a dark line on a white slide is not.
+        var fractional = Math.Abs(left - Math.Round(left)) > eps || Math.Abs(top - Math.Round(top)) > eps ||
+                         Math.Abs(sw - Math.Round(sw)) > eps || Math.Abs(sh - Math.Round(sh)) > eps;
+        if (fractional && w > 8 && h > 8)
+        {
+            sx += 1; sy += 1; w -= 2; h -= 2;
+            (int W, int H)? best = null;
+            for (var dh = 0; dh <= 8; dh++)
+            {
+                for (var dw = 0; dw <= 8; dw++)
+                {
+                    int cw = w - dw, ch = h - dh;
+                    // 2e-4 relative error = under 0.2 pixel at each edge of a 1920-pixel-wide box.
+                    if (Math.Abs((double)cw / ch / slideAspect - 1) > 2e-4) continue;
+                    if (best is null || (long)cw * ch > (long)best.Value.W * best.Value.H) best = (cw, ch);
+                }
+            }
+            // Fallback: trim the wider dimension to the nearest whole-pixel aspect.
+            best ??= Math.Round(h * slideAspect) < w ? ((int)Math.Round(h * slideAspect), h) : (w, (int)Math.Min(h, Math.Round(w / slideAspect)));
+            var b = best.Value;
+            sx += (w - b.W) / 2; sy += (h - b.H) / 2;
+            w = b.W; h = b.H;
+        }
+        return new SlideGeometry(client.Width, client.Height, vx, vy, vw, vh, sx, sy, w, h);
     }
 
     /// <summary>

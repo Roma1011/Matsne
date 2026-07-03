@@ -64,6 +64,9 @@ Windows DPAPI (`%APPDATA%\TeachingStudio\obs-websocket.secret`); only your Windo
 - **Leaves your existing profiles and scene collections untouched.** Switch back any time from OBS's
   **Profile** and **Scene Collection** menus.
 
+To apply the video settings, setup briefly switches to your previous profile and back; OBS then reloads
+the profile safely. It doesn't use the WebSocket *SetVideoSettings* request, which crashes OBS 32.
+
 The panel refuses to run setup while OBS is streaming, recording or running the virtual camera.
 Running it again is safe: it repairs missing pieces and keeps what already exists.
 
@@ -271,6 +274,7 @@ layout coding "<name>" Live Coding layout: "Code only" or "Code + slides"
 fit <source> [scene]   Resize a source window for 1:1 capture (slides, code, database, browser, app)
 projector [snap]       Open the 1920x1080 student output window (or re-size the open one)
 browser                Start the dedicated demo browser (clean profile)
+snapshot [scene] [file] Save a 1920x1080 PNG of a scene (default: the live one)
 windows                List capturable windows
 password [--from-obs]  Save the OBS WebSocket password (DPAPI-encrypted)
 ```
@@ -306,6 +310,7 @@ document it.
 | Blurry text | Click **Fit**. The source row should read `1:1 · sharp`. |
 | Meet shows a black window | The output window is minimized. Restore it. |
 | Camera scene is black | Meet (or another app) is using the camera. See [Camera conflicts](#camera-livedraw-and-other-notes). |
+| After a crash, OBS offers **Safe Mode** | Choose **Run in Normal Mode**. Safe Mode turns the WebSocket server off, so Teaching Studio can't connect. |
 | A hotkey tile shows "hotkey unavailable" | Another program owns that combination. Pick another one in Settings. |
 
 ---

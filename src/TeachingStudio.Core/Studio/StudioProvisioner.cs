@@ -11,6 +11,73 @@ namespace TeachingStudio.Core.Studio;
 /// </summary>
 public sealed class StudioProvisioner(ObsApi api, StudioConfig config, WindowEnumerator windows)
 {
+    /// <summary>
+    /// Writes the canvas settings into the Teaching Studio profile and makes OBS apply them.
+    /// OBS's SetVideoSettings request is not used: in OBS 32 it resets video from the WebSocket thread and
+    /// crashes OBS. Instead the profile's [Video] values are written and, when something changed, the profile is
+    /// reloaded (switch to another profile and back), which OBS performs safely on its own UI thread.
+    /// </summary>
+    private async Task ApplyVideoSettingsAsync(Action<string> report)
+    {
+        var canvas = config.Canvas;
+        var fps = canvas.Fps.ToString(CultureInfo.InvariantCulture);
+        var wanted = new (string Name, string Value)[]
+        {
+            ("BaseCX", canvas.Width.ToString(CultureInfo.InvariantCulture)),
+            ("BaseCY", canvas.Height.ToString(CultureInfo.InvariantCulture)),
+            ("OutputCX", canvas.Width.ToString(CultureInfo.InvariantCulture)),
+            ("OutputCY", canvas.Height.ToString(CultureInfo.InvariantCulture)),
+            ("FPSType", "0"), // "Common FPS values"
+            ("FPSCommon", fps),
+            ("FPSInt", fps),
+            ("FPSNum", fps),
+            ("FPSDen", "1"),
+            ("ScaleType", canvas.DownscaleFilter),
+            ("ColorFormat", canvas.ColorFormat),
+            ("ColorSpace", canvas.ColorSpace),
+            ("ColorRange", canvas.ColorRange),
+        };
+
+        var changed = new List<string>();
+        foreach (var (name, value) in wanted)
+        {
+            var current = await api.GetProfileParameterAsync("Video", name);
+            if (string.Equals(current, value, StringComparison.OrdinalIgnoreCase)) continue;
+            await api.SetProfileParameterAsync("Video", name, value);
+            changed.Add(name);
+        }
+
+        var target = new VideoSettings(canvas.Width, canvas.Height, canvas.Width, canvas.Height, canvas.Fps, 1);
+        var live = await api.GetVideoSettingsAsync();
+        var liveMatches = live.BaseWidth == target.BaseWidth && live.BaseHeight == target.BaseHeight &&
+                          live.OutputWidth == target.OutputWidth && live.OutputHeight == target.OutputHeight &&
+                          live.FpsNumerator == target.FpsNumerator * live.FpsDenominator;
+
+        // Only settings that changed in the profile file (or a live mismatch) need OBS to reload the profile.
+        var needsReload = !liveMatches || changed.Any(n => n is not ("FPSType" or "FPSCommon" or "FPSInt" or "FPSNum" or "FPSDen"));
+        if (needsReload)
+        {
+            var (_, profiles) = await api.GetProfileListAsync();
+            var other = profiles.FirstOrDefault(p => p != config.ProfileName);
+            if (other is null)
+            {
+                report("Video settings saved in the profile. Restart OBS once to apply them.");
+                return;
+            }
+            report($"Applying video settings (reloading the \"{config.ProfileName}\" profile; \"{other}\" is only opened, not changed)");
+            await api.SetCurrentProfileAsync(other);
+            await api.SetCurrentProfileAsync(config.ProfileName);
+            live = await api.GetVideoSettingsAsync();
+        }
+
+        var fpsLive = live.FpsDenominator == 0 ? 0 : (double)live.FpsNumerator / live.FpsDenominator;
+        report($"Video: {live.BaseWidth}x{live.BaseHeight} canvas, {live.OutputWidth}x{live.OutputHeight} output, {fpsLive:0.##} FPS, " +
+               $"{canvas.DownscaleFilter} downscale, {canvas.ColorFormat} Rec.{canvas.ColorSpace} {canvas.ColorRange.ToLowerInvariant()} range");
+        if (live.BaseWidth != target.BaseWidth || live.BaseHeight != target.BaseHeight ||
+            live.OutputWidth != target.OutputWidth || live.OutputHeight != target.OutputHeight)
+            report($"Warning: OBS still reports {live.BaseWidth}x{live.BaseHeight} — set 1920x1080 in OBS Settings → Video, or restart OBS.");
+    }
+
     public async Task<string> ProvisionAsync(IProgress<string>? log = null, CancellationToken ct = default)
     {
         void Report(string message) => log?.Report(message);
@@ -35,14 +102,7 @@ public sealed class StudioProvisioner(ObsApi api, StudioConfig config, WindowEnu
             await api.SetCurrentProfileAsync(config.ProfileName);
         }
 
-        var canvas = config.Canvas;
-        await api.SetProfileParameterAsync("Video", "ScaleType", canvas.DownscaleFilter);
-        await api.SetProfileParameterAsync("Video", "ColorFormat", canvas.ColorFormat);
-        await api.SetProfileParameterAsync("Video", "ColorSpace", canvas.ColorSpace);
-        await api.SetProfileParameterAsync("Video", "ColorRange", canvas.ColorRange);
-        await api.SetVideoSettingsAsync(new VideoSettings(canvas.Width, canvas.Height, canvas.Width, canvas.Height, canvas.Fps, 1));
-        Report($"Video: {canvas.Width}x{canvas.Height} canvas and output, {canvas.Fps} FPS, {canvas.DownscaleFilter} downscale, " +
-               $"{canvas.ColorFormat} Rec.{canvas.ColorSpace} {canvas.ColorRange.ToLowerInvariant()} range");
+        await ApplyVideoSettingsAsync(Report);
 
         // 2. Dedicated scene collection.
         var (currentCollection, collections) = await api.GetSceneCollectionListAsync();
@@ -189,17 +249,16 @@ public sealed class StudioProvisioner(ObsApi api, StudioConfig config, WindowEnu
         {
             ["video_device_id"] = device.Value,
             ["deactivate_when_not_showing"] = true,
-            ["res_type"] = 1,
+            ["res_type"] = 0, // device default until a mode is chosen below
         });
 
-        // Prefer a 16:9 mode so the camera fills its 16:9 box.
+        // Prefer a 16:9 mode so the camera fills its 16:9 box. Custom mode and resolution are set together:
+        // custom mode without a resolution is invalid and makes the camera fail to open.
         var modes = await api.GetPropertyItemsAsync(source.ObsName, "resolution");
         var preferred = new[] { "1280x720", "1920x1080", "960x540", "1600x900" };
         var mode = preferred.FirstOrDefault(p => modes.Any(m => m.Value == p));
         if (mode is not null)
-            await api.SetInputSettingsAsync(source.ObsName, new Dictionary<string, object> { ["resolution"] = mode });
-        else
-            await api.SetInputSettingsAsync(source.ObsName, new Dictionary<string, object> { ["res_type"] = 0 });
+            await api.SetInputSettingsAsync(source.ObsName, new Dictionary<string, object> { ["res_type"] = 1, ["resolution"] = mode });
 
         report($"Camera: {device.Name}{(mode is null ? " (device default resolution)" : $" at {mode}")}");
     }

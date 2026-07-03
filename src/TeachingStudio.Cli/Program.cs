@@ -90,6 +90,17 @@ try
             Console.WriteLine(studio.LaunchDemoBrowser());
             break;
 
+        case "snapshot":
+        {
+            // Saves exactly what a scene looks like on the 1920x1080 canvas (default: the live program scene).
+            var scene = args.Length > 1 ? studio.Config.FindScene(args[1])?.ObsName ?? args[1] : studio.CurrentProgramScene;
+            var file = Path.GetFullPath(args.Length > 2 ? args[2] : $"{scene.Replace(' ', '_').Replace("+", "and")}.png");
+            await studio.SyncAsync();
+            await File.WriteAllBytesAsync(file, await studio.Api.GetSourceScreenshotAsync(scene, studio.Config.Canvas.Width, "png", -1));
+            Console.WriteLine($"Saved {scene} → {file}");
+            break;
+        }
+
         default:
             Console.Error.WriteLine($"Unknown command '{command}'.");
             PrintHelp();
@@ -150,6 +161,7 @@ static void PrintHelp() => Console.WriteLine("""
       fit <source> [scene]   Resize a source window so it is captured 1:1 (slides, code, database, browser, app)
       projector [snap]       Open the 1920x1080 student output window (or re-size an open one)
       browser                Start the dedicated demo browser (clean profile)
+      snapshot [scene] [file] Save a 1920x1080 PNG of a scene (default: the live one)
       windows                List capturable windows
       password [--from-obs]  Save the OBS WebSocket password (DPAPI-encrypted)
     """);

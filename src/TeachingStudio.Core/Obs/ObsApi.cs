@@ -175,20 +175,16 @@ public sealed class ObsApi(ObsWebSocketClient client)
             (int)r.GetProperty("fpsNumerator").GetDouble(), (int)r.GetProperty("fpsDenominator").GetDouble());
     }
 
-    public Task SetVideoSettingsAsync(VideoSettings v) => Client.RequestAsync("SetVideoSettings", new
-    {
-        fpsNumerator = v.FpsNumerator,
-        fpsDenominator = v.FpsDenominator,
-        baseWidth = v.BaseWidth,
-        baseHeight = v.BaseHeight,
-        outputWidth = v.OutputWidth,
-        outputHeight = v.OutputHeight,
-    });
+    // SetVideoSettings is deliberately not offered: in OBS 32 (obs-websocket 5.6) it resets video on the WebSocket
+    // thread and crashes OBS. Write the profile's [Video] values instead and let OBS apply them on a profile load.
 
+    /// <summary>Effective value of a profile parameter: the profile's own value, or OBS's default when unset.</summary>
     public async Task<string?> GetProfileParameterAsync(string parameterCategory, string parameterName)
     {
         var r = await Client.RequestAsync("GetProfileParameter", new { parameterCategory, parameterName });
-        return r.TryGetProperty("parameterValue", out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+        static string? Str(JsonElement e, string name) =>
+            e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+        return Str(r, "parameterValue") ?? Str(r, "defaultParameterValue");
     }
 
     public Task SetProfileParameterAsync(string parameterCategory, string parameterName, string parameterValue) =>
