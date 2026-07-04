@@ -30,7 +30,14 @@ public sealed class StudioConfigStore
 
         try
         {
-            return JsonSerializer.Deserialize<StudioConfig>(File.ReadAllText(ConfigPath), Options) ?? StudioDefaults.Create();
+            var config = JsonSerializer.Deserialize<StudioConfig>(File.ReadAllText(ConfigPath), Options) ?? StudioDefaults.Create();
+            var loadedVersion = config.Version;
+            if (StudioDefaults.Upgrade(config))
+            {
+                File.Copy(ConfigPath, ConfigPath + $".v{loadedVersion}.bak", overwrite: true);
+                Save(config);
+            }
+            return config;
         }
         catch (JsonException)
         {

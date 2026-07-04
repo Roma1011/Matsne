@@ -161,7 +161,10 @@ public sealed class StudioProvisioner(ObsApi api, StudioConfig config, WindowEnu
                 }
 
                 item.ObsItemId = itemId;
-                await api.SetSceneItemBoxAsync(scene.ObsName, itemId, item.Box);
+                if (item.OverlayOf is null)
+                    await api.SetSceneItemBoxAsync(scene.ObsName, itemId, item.Box);
+                else // Parked off-canvas; the controller places it over its window on the next sync.
+                    await api.SetSceneItemPlacementAsync(scene.ObsName, itemId, -20000, -20000, 1, default);
                 await api.SetSceneItemEnabledAsync(scene.ObsName, itemId, visible);
                 await api.SetSceneItemLockedAsync(scene.ObsName, itemId, true);
             }

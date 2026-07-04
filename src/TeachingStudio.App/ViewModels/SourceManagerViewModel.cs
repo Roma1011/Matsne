@@ -41,7 +41,7 @@ public sealed class SourceManagerViewModel : ObservableObject
         ApplyCaptureCommand = new AsyncCommand(ApplyCaptureAsync, _main.OnError, () => Selected?.IsWindowSource == true);
         ApplyBoxCommand = new AsyncCommand(p => ApplyBoxAsync((UsageViewModel)p!), _main.OnError);
         FullFrameCommand = new AsyncCommand(p => FullFrameAsync((UsageViewModel)p!), _main.OnError);
-        FitCommand = new AsyncCommand(FitAsync, _main.OnError, () => Selected?.IsWindowSource == true && _studio.IsConnected);
+        FitCommand = new AsyncCommand(FitAsync, _main.OnError, () => Selected is { IsWindowSource: true, IsOverlay: false } && _studio.IsConnected);
         RemoveCommand = new AsyncCommand(RemoveAsync, _main.OnError, () => Selected is not null);
 
         Reload();
@@ -121,7 +121,9 @@ public sealed class SourceManagerViewModel : ObservableObject
     /// </summary>
     private static bool IsVideoCallWindow(WindowInfo w) =>
         (BrowserExecutables.Contains(w.ExeName) &&
-         (w.Title.StartsWith("Meet - ", StringComparison.OrdinalIgnoreCase) || w.Title.Contains("Google Meet", StringComparison.OrdinalIgnoreCase))) ||
+         (w.Title.StartsWith("Meet - ", StringComparison.OrdinalIgnoreCase) || w.Title.Contains("Google Meet", StringComparison.OrdinalIgnoreCase) ||
+          // The browser's "meet.google.com is sharing a window." bar.
+          w.Title.Contains(" is sharing ", StringComparison.OrdinalIgnoreCase))) ||
         w.ExeName.Equals("Zoom.exe", StringComparison.OrdinalIgnoreCase) ||
         w.ExeName.Equals("ms-teams.exe", StringComparison.OrdinalIgnoreCase);
 
@@ -254,16 +256,31 @@ public sealed class SourceEditorViewModel : ObservableObject
         CropTop = source.Crop.Top;
         CropRight = source.Crop.Right;
         CropBottom = source.Crop.Bottom;
-        foreach (var (scene, item) in config.UsagesOf(source.Id))
+        foreach (var (scene, item) in config.UsagesOf(source.Id).Where(u => u.Item.OverlayOf is null))
             Usages.Add(new UsageViewModel(scene, item, config.Canvas.Width, config.Canvas.Height));
+
+        if (IsOverlay)
+        {
+            OverlayText = string.Join(Environment.NewLine, config.UsagesOf(source.Id)
+                .Where(u => u.Item.OverlayOf is not null)
+                .Select(u => $"{u.Scene.ObsName}{(u.Item.Variant is null ? "" : $" · {u.Item.Variant}")}: over {config.FindSource(u.Item.OverlayOf!)?.ObsName ?? u.Item.OverlayOf}"));
+        }
     }
 
     public SourceDefinition Source { get; }
     public string Id => Source.Id;
     public bool IsWindowSource => Source.Kind == SourceKind.Window;
+    public bool IsOverlay => Source.Adapter == SourceAdapter.ScreenOverlay;
+    public bool HasPlacements => Usages.Count > 0;
+    public string OverlayText { get; private set; } = "";
     public string KindText => Source.Kind switch
     {
-        SourceKind.Window => Source.Adapter == SourceAdapter.PowerPointSlideShow ? "Window capture · PowerPoint slide show (auto-crop)" : "Window capture",
+        SourceKind.Window => Source.Adapter switch
+        {
+            SourceAdapter.PowerPointSlideShow => "Window capture · PowerPoint slide show (auto-crop)",
+            SourceAdapter.ScreenOverlay => "Drawing layer · placed automatically over other windows",
+            _ => "Window capture",
+        },
         SourceKind.Camera => "Camera",
         _ => "Colour background",
     };

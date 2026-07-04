@@ -130,6 +130,7 @@
                                     </WrapPanel>
                                     <TextBlock Style="{StaticResource Muted}" FontSize="12"
                                                Text="ExactTitleOnly never switches to another window (safest for browsers). SameExecutable follows the app when its title changes (editors). Teaching Studio also re-binds sources automatically when an app restarts." />
+                                    <StackPanel Visibility="{Binding IsOverlay, Converter={StaticResource InverseBoolToVisibility}}">
                                     <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                                         <TextBlock Text="Extra crop  L" Style="{StaticResource FieldLabel}" />
                                         <TextBox Style="{StaticResource NumberBox}" Text="{Binding CropLeft}" />
@@ -142,6 +143,7 @@
                                     </StackPanel>
                                     <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="0,6,0,0"
                                                Text="Pixels removed from each edge, e.g. to hide a toolbar. PowerPoint slide shows are cropped to the slide automatically." />
+                                    </StackPanel>
                                     <StackPanel Orientation="Horizontal" Margin="0,12,0,0"
                                                 DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
                                         <Button Style="{StaticResource AccentToolButton}" Margin="0" Content="Apply capture settings" Command="{Binding ApplyCaptureCommand}" />
@@ -151,8 +153,22 @@
                                 </StackPanel>
                             </Border>
 
+                            <!-- Automatic placement (drawing layer) -->
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,12"
+                                    Visibility="{Binding IsOverlay, Converter={StaticResource BoolToVisibility}}">
+                                <StackPanel>
+                                    <TextBlock Text="AUTOMATIC PLACEMENT" Style="{StaticResource SectionTitle}" />
+                                    <TextBlock TextWrapping="Wrap"
+                                               Text="Each scene item below shows only the part of the LiveDraw layer that lies over that window on your screen, scaled exactly like the window. Ink you draw on the slide or the editor lands on the same spot for students. Move or resize windows freely; the layer follows within two seconds." />
+                                    <TextBlock Text="{Binding OverlayText}" Margin="0,10,0,0" FontFamily="Cascadia Mono, Consolas" FontSize="12" />
+                                    <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="0,10,0,0"
+                                               Text="Keep the LiveDraw palette outside the slide and editor windows, otherwise students see it too. Windows that overlap on screen share the ink drawn where they overlap." />
+                                </StackPanel>
+                            </Border>
+
                             <!-- Placement -->
-                            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,12"
+                                    Visibility="{Binding HasPlacements, Converter={StaticResource BoolToVisibility}}">
                                 <StackPanel>
                                     <TextBlock Text="POSITION AND SIZE IN EACH SCENE (CANVAS 1920×1080)" Style="{StaticResource SectionTitle}" />
                                     <ItemsControl ItemsSource="{Binding Usages}">

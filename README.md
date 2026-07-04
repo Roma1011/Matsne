@@ -21,14 +21,15 @@ You switch between seven teaching scenes with one click or a hotkey. Students on
 3. [The seven scenes](#the-seven-scenes)
 4. [Hotkeys](#hotkeys)
 5. [Sharp, readable text](#sharp-readable-text)
-6. [Privacy guarantees](#privacy-guarantees)
-7. [Why the windowed projector, not the virtual camera](#why-the-windowed-projector-not-the-virtual-camera)
-8. [Camera, LiveDraw and other notes](#camera-livedraw-and-other-notes)
-9. [Backups and rollback](#backups-and-rollback)
-10. [Command line](#command-line)
-11. [Files and folders](#files-and-folders)
-12. [Troubleshooting](#troubleshooting)
-13. [Building from source](#building-from-source)
+6. [Drawing with LiveDraw](#drawing-with-livedraw)
+7. [Privacy guarantees](#privacy-guarantees)
+8. [Why the windowed projector, not the virtual camera](#why-the-windowed-projector-not-the-virtual-camera)
+9. [Camera and other notes](#camera-and-other-notes)
+10. [Backups and rollback](#backups-and-rollback)
+11. [Command line](#command-line)
+12. [Files and folders](#files-and-folders)
+13. [Troubleshooting](#troubleshooting)
+14. [Building from source](#building-from-source)
 
 ---
 
@@ -90,7 +91,7 @@ window handle, so restarting the app does not break the scene:
 | Source | Follows by default |
 |---|---|
 | Slides (PowerPoint) | The PowerPoint **Slide Show** window, full-screen or windowed. Never the editor. |
-| Code Editor | Rider, then VS Code, then Visual Studio: the most recently used one. |
+| Code Editor | Rider, VS Code, VSCodium or Visual Studio: the most recently used one. |
 | Database Tool | SQL Server Management Studio or Azure Data Studio. |
 | Demo Browser | Only the browser started with **Launch demo browser**. It uses its own clean profile, so your personal browser and the Meet tab can never appear. |
 | Full Screen App | Nothing until you pick a window (Sources → choose a window → **Use selected window**). |
@@ -113,6 +114,7 @@ each source per scene, and remove it (after a confirmation).
 
 1. **Start OBS, then Teaching Studio.** The panel connects by itself and reconnects if OBS restarts.
 2. **Start the slide show** (windowed) and open your editor, SSMS and, if needed, **Launch demo browser**.
+   Start **LiveDraw** too, and drag its palette to a free area outside those windows.
 3. **Click Fit** next to *Slides* and *Code Editor* in the Sources list. The windows resize so OBS
    captures them 1:1.
 4. **Click Open student output.** An OBS window whose content area is exactly 1920×1080 opens in the
@@ -181,13 +183,53 @@ Text stays crisp when OBS doesn't have to scale it. Teaching Studio sets this up
 
 Recommended editor setup for students on laptops:
 
-- Font size **16–18 pt** in Rider or VS Code at 1920×1080. Use Rider's *Presentation Mode* or VS Code's
-  *Zen Mode* for even less chrome.
+- Font size **16–18 pt** in Rider or VS Code/VSCodium at 1920×1080. Use Rider's *Presentation Mode* or
+  VS Code's/VSCodium's *Zen Mode* for even less chrome.
 - A dark theme with good contrast.
 - In SSMS: **Tools → Options → Environment → Fonts and Colors**, size 14+ for the text editor and the
   grid results.
 
 The Samsung G9 is 5120×1440, so a 1920×1080 window fits with plenty of room left for your own notes.
+
+---
+
+## Drawing with LiveDraw
+
+Draw with LiveDraw as usual, on top of the slide show, the editor, SSMS or the demo browser. Students
+see the ink on the same spot of the slide or code.
+
+**How it works.** LiveDraw is a transparent window covering the whole monitor. Teaching Studio captures
+it as the source **Annotations (LiveDraw)**, keeping its transparency, and layers it directly above every
+large window in every scene:
+
+- PRESENTATION and PRESENTATION + CAMERA: over the slides.
+- LIVE CODING: over the editor.
+- DATABASE, BROWSER DEMO and FULL SCREEN DEMO: over that window.
+- SPLIT SCREEN: separately over each half.
+
+In each scene the layer is cropped to exactly the on-screen rectangle that the window below shows. It is
+then scaled and positioned like that window, so a circle drawn around a line of code circles the same line
+for students, even when the editor is shown at half size in Split Screen.
+
+The panel re-measures the windows every two seconds. Moving or resizing the slide show or editor is
+fine, and the ink layer follows.
+
+What to keep in mind:
+
+- **Keep LiveDraw's palette outside the slide and editor windows.** Put it in a free area of the G9.
+  Anything of LiveDraw that is over a captured window is shown, the palette included.
+- **Only ink over a captured window appears.** Ink on the desktop, on OBS or on other windows is never
+  shown. Neither is anything else of the desktop: the layer contains only LiveDraw's own pixels.
+- **Overlapping windows share ink.** Ink drawn where two captured windows overlap on screen (for
+  example the editor partly covering the slide show) appears on both. In SPLIT SCREEN, keep the slide
+  show and the editor side by side.
+- **Clearing.** Clearing in LiveDraw clears it for students at the same moment.
+- **If LiveDraw isn't running,** the panel shows *LiveDraw is not running* in amber and the scenes
+  simply have no ink. Start LiveDraw at any time; it is picked up automatically. If LiveDraw is
+  minimized, nothing is captured until you restore it.
+- **The small slide thumbnail** in "Code + slides" has no ink layer. Draw on the editor instead.
+- **PowerPoint's own pen** (**Ctrl+P**, and **E** to erase) also works. Its ink is part of the
+  slide-show window.
 
 ---
 
@@ -199,6 +241,7 @@ The Samsung G9 is 5120×1440, so a 1920×1080 window fits with plenty of room le
 | Notifications and toasts | They are drawn on the desktop, not inside the captured windows or the output window. |
 | Personal browser tabs | The BROWSER DEMO scene follows only the dedicated demo browser (its own profile folder). It never falls back to another window and ignores Meet tabs. |
 | OBS panels or the control panel | OBS and Teaching Studio are excluded from window pickers. The control panel also hides itself from all screen capture (Settings → Quality and privacy). |
+| LiveDraw layer | Only the part of LiveDraw lying over a captured window is shown, never the rest of the screen. Where no window is captured, the layer is parked off-canvas. |
 | Recursive "hall of mirrors" | OBS, its projector and video-call windows (Meet, Zoom, Teams) can't be chosen as sources. |
 | Wrong window after an app restart | Rules match the executable, the window class and optionally the title. "Exact title only" never switches to an unrelated window. |
 | Passwords | Not hard-coded and not in `studio.json`. They are read from OBS's own settings or stored DPAPI-encrypted. Authentication stays on. |
@@ -222,16 +265,13 @@ You can still use your normal webcam as your Meet camera.
 
 ---
 
-## Camera, LiveDraw and other notes
+## Camera and other notes
 
 - **Camera conflicts.** On Windows, a camera usually serves one application at a time. If Meet uses
   your FaceCam as its camera, OBS can't open it for the PRESENTATION + CAMERA scene, and the reverse.
   OBS releases the camera whenever that scene isn't live. Choose one:
   - Give Meet a different camera (or none) while you use the camera scene.
   - Or don't use the camera scene, and let Meet show your face tile.
-- **LiveDraw annotations.** These are drawn on a separate transparent window, so window capture does
-  not include them. To annotate slides, use PowerPoint's own pen during the slide show (**Ctrl+P**, and
-  **E** to erase). Its ink is part of the slide-show window and is captured.
 - **Minimized windows** can't be captured. The Sources list shows *Minimized* in amber. Covered windows
   are fine.
 - **PowerPoint presenter view** isn't needed for the windowed slide show. If you use a full-screen
@@ -309,7 +349,9 @@ document it.
 | Slide has black bars | Click **Fit** next to *Slides*, or check the slide size (Design → Slide Size, 16:9). For 4:3 decks, set `SlideAspect` to `1.3333` in `studio.json`. |
 | Blurry text | Click **Fit**. The source row should read `1:1 · sharp`. |
 | Meet shows a black window | The output window is minimized. Restore it. |
-| Camera scene is black | Meet (or another app) is using the camera. See [Camera conflicts](#camera-livedraw-and-other-notes). |
+| Camera scene is black | Meet (or another app) is using the camera. See [Camera conflicts](#camera-and-other-notes). |
+| LiveDraw ink doesn't appear | The panel should show *Annotations (LiveDraw)* as Live. Draw over a captured window (not the projector). Run **Set up studio** once if the source is listed as *Not in OBS*. |
+| Students see LiveDraw's palette | Drag the palette off the slide or editor window. |
 | After a crash, OBS offers **Safe Mode** | Choose **Run in Normal Mode**. Safe Mode turns the WebSocket server off, so Teaching Studio can't connect. |
 | A hotkey tile shows "hotkey unavailable" | Another program owns that combination. Pick another one in Settings. |
 

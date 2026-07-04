@@ -27,9 +27,17 @@ public sealed class StudioController : IAsyncDisposable
         public IntPtr Handle;
         public WindowFallback? Fallback;
         public Crop? AppliedCrop;
+        /// <summary>Window found in the last sync pass (null when missing).</summary>
+        public WindowInfo? Window;
     }
 
+    private readonly record struct OverlayPlacement(double X, double Y, double Scale, Crop Crop);
+
+    /// <summary>Overlay items are parked here while there is nothing to show (no window, LiveDraw closed).</summary>
+    private static readonly OverlayPlacement Hidden = new(-20000, -20000, 1, default);
+
     private readonly Dictionary<string, Binding> _bindings = new();
+    private readonly Dictionary<(string Scene, int Item), OverlayPlacement> _overlays = new();
     private readonly SemaphoreSlim _syncLock = new(1, 1);
 
     public StudioController(StudioConfigStore store)
@@ -65,7 +73,7 @@ public sealed class StudioController : IAsyncDisposable
     public void ReloadConfig()
     {
         Config = Store.LoadOrCreate();
-        _bindings.Clear();
+        ResetTracking();
     }
 
     // ------------------------------------------------------------------ connection
@@ -74,7 +82,7 @@ public sealed class StudioController : IAsyncDisposable
     {
         var password = Secrets.ResolvePassword(out _);
         await Client.ConnectAsync(Config.Connection.Host, Config.Connection.Port, password, ct);
-        _bindings.Clear();
+        ResetTracking();
         await RefreshStateAsync();
         ConnectionChanged?.Invoke(true, $"OBS {Client.ObsVersion} · WebSocket {Client.WebSocketVersion}");
     }
@@ -99,7 +107,7 @@ public sealed class StudioController : IAsyncDisposable
                 break;
             case "CurrentSceneCollectionChanged":
                 CurrentSceneCollection = e.Data.GetProperty("sceneCollectionName").GetString() ?? "";
-                _bindings.Clear();
+                ResetTracking();
                 StudioStateChanged?.Invoke();
                 break;
             case "SceneListChanged":
@@ -122,7 +130,8 @@ public sealed class StudioController : IAsyncDisposable
             foreach (var item in scene.Items.Where(scene.IsItemVisible))
             {
                 var source = Config.FindSource(item.SourceId);
-                if (source?.Kind == SourceKind.Window) await TryFitWindowAsync(source, item.Box);
+                if (source is { Kind: SourceKind.Window } && source.Adapter != SourceAdapter.ScreenOverlay)
+                    await TryFitWindowAsync(source, item.Box);
             }
         }
         await Api.SetCurrentProgramSceneAsync(scene.ObsName);
@@ -148,7 +157,7 @@ public sealed class StudioController : IAsyncDisposable
         {
             var backup = await new StudioProvisioner(Api, Config, Windows).ProvisionAsync(log, ct);
             SaveConfig();
-            _bindings.Clear();
+            ResetTracking();
             await RefreshStateAsync();
             return backup;
         });
@@ -206,6 +215,16 @@ public sealed class StudioController : IAsyncDisposable
             }
         }
 
+        try
+        {
+            await SyncOverlaysAsync(force);
+        }
+        catch (ObsRequestException)
+        {
+            // An item was removed in OBS meanwhile; the next pass recreates the state.
+            _overlays.Clear();
+        }
+
         return Publish(statuses);
     });
 
@@ -233,8 +252,11 @@ public sealed class StudioController : IAsyncDisposable
         }
 
         var window = source.Match.FindBest(snapshot, binding.Handle, Windows);
+        binding.Window = window;
         if (window is null)
-            return Status(source, SourceState.Missing, "Window not open: " + source.Match.Describe());
+            return Status(source, SourceState.Missing, source.Adapter == SourceAdapter.ScreenOverlay
+                ? "LiveDraw is not running — start it to draw on the student output"
+                : "Window not open: " + source.Match.Describe());
 
         var fallback = source.Adapter == SourceAdapter.PowerPointSlideShow &&
                        window.ClassName == WindowGeometry.FullScreenSlideShowClass
@@ -248,6 +270,16 @@ public sealed class StudioController : IAsyncDisposable
             binding.Handle = window.Handle;
             binding.Fallback = fallback;
             binding.AppliedCrop = null;
+        }
+
+        if (source.Adapter == SourceAdapter.ScreenOverlay)
+        {
+            // Placement and crop of each overlay item are handled by SyncOverlaysAsync.
+            return window.IsMinimized
+                ? new SourceStatus(source.Id, source.ObsName, source.Kind, SourceState.Warning,
+                    "LiveDraw is minimized — its ink cannot be captured", window)
+                : new SourceStatus(source.Id, source.ObsName, source.Kind, SourceState.Live,
+                    $"Drawing layer {window.ClientWidth}x{window.ClientHeight} · ink appears over the captured windows", window);
         }
 
         var crop = source.Crop.ToCrop();
@@ -285,6 +317,8 @@ public sealed class StudioController : IAsyncDisposable
     public async Task<string> FitWindowAsync(string sourceId, string? sceneKey = null)
     {
         var source = Config.FindSource(sourceId) ?? throw new InvalidOperationException("Unknown source.");
+        if (source.Adapter == SourceAdapter.ScreenOverlay)
+            throw new InvalidOperationException("The annotation layer follows the windows under it automatically; there is nothing to fit.");
         var usage = Config.UsagesOf(sourceId)
             .Where(u => sceneKey is null || u.Scene.Key == sceneKey)
             .OrderByDescending(u => u.Item.Box.W * u.Item.Box.H)
@@ -393,7 +427,10 @@ public sealed class StudioController : IAsyncDisposable
                 }
             }
 
-            await Api.SetSceneItemBoxAsync(scene.ObsName, item.ObsItemId!.Value, item.Box);
+            if (item.OverlayOf is null)
+                await Api.SetSceneItemBoxAsync(scene.ObsName, item.ObsItemId!.Value, item.Box);
+            else
+                await ParkOverlayAsync(scene.ObsName, item.ObsItemId!.Value);
             await Api.SetSceneItemEnabledAsync(scene.ObsName, item.ObsItemId.Value, visible);
             await Api.SetSceneItemLockedAsync(scene.ObsName, item.ObsItemId.Value, true);
         }
@@ -558,6 +595,66 @@ public sealed class StudioController : IAsyncDisposable
     }
 
     public async ValueTask DisposeAsync() => await Client.DisposeAsync();
+
+    // ------------------------------------------------------------------ annotation overlays
+
+    /// <summary>
+    /// Keeps every screen-overlay item (LiveDraw) exactly on top of the window item it covers: crops the drawing
+    /// layer to the on-screen rectangle that the covered item shows, and gives it the same scale and position on
+    /// the canvas. Ink drawn over the slide on screen therefore lands on the same spot of the slide for students.
+    /// </summary>
+    private async Task SyncOverlaysAsync(bool force)
+    {
+        foreach (var overlay in Config.Sources.Where(s => s.Adapter == SourceAdapter.ScreenOverlay && s.Kind == SourceKind.Window).ToList())
+        {
+            var layerWindow = overlay.Enabled ? _bindings.GetValueOrDefault(overlay.Id)?.Window : null;
+            var layer = layerWindow is null ? null : WindowGeometry.GetClientScreenRect(layerWindow.Handle);
+            foreach (var (scene, item) in Config.UsagesOf(overlay.Id).ToList())
+            {
+                if (item.ObsItemId is not { } id) continue;
+                var placement = item.OverlayOf is null ? Hidden : ComputeOverlay(scene, item, layer);
+                var key = (scene.Key, id);
+                if (!force && _overlays.TryGetValue(key, out var last) && last == placement) continue;
+                await Api.SetSceneItemPlacementAsync(scene.ObsName, id, placement.X, placement.Y, placement.Scale, placement.Crop);
+                _overlays[key] = placement;
+            }
+        }
+    }
+
+    private OverlayPlacement ComputeOverlay(SceneDefinition scene, SceneItemDefinition item, ScreenRect? layer)
+    {
+        if (layer is not { } l) return Hidden;
+        var targetItem = scene.Items.FirstOrDefault(i => i.SourceId == item.OverlayOf && i.OverlayOf is null && i.Variant == item.Variant);
+        var target = _bindings.GetValueOrDefault(item.OverlayOf!);
+        if (targetItem is null || target?.Window is not { IsMinimized: false } window || target.AppliedCrop is not { } crop) return Hidden;
+        if (Config.FindSource(item.OverlayOf!) is not { Enabled: true }) return Hidden;
+        if (WindowGeometry.GetClientScreenRect(window.Handle) is not { } client) return Hidden;
+
+        // On-screen rectangle of exactly what the covered item shows (its window's client area minus its crop).
+        var shown = new ScreenRect(client.X + crop.Left, client.Y + crop.Top,
+            client.Width - crop.Left - crop.Right, client.Height - crop.Top - crop.Bottom);
+        if (shown.Width <= 0 || shown.Height <= 0 || shown.Intersect(l) is not { } visible) return Hidden;
+
+        // Same maths OBS uses for "scale to inner bounds", centred in the box.
+        var box = targetItem.Box;
+        var scale = Math.Min(box.W / shown.Width, box.H / shown.Height);
+        var originX = box.X + (box.W - shown.Width * scale) / 2;
+        var originY = box.Y + (box.H - shown.Height * scale) / 2;
+        return new OverlayPlacement(
+            Math.Round(originX + (visible.X - shown.X) * scale, 3),
+            Math.Round(originY + (visible.Y - shown.Y) * scale, 3),
+            Math.Round(scale, 6),
+            new Crop(visible.X - l.X, visible.Y - l.Y, l.Right - visible.Right, l.Bottom - visible.Bottom));
+    }
+
+    private Task ParkOverlayAsync(string sceneName, int itemId) =>
+        Api.SetSceneItemPlacementAsync(sceneName, itemId, Hidden.X, Hidden.Y, Hidden.Scale, Hidden.Crop);
+
+    private void ResetTracking()
+    {
+        _bindings.Clear();
+        _overlays.Clear();
+    }
 
     // ------------------------------------------------------------------ helpers
 

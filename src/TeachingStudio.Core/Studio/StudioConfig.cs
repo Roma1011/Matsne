@@ -25,6 +25,11 @@ public enum SourceAdapter
     None,
     /// <summary>Crops PowerPoint's black bars / status bar so only the slide is shown.</summary>
     PowerPointSlideShow,
+    /// <summary>
+    /// A transparent full-screen drawing layer (LiveDraw). It is never placed on its own: each of its scene items
+    /// covers another window source and shows exactly the part of the layer that lies over that window on screen.
+    /// </summary>
+    ScreenOverlay,
 }
 
 public sealed class ObsConnectionSettings
@@ -88,6 +93,11 @@ public sealed class SceneItemDefinition
     public string? Variant { get; set; }
     /// <summary>OBS scene item id once created (stable for the lifetime of the scene collection).</summary>
     public int? ObsItemId { get; set; }
+    /// <summary>
+    /// For screen-overlay sources: id of the source this item lies over. Its position, scale and crop are
+    /// computed continuously from where that source's window is on screen; <see cref="Box"/> is not used.
+    /// </summary>
+    public string? OverlayOf { get; set; }
 }
 
 public sealed class SceneDefinition
@@ -117,7 +127,7 @@ public sealed class DemoBrowserSettings
 
 public sealed class StudioConfig
 {
-    public int Version { get; set; } = 1;
+    public int Version { get; set; } = StudioDefaults.CurrentVersion;
     public ObsConnectionSettings Connection { get; set; } = new();
     public string ProfileName { get; set; } = "Teaching Studio";
     public string SceneCollectionName { get; set; } = "Teaching Studio";

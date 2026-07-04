@@ -64,7 +64,7 @@ public sealed class SourceStatusViewModel(string sourceId, ICommand fitCommand) 
             _ => "",
         };
         var source = config.FindSource(status.SourceId);
-        CanFit = status.Kind == SourceKind.Window && status.Window is not null &&
+        CanFit = status.Kind == SourceKind.Window && status.Window is not null && source?.Adapter != SourceAdapter.ScreenOverlay &&
                  status.State is SourceState.Live or SourceState.Warning;
         QualityHint = source is null ? null : ScaleHint(status, source, config, currentProgramScene);
     }
@@ -75,6 +75,7 @@ public sealed class SourceStatusViewModel(string sourceId, ICommand fitCommand) 
     /// </summary>
     private static string? ScaleHint(SourceStatus status, SourceDefinition source, StudioConfig config, string liveScene)
     {
+        if (source.Adapter == SourceAdapter.ScreenOverlay) return null;
         if (status.State != SourceState.Live || status.CapturedWidth <= 0 || status.CapturedHeight <= 0) return null;
         var usages = config.UsagesOf(source.Id).Where(u => u.Scene.IsItemVisible(u.Item)).ToList();
         if (usages.Count == 0) return null;

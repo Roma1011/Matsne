@@ -16,13 +16,29 @@ public static class StudioDefaults
     public const string Browser = "browser";
     public const string App = "app";
     public const string Camera = "camera";
+    public const string Annotations = "annotations";
+
+    /// <summary>Version 2 added the LiveDraw annotation layer; version 3 added VSCodium to the code editors.</summary>
+    public const int CurrentVersion = 3;
+
+    /// <summary>Window sources the annotation layer is placed over, per scene (not the small slide inset).</summary>
+    private static readonly string[] AnnotatedSources = [Slides, Code, Database, Browser, App];
 
     public const string VariantCodeOnly = "Code only";
     public const string VariantCodeAndSlides = "Code + slides";
 
     private static readonly Box Full = new(0, 0, 1920, 1080);
 
-    public static StudioConfig Create() => new()
+    private static readonly string[] CodeEditors = ["rider64.exe", "Code.exe", "VSCodium.exe", "devenv.exe"];
+
+    public static StudioConfig Create()
+    {
+        var config = CreateBase();
+        foreach (var scene in config.Scenes) AddAnnotationItems(scene);
+        return config;
+    }
+
+    private static StudioConfig CreateBase() => new()
     {
         Sources =
         [
@@ -49,8 +65,8 @@ public static class StudioDefaults
             new SourceDefinition
             {
                 Id = Code, ObsName = "Code Editor", Fallback = WindowFallback.SameExecutable,
-                Description = "Rider, Visual Studio Code or Visual Studio — whichever editor you last used.",
-                Match = new WindowMatchRule { Executables = ["rider64.exe", "Code.exe", "devenv.exe"] },
+                Description = "Rider, Visual Studio Code, VSCodium or Visual Studio — whichever editor you last used.",
+                Match = new WindowMatchRule { Executables = [.. CodeEditors] },
             },
             new SourceDefinition
             {
@@ -79,6 +95,7 @@ public static class StudioDefaults
                 Id = Camera, ObsName = "Camera", Kind = SourceKind.Camera, CameraDeviceHint = "FaceCam",
                 Description = "Webcam. OBS releases it whenever the camera scene is not live.",
             },
+            AnnotationSource(),
         ],
         Scenes =
         [
@@ -118,6 +135,55 @@ public static class StudioDefaults
     };
 
     private static SceneItemDefinition Item(string sourceId) => new() { SourceId = sourceId, Box = Full };
+
+    private static SourceDefinition AnnotationSource() => new()
+    {
+        Id = Annotations, ObsName = "Annotations (LiveDraw)", Adapter = SourceAdapter.ScreenOverlay,
+        Fallback = WindowFallback.SameExecutable, CaptureCursor = false,
+        Description = "LiveDraw ink, layered over the slides, editor and other windows exactly where you draw on screen.",
+        Match = new WindowMatchRule { Executables = ["LiveDraw.exe"] },
+    };
+
+    /// <summary>Puts an annotation item directly above every full-size window item (stack order = list order).</summary>
+    private static void AddAnnotationItems(SceneDefinition scene)
+    {
+        for (var i = 0; i < scene.Items.Count; i++)
+        {
+            var target = scene.Items[i];
+            if (target.OverlayOf is not null || !AnnotatedSources.Contains(target.SourceId)) continue;
+            if (target.Box.W < 640) continue; // thumbnails such as the slide inset
+            var exists = scene.Items.Any(o => o.SourceId == Annotations && o.OverlayOf == target.SourceId && o.Variant == target.Variant);
+            if (exists) continue;
+            scene.Items.Insert(i + 1, new SceneItemDefinition
+            {
+                SourceId = Annotations, OverlayOf = target.SourceId, Variant = target.Variant, Box = target.Box,
+            });
+            i++;
+        }
+    }
+
+    /// <summary>
+    /// Brings an older studio.json up to date without touching the user's own changes: adds missing built-in
+    /// sources, the annotation layer and new built-in editors. Returns true when something was changed.
+    /// </summary>
+    public static bool Upgrade(StudioConfig config)
+    {
+        if (config.Version >= CurrentVersion) return false;
+        if (config.Version < 2)
+        {
+            if (config.FindSource(Annotations) is null) config.Sources.Add(AnnotationSource());
+            foreach (var scene in config.Scenes) AddAnnotationItems(scene);
+        }
+        if (config.Version < 3 && config.FindSource(Code)?.Match is { Executables.Count: > 0 } codeMatch &&
+            !codeMatch.Executables.Contains("VSCodium.exe", StringComparer.OrdinalIgnoreCase))
+        {
+            // Only extends an editor list; a source the user pinned to one exact window keeps its rule.
+            var at = codeMatch.Executables.FindIndex(e => e.Equals("Code.exe", StringComparison.OrdinalIgnoreCase));
+            codeMatch.Executables.Insert(at < 0 ? codeMatch.Executables.Count : at + 1, "VSCodium.exe");
+        }
+        config.Version = CurrentVersion;
+        return true;
+    }
 
     private static SceneDefinition Scene(string key, string obsName, string display, string icon, string hotkey,
         string description, params SceneItemDefinition[] items) => new()

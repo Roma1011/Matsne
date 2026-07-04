@@ -12,6 +12,20 @@ public sealed record SlideGeometry(int ClientWidth, int ClientHeight, int ViewX,
 }
 
 /// <summary>Window measurement and pixel-exact resizing helpers.</summary>
+/// <summary>A rectangle in screen pixels.</summary>
+public readonly record struct ScreenRect(int X, int Y, int Width, int Height)
+{
+    public int Right => X + Width;
+    public int Bottom => Y + Height;
+
+    public ScreenRect? Intersect(ScreenRect other)
+    {
+        int x = Math.Max(X, other.X), y = Math.Max(Y, other.Y);
+        int r = Math.Min(Right, other.Right), b = Math.Min(Bottom, other.Bottom);
+        return r > x && b > y ? new ScreenRect(x, y, r - x, b - y) : null;
+    }
+}
+
 public static class WindowGeometry
 {
     public const string FullScreenSlideShowClass = "screenClass";
@@ -145,6 +159,16 @@ public static class WindowGeometry
     {
         if (Native.IsIconic(hWnd)) Native.ShowWindow(hWnd, Native.SW_RESTORE);
         Native.SetForegroundWindow(hWnd);
+    }
+
+    /// <summary>The window's client area in screen coordinates (physical pixels), or null if unavailable.</summary>
+    public static ScreenRect? GetClientScreenRect(IntPtr hWnd)
+    {
+        if (!Native.IsWindow(hWnd) || Native.IsIconic(hWnd)) return null;
+        if (!Native.GetClientRect(hWnd, out var client) || client.Width <= 0 || client.Height <= 0) return null;
+        var origin = new Native.POINT { X = 0, Y = 0 };
+        if (!Native.ClientToScreen(hWnd, ref origin)) return null;
+        return new ScreenRect(origin.X, origin.Y, client.Width, client.Height);
     }
 
     public static bool Exists(IntPtr hWnd) => hWnd != IntPtr.Zero && Native.IsWindow(hWnd);

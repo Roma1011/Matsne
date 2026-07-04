@@ -100,6 +100,28 @@ public sealed class ObsApi(ObsWebSocketClient client)
             },
         });
 
+    /// <summary>Places an item at an exact position and uniform scale, without a bounding box (used for overlays).</summary>
+    public Task SetSceneItemPlacementAsync(string sceneName, int sceneItemId, double x, double y, double scale, Crop crop) =>
+        Client.RequestAsync("SetSceneItemTransform", new
+        {
+            sceneName,
+            sceneItemId,
+            sceneItemTransform = new Dictionary<string, object>
+            {
+                ["positionX"] = x,
+                ["positionY"] = y,
+                ["alignment"] = AlignTopLeft,
+                ["rotation"] = 0.0,
+                ["scaleX"] = scale,
+                ["scaleY"] = scale,
+                ["boundsType"] = "OBS_BOUNDS_NONE",
+                ["cropLeft"] = crop.Left,
+                ["cropTop"] = crop.Top,
+                ["cropRight"] = crop.Right,
+                ["cropBottom"] = crop.Bottom,
+            },
+        });
+
     public Task SetSceneItemCropAsync(string sceneName, int sceneItemId, Crop crop) =>
         Client.RequestAsync("SetSceneItemTransform", new
         {
