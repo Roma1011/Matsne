@@ -428,7 +428,7 @@ public sealed class StudioController : IAsyncDisposable
             }
 
             if (item.OverlayOf is null)
-                await Api.SetSceneItemBoxAsync(scene.ObsName, item.ObsItemId!.Value, item.Box);
+                await Api.SetSceneItemBoxAsync(scene.ObsName, item.ObsItemId!.Value, item.Box, source.Mirror);
             else
                 await ParkOverlayAsync(scene.ObsName, item.ObsItemId!.Value);
             await Api.SetSceneItemEnabledAsync(scene.ObsName, item.ObsItemId.Value, visible);
@@ -512,7 +512,22 @@ public sealed class StudioController : IAsyncDisposable
         item.Box = box;
         SaveConfig();
         if (IsConnected && IsStudioCollectionActive && item.ObsItemId is { } id)
-            await Api.SetSceneItemBoxAsync(scene.ObsName, id, box);
+            await Api.SetSceneItemBoxAsync(scene.ObsName, id, box, Config.FindSource(item.SourceId)?.Mirror == true);
+    }
+
+    /// <summary>Flips a camera left-right (or back) in every scene that shows it. Saved, and applied live if OBS is connected.</summary>
+    public async Task SetSourceMirrorAsync(string sourceId, bool mirror)
+    {
+        var source = Config.FindSource(sourceId) ?? throw new InvalidOperationException("Unknown source.");
+        if (source.Kind != SourceKind.Camera) throw new InvalidOperationException("Only cameras can be mirrored.");
+        source.Mirror = mirror;
+        SaveConfig();
+        if (!IsConnected || !IsStudioCollectionActive) return;
+        foreach (var (scene, item) in Config.UsagesOf(sourceId))
+        {
+            if (item.ObsItemId is { } id)
+                await Api.SetSceneItemBoxAsync(scene.ObsName, id, item.Box, mirror);
+        }
     }
 
     // ------------------------------------------------------------------ output

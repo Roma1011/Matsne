@@ -272,6 +272,10 @@ You can still use your normal webcam as your Meet camera.
   OBS releases the camera whenever that scene isn't live. Choose one:
   - Give Meet a different camera (or none) while you use the camera scene.
   - Or don't use the camera scene, and let Meet show your face tile.
+- **Mirror the camera.** In **Sources → Camera → Mirror (flip left-right)**, or `TeachingStudio.Cli mirror on`
+  (`off` to undo). It takes effect immediately in every scene that shows the camera, and the camera stays
+  in its box. Mirrored, your movements match what you see in a mirror. Anything you hold up to the camera
+  with writing on it then reads backwards for students.
 - **Minimized windows** can't be captured. The Sources list shows *Minimized* in amber. Covered windows
   are fine.
 - **PowerPoint presenter view** isn't needed for the windowed slide show. If you use a full-screen
@@ -314,6 +318,7 @@ layout coding "<name>" Live Coding layout: "Code only" or "Code + slides"
 fit <source> [scene]   Resize a source window for 1:1 capture (slides, code, database, browser, app)
 projector [snap]       Open the 1920x1080 student output window (or re-size the open one)
 browser                Start the dedicated demo browser (clean profile)
+mirror on|off [camera] Flip the camera left-right like a mirror (or back), in every scene
 snapshot [scene] [file] Save a 1920x1080 PNG of a scene (default: the live one)
 windows                List capturable windows
 password [--from-obs]  Save the OBS WebSocket password (DPAPI-encrypted)

@@ -95,6 +95,17 @@
                                 </StackPanel>
                             </Border>
 
+                            <!-- Camera image -->
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,12"
+                                    Visibility="{Binding IsCamera, Converter={StaticResource BoolToVisibility}}">
+                                <StackPanel>
+                                    <TextBlock Text="CAMERA IMAGE" Style="{StaticResource SectionTitle}" />
+                                    <CheckBox Content="Mirror (flip left-right)" IsChecked="{Binding Mirror}" />
+                                    <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"
+                                               Text="Applied immediately in every scene that shows the camera. Mirrored, you appear the way you see yourself in a mirror: when you point right, your hand goes right on screen. Text you hold up to the camera then reads backwards for students." />
+                                </StackPanel>
+                            </Border>
+
                             <!-- Window binding -->
                             <Border Style="{StaticResource Card}" Margin="0,0,0,12"
                                     Visibility="{Binding IsWindowSource, Converter={StaticResource BoolToVisibility}}">

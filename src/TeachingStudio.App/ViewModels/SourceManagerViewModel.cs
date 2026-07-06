@@ -99,7 +99,7 @@ public sealed class SourceManagerViewModel : ObservableObject
         selectId ??= Selected?.Id;
         Sources.Clear();
         foreach (var source in _studio.Config.Sources)
-            Sources.Add(new SourceEditorViewModel(source, _studio.Config, SetEnabledAsync));
+            Sources.Add(new SourceEditorViewModel(source, _studio.Config, SetEnabledAsync, SetMirrorAsync));
         Selected = Sources.FirstOrDefault(s => s.Id == selectId) ?? Sources.FirstOrDefault();
 
         SceneChoices.Clear();
@@ -180,6 +180,20 @@ public sealed class SourceManagerViewModel : ObservableObject
         }
     }
 
+    private async Task SetMirrorAsync(SourceEditorViewModel editor, bool mirror)
+    {
+        try
+        {
+            await _studio.SetSourceMirrorAsync(editor.Id, mirror);
+            _main.Log($"{editor.Source.ObsName}: {(mirror ? "mirrored (flipped left-right)" : "no longer mirrored")}.", LogLevel.Success);
+            _main.ConfigChanged();
+        }
+        catch (Exception ex)
+        {
+            _main.OnError(ex);
+        }
+    }
+
     private async Task ApplyCaptureAsync()
     {
         if (Selected is null) return;
@@ -241,15 +255,20 @@ public sealed class SourceManagerViewModel : ObservableObject
 public sealed class SourceEditorViewModel : ObservableObject
 {
     private readonly Func<SourceEditorViewModel, bool, Task> _setEnabled;
+    private readonly Func<SourceEditorViewModel, bool, Task> _setMirror;
     private string _name;
     private bool _enabled;
+    private bool _mirror;
 
-    public SourceEditorViewModel(SourceDefinition source, StudioConfig config, Func<SourceEditorViewModel, bool, Task> setEnabled)
+    public SourceEditorViewModel(SourceDefinition source, StudioConfig config,
+        Func<SourceEditorViewModel, bool, Task> setEnabled, Func<SourceEditorViewModel, bool, Task> setMirror)
     {
         Source = source;
         _setEnabled = setEnabled;
+        _setMirror = setMirror;
         _name = source.ObsName;
         _enabled = source.Enabled;
+        _mirror = source.Mirror;
         CaptureCursor = source.CaptureCursor;
         Fallback = source.Fallback;
         CropLeft = source.Crop.Left;
@@ -271,6 +290,7 @@ public sealed class SourceEditorViewModel : ObservableObject
     public string Id => Source.Id;
     public bool IsWindowSource => Source.Kind == SourceKind.Window;
     public bool IsOverlay => Source.Adapter == SourceAdapter.ScreenOverlay;
+    public bool IsCamera => Source.Kind == SourceKind.Camera;
     public bool HasPlacements => Usages.Count > 0;
     public string OverlayText { get; private set; } = "";
     public string KindText => Source.Kind switch
@@ -302,6 +322,16 @@ public sealed class SourceEditorViewModel : ObservableObject
         set
         {
             if (Set(ref _enabled, value)) _ = _setEnabled(this, value);
+        }
+    }
+
+    /// <summary>Camera only: flip the image left-right. Applied immediately.</summary>
+    public bool Mirror
+    {
+        get => _mirror;
+        set
+        {
+            if (Set(ref _mirror, value)) _ = _setMirror(this, value);
         }
     }
 

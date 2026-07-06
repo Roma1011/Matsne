@@ -81,8 +81,12 @@ public sealed class ObsApi(ObsWebSocketClient client)
         }).ToList();
     }
 
-    /// <summary>Places an item inside <paramref name="box"/>, scaled to fit while keeping its aspect ratio.</summary>
-    public Task SetSceneItemBoxAsync(string sceneName, int sceneItemId, Box box) =>
+    /// <summary>
+    /// Places an item inside <paramref name="box"/>, scaled to fit while keeping its aspect ratio. With
+    /// <paramref name="mirror"/> the image is flipped left-right in place (a negative X scale, exactly what OBS's
+    /// Transform → Flip Horizontal does); the bounding box keeps it in the same spot.
+    /// </summary>
+    public Task SetSceneItemBoxAsync(string sceneName, int sceneItemId, Box box, bool mirror = false) =>
         Client.RequestAsync("SetSceneItemTransform", new
         {
             sceneName,
@@ -93,6 +97,8 @@ public sealed class ObsApi(ObsWebSocketClient client)
                 ["positionY"] = box.Y,
                 ["alignment"] = AlignTopLeft,
                 ["rotation"] = 0.0,
+                ["scaleX"] = mirror ? -1.0 : 1.0,
+                ["scaleY"] = 1.0,
                 ["boundsType"] = "OBS_BOUNDS_SCALE_INNER",
                 ["boundsAlignment"] = AlignCenter,
                 ["boundsWidth"] = Math.Max(1, box.W),

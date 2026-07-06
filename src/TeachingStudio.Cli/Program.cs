@@ -90,6 +90,21 @@ try
             Console.WriteLine(studio.LaunchDemoBrowser());
             break;
 
+        case "mirror":
+        {
+            var mirror = Arg(1, "on or off").ToLowerInvariant() switch
+            {
+                "on" => true,
+                "off" => false,
+                _ => throw new ArgumentException("Use: mirror on|off [camera source id]"),
+            };
+            var id = args.Length > 2 ? args[2] : StudioDefaults.Camera;
+            await studio.SetSourceMirrorAsync(id, mirror);
+            Console.WriteLine($"{studio.Config.FindSource(id)!.ObsName}: {(mirror ? "mirrored (flipped left-right)" : "not mirrored")}" +
+                              (studio.IsStudioCollectionActive ? "" : " — saved; applied when the Teaching Studio scene collection is active."));
+            break;
+        }
+
         case "snapshot":
         {
             // Saves exactly what a scene looks like on the 1920x1080 canvas (default: the live program scene).
@@ -161,6 +176,7 @@ static void PrintHelp() => Console.WriteLine("""
       fit <source> [scene]   Resize a source window so it is captured 1:1 (slides, code, database, browser, app)
       projector [snap]       Open the 1920x1080 student output window (or re-size an open one)
       browser                Start the dedicated demo browser (clean profile)
+      mirror on|off [camera] Flip the camera left-right like a mirror (or back), in every scene
       snapshot [scene] [file] Save a 1920x1080 PNG of a scene (default: the live one)
       windows                List capturable windows
       password [--from-obs]  Save the OBS WebSocket password (DPAPI-encrypted)

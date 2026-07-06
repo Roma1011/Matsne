@@ -79,6 +79,8 @@ public sealed class SourceDefinition
 
     // Camera
     public string? CameraDeviceHint { get; set; }
+    /// <summary>Flip the image left-right, like a mirror (the view most webcam apps show you of yourself).</summary>
+    public bool Mirror { get; set; }
 
     // Color
     public string Color { get; set; } = "#0B1020";
