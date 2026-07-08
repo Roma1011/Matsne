@@ -43,6 +43,7 @@ public sealed class SourceManagerViewModel : ObservableObject
         FullFrameCommand = new AsyncCommand(p => FullFrameAsync((UsageViewModel)p!), _main.OnError);
         FitCommand = new AsyncCommand(FitAsync, _main.OnError, () => Selected is { IsWindowSource: true, IsOverlay: false } && _studio.IsConnected);
         RemoveCommand = new AsyncCommand(RemoveAsync, _main.OnError, () => Selected is not null);
+        RefreshCamerasCommand = new AsyncCommand(LoadCameraDevicesAsync, _main.OnError);
 
         Reload();
         RefreshWindows();
@@ -91,6 +92,7 @@ public sealed class SourceManagerViewModel : ObservableObject
     public ICommand FullFrameCommand { get; }
     public ICommand FitCommand { get; }
     public ICommand RemoveCommand { get; }
+    public ICommand RefreshCamerasCommand { get; }
 
     // ------------------------------------------------------------------ loading
 
@@ -99,8 +101,9 @@ public sealed class SourceManagerViewModel : ObservableObject
         selectId ??= Selected?.Id;
         Sources.Clear();
         foreach (var source in _studio.Config.Sources)
-            Sources.Add(new SourceEditorViewModel(source, _studio.Config, SetEnabledAsync, SetMirrorAsync));
+            Sources.Add(new SourceEditorViewModel(source, _studio.Config, SetEnabledAsync, SetMirrorAsync, SetCameraAsync));
         Selected = Sources.FirstOrDefault(s => s.Id == selectId) ?? Sources.FirstOrDefault();
+        _ = LoadCameraDevicesAsync();
 
         SceneChoices.Clear();
         foreach (var scene in _studio.Config.Scenes)
@@ -180,6 +183,49 @@ public sealed class SourceManagerViewModel : ObservableObject
         }
     }
 
+    /// <summary>Fills the camera list of every camera source from OBS (cameras plugged in or out since last time included).</summary>
+    private async Task LoadCameraDevicesAsync()
+    {
+        foreach (var editor in Sources.Where(s => s.IsCamera).ToList())
+        {
+            if (!_studio.IsConnected || !_studio.IsStudioCollectionActive)
+            {
+                editor.LoadCameraDevices([], "Connect to OBS (with the Teaching Studio scene collection) to choose a camera.");
+                continue;
+            }
+            try
+            {
+                var devices = await _studio.GetCameraDevicesAsync(editor.Id);
+                var current = devices.FirstOrDefault(d => d.Selected);
+                editor.LoadCameraDevices(devices.Select(d => new CameraDeviceOption(d.Name, d.Connected, d.Selected)).ToList(),
+                    devices.Count == 0 ? "OBS sees no camera. Plug one in and click Refresh."
+                    : current is null ? "No camera selected yet. Choose one above."
+                    : !current.Connected ? $"“{current.Name}” is not connected. Choose another camera above, or plug it back in and click Refresh."
+                    : null);
+            }
+            catch (Exception ex)
+            {
+                editor.LoadCameraDevices([], "Could not list cameras: " + ex.Message);
+            }
+        }
+    }
+
+    private async Task SetCameraAsync(SourceEditorViewModel editor, CameraDeviceOption device)
+    {
+        try
+        {
+            if (!device.Connected)
+                throw new InvalidOperationException($"“{device.Name}” is not connected. Plug it in and click Refresh, or choose another camera.");
+            var report = await _studio.SetCameraDeviceAsync(editor.Id, device.Name);
+            Done(report, editor.Id);
+        }
+        catch (Exception ex)
+        {
+            _main.OnError(ex);
+            await LoadCameraDevicesAsync();
+        }
+    }
+
     private async Task SetMirrorAsync(SourceEditorViewModel editor, bool mirror)
     {
         try
@@ -256,16 +302,21 @@ public sealed class SourceEditorViewModel : ObservableObject
 {
     private readonly Func<SourceEditorViewModel, bool, Task> _setEnabled;
     private readonly Func<SourceEditorViewModel, bool, Task> _setMirror;
+    private readonly Func<SourceEditorViewModel, CameraDeviceOption, Task> _setCamera;
     private string _name;
     private bool _enabled;
     private bool _mirror;
+    private CameraDeviceOption? _selectedCameraDevice;
+    private string? _cameraNote;
 
     public SourceEditorViewModel(SourceDefinition source, StudioConfig config,
-        Func<SourceEditorViewModel, bool, Task> setEnabled, Func<SourceEditorViewModel, bool, Task> setMirror)
+        Func<SourceEditorViewModel, bool, Task> setEnabled, Func<SourceEditorViewModel, bool, Task> setMirror,
+        Func<SourceEditorViewModel, CameraDeviceOption, Task> setCamera)
     {
         Source = source;
         _setEnabled = setEnabled;
         _setMirror = setMirror;
+        _setCamera = setCamera;
         _name = source.ObsName;
         _enabled = source.Enabled;
         _mirror = source.Mirror;
@@ -308,7 +359,7 @@ public sealed class SourceEditorViewModel : ObservableObject
     public string MatchText => Source.Kind switch
     {
         SourceKind.Window => Source.Match.Describe(),
-        SourceKind.Camera => $"first camera whose name contains “{Source.CameraDeviceHint}”",
+        SourceKind.Camera => string.IsNullOrEmpty(Source.CameraDeviceHint) ? "the first camera found" : Source.CameraDeviceHint,
         _ => Source.Color,
     };
     public string Description => Source.Description;
@@ -323,6 +374,32 @@ public sealed class SourceEditorViewModel : ObservableObject
         {
             if (Set(ref _enabled, value)) _ = _setEnabled(this, value);
         }
+    }
+
+    /// <summary>Camera only: the cameras OBS can use.</summary>
+    public ObservableCollection<CameraDeviceOption> CameraDevices { get; } = [];
+
+    /// <summary>Camera only: choosing another camera switches OBS to it immediately.</summary>
+    public CameraDeviceOption? SelectedCameraDevice
+    {
+        get => _selectedCameraDevice;
+        set
+        {
+            if (Set(ref _selectedCameraDevice, value) && value is not null) _ = _setCamera(this, value);
+        }
+    }
+
+    /// <summary>Camera only: a problem with the camera (not connected, none found), or null.</summary>
+    public string? CameraNote { get => _cameraNote; private set => Set(ref _cameraNote, value); }
+
+    /// <summary>Shows the cameras OBS reports without switching anything.</summary>
+    public void LoadCameraDevices(IReadOnlyList<CameraDeviceOption> devices, string? note)
+    {
+        CameraDevices.Clear();
+        foreach (var d in devices) CameraDevices.Add(d);
+        _selectedCameraDevice = devices.FirstOrDefault(d => d.IsSelected);
+        OnPropertyChanged(nameof(SelectedCameraDevice));
+        CameraNote = note;
     }
 
     /// <summary>Camera only: flip the image left-right. Applied immediately.</summary>
@@ -382,6 +459,12 @@ public sealed class UsageViewModel : ObservableObject
             problem = $"The box must stay inside the {_canvasWidth}×{_canvasHeight} canvas, otherwise part of the source would be cut off.";
         return problem.Length == 0;
     }
+}
+
+/// <summary>One camera in the camera list of the Sources window.</summary>
+public sealed record CameraDeviceOption(string Name, bool Connected, bool IsSelected)
+{
+    public string Display => Connected ? Name : $"{Name}  (not connected)";
 }
 
 public sealed class WindowCandidateViewModel(WindowInfo window)

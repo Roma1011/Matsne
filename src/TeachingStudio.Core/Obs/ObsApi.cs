@@ -65,6 +65,13 @@ public sealed class ObsApi(ObsWebSocketClient client)
         return r.GetProperty("sceneItemId").GetInt32();
     }
 
+    /// <summary>Whether a source is in the program output (active) and whether it is shown anywhere (program, preview, projector).</summary>
+    public async Task<(bool VideoActive, bool VideoShowing)> GetSourceActiveAsync(string sourceName)
+    {
+        var r = await Client.RequestAsync("GetSourceActive", new { sourceName });
+        return (r.GetProperty("videoActive").GetBoolean(), r.GetProperty("videoShowing").GetBoolean());
+    }
+
     public async Task<IReadOnlyList<SceneItemInfo>> GetSceneItemListAsync(string sceneName)
     {
         var r = await Client.RequestAsync("GetSceneItemList", new { sceneName });

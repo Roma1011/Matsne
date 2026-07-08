@@ -236,17 +236,28 @@ public sealed class StudioProvisioner(ObsApi api, StudioConfig config, WindowEnu
         }
     }
 
-    private async Task ConfigureCameraAsync(SourceDefinition source, Action<string> report)
+    private async Task ConfigureCameraAsync(SourceDefinition source, Action<string> report) =>
+        report(await ConfigureCameraAsync(api, source));
+
+    /// <summary>
+    /// OBS's own virtual camera outputs the program, so using it as the camera would show OBS inside itself.
+    /// </summary>
+    public static bool IsVirtualCamera(PropertyItem device) =>
+        device.Name.Contains("OBS Virtual Camera", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Points a camera input at the connected camera whose name contains the source's device hint (or, if none
+    /// matches, the first connected camera) and picks a 16:9 mode. Returns a one-line report.
+    /// </summary>
+    public static async Task<string> ConfigureCameraAsync(ObsApi api, SourceDefinition source)
     {
-        var devices = await api.GetPropertyItemsAsync(source.ObsName, "video_device_id");
-        var device = devices.FirstOrDefault(d => d.Enabled && !string.IsNullOrEmpty(source.CameraDeviceHint) &&
+        var devices = (await api.GetPropertyItemsAsync(source.ObsName, "video_device_id"))
+            .Where(d => d.Enabled && !string.IsNullOrEmpty(d.Value) && !IsVirtualCamera(d)).ToList();
+        var device = devices.FirstOrDefault(d => !string.IsNullOrEmpty(source.CameraDeviceHint) &&
                                                  d.Name.Contains(source.CameraDeviceHint, StringComparison.OrdinalIgnoreCase))
-                     ?? devices.FirstOrDefault(d => d.Enabled && !string.IsNullOrEmpty(d.Value));
+                     ?? devices.FirstOrDefault();
         if (device is null)
-        {
-            report("No camera found — the camera scene will show the background until one is connected.");
-            return;
-        }
+            return "No camera found — the camera scene will show the background until one is connected.";
 
         await api.SetInputSettingsAsync(source.ObsName, new Dictionary<string, object>
         {
@@ -263,7 +274,7 @@ public sealed class StudioProvisioner(ObsApi api, StudioConfig config, WindowEnu
         if (mode is not null)
             await api.SetInputSettingsAsync(source.ObsName, new Dictionary<string, object> { ["res_type"] = 1, ["resolution"] = mode });
 
-        report($"Camera: {device.Name}{(mode is null ? " (device default resolution)" : $" at {mode}")}");
+        return $"Camera: {device.Name}{(mode is null ? " (device default resolution)" : $" at {mode}")}";
     }
 
     /// <summary>"#RRGGBB" to OBS's 0xAABBGGRR integer.</summary>

@@ -99,7 +99,22 @@
                             <Border Style="{StaticResource Card}" Margin="0,0,0,12"
                                     Visibility="{Binding IsCamera, Converter={StaticResource BoolToVisibility}}">
                                 <StackPanel>
-                                    <TextBlock Text="CAMERA IMAGE" Style="{StaticResource SectionTitle}" />
+                                    <TextBlock Text="CAMERA" Style="{StaticResource SectionTitle}" />
+                                    <Grid Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="Device" Style="{StaticResource FieldLabel}" />
+                                        <ComboBox Grid.Column="1" ItemsSource="{Binding CameraDevices}" DisplayMemberPath="Display"
+                                                  SelectedItem="{Binding SelectedCameraDevice}" />
+                                        <Button Grid.Column="2" Style="{StaticResource ToolButton}" Content="Refresh" Margin="8,0,0,0"
+                                                ToolTip="Look for cameras plugged in or out since the list was loaded"
+                                                Command="{Binding DataContext.RefreshCamerasCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                    </Grid>
+                                    <TextBlock Text="{Binding CameraNote}" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" Margin="0,0,0,12"
+                                               Visibility="{Binding CameraNote, Converter={StaticResource NullToCollapsed}}" />
                                     <CheckBox Content="Mirror (flip left-right)" IsChecked="{Binding Mirror}" />
                                     <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"
                                                Text="Applied immediately in every scene that shows the camera. Mirrored, you appear the way you see yourself in a mirror: when you point right, your hand goes right on screen. Text you hold up to the camera then reads backwards for students." />

@@ -75,7 +75,8 @@ public sealed class SourceStatusViewModel(string sourceId, ICommand fitCommand) 
     /// </summary>
     private static string? ScaleHint(SourceStatus status, SourceDefinition source, StudioConfig config, string liveScene)
     {
-        if (source.Adapter == SourceAdapter.ScreenOverlay) return null;
+        // Only captured windows carry text; a camera or a drawing layer has no 1:1 size to aim for.
+        if (status.Kind != SourceKind.Window || source.Adapter == SourceAdapter.ScreenOverlay) return null;
         if (status.State != SourceState.Live || status.CapturedWidth <= 0 || status.CapturedHeight <= 0) return null;
         var usages = config.UsagesOf(source.Id).Where(u => u.Scene.IsItemVisible(u.Item)).ToList();
         if (usages.Count == 0) return null;

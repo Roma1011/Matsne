@@ -90,6 +90,21 @@ try
             Console.WriteLine(studio.LaunchDemoBrowser());
             break;
 
+        case "camera":
+        {
+            if (args.Length > 1)
+            {
+                Console.WriteLine(await studio.SetCameraDeviceAsync(StudioDefaults.Camera, string.Join(' ', args.Skip(1))));
+                break;
+            }
+            var devices = await studio.GetCameraDevicesAsync(StudioDefaults.Camera);
+            if (devices.Count == 0) Console.WriteLine("OBS sees no camera.");
+            foreach (var d in devices)
+                Console.WriteLine($"  {(d.Selected ? "*" : " ")} {d.Name}{(d.Connected ? "" : "  (not connected)")}");
+            Console.WriteLine("Switch with: camera \"<name>\"");
+            break;
+        }
+
         case "mirror":
         {
             var mirror = Arg(1, "on or off").ToLowerInvariant() switch
@@ -176,6 +191,7 @@ static void PrintHelp() => Console.WriteLine("""
       fit <source> [scene]   Resize a source window so it is captured 1:1 (slides, code, database, browser, app)
       projector [snap]       Open the 1920x1080 student output window (or re-size an open one)
       browser                Start the dedicated demo browser (clean profile)
+      camera ["<name>"]      List cameras (* = in use), or switch to the one whose name contains <name>
       mirror on|off [camera] Flip the camera left-right like a mirror (or back), in every scene
       snapshot [scene] [file] Save a 1920x1080 PNG of a scene (default: the live one)
       windows                List capturable windows

@@ -95,7 +95,7 @@ window handle, so restarting the app does not break the scene:
 | Database Tool | SQL Server Management Studio or Azure Data Studio. |
 | Demo Browser | Only the browser started with **Launch demo browser**. It uses its own clean profile, so your personal browser and the Meet tab can never appear. |
 | Full Screen App | Nothing until you pick a window (Sources → choose a window → **Use selected window**). |
-| Camera | The first camera whose name contains "FaceCam". Change it in OBS if needed. |
+| Camera | The camera chosen in **Sources → Camera → Device**. Until you choose one: the first camera named "FaceCam", otherwise the first camera found. |
 
 To point a source at a specific window: select the source, pick the window in **Window to capture**,
 and click **Use selected window**. Tick **Also require this exact window title** to lock it to one
@@ -272,6 +272,13 @@ You can still use your normal webcam as your Meet camera.
   OBS releases the camera whenever that scene isn't live. Choose one:
   - Give Meet a different camera (or none) while you use the camera scene.
   - Or don't use the camera scene, and let Meet show your face tile.
+- **New or different camera.** Plug it in, then **Sources → Camera → Refresh** and pick it under
+  **Device** (or `TeachingStudio.Cli camera` to list cameras and `camera "<name>"` to switch). OBS switches
+  at once, and Teaching Studio remembers the choice. If the chosen camera is unplugged, the Camera row says so
+  and names the cameras that are connected.
+- **A camera that is in use elsewhere.** If another app holds the camera (for example the Windows Camera app
+  you opened to test it), OBS gets no picture. The Camera row then turns amber, and Teaching Studio re-opens the
+  camera every 10 seconds, so it appears as soon as you close the other app.
 - **Mirror the camera.** In **Sources → Camera → Mirror (flip left-right)**, or `TeachingStudio.Cli mirror on`
   (`off` to undo). It takes effect immediately in every scene that shows the camera, and the camera stays
   in its box. Mirrored, your movements match what you see in a mirror. Anything you hold up to the camera
@@ -318,6 +325,7 @@ layout coding "<name>" Live Coding layout: "Code only" or "Code + slides"
 fit <source> [scene]   Resize a source window for 1:1 capture (slides, code, database, browser, app)
 projector [snap]       Open the 1920x1080 student output window (or re-size the open one)
 browser                Start the dedicated demo browser (clean profile)
+camera ["<name>"]      List cameras (* = in use), or switch to the one whose name contains <name>
 mirror on|off [camera] Flip the camera left-right like a mirror (or back), in every scene
 snapshot [scene] [file] Save a 1920x1080 PNG of a scene (default: the live one)
 windows                List capturable windows
@@ -354,7 +362,7 @@ document it.
 | Slide has black bars | Click **Fit** next to *Slides*, or check the slide size (Design → Slide Size, 16:9). For 4:3 decks, set `SlideAspect` to `1.3333` in `studio.json`. |
 | Blurry text | Click **Fit**. The source row should read `1:1 · sharp`. |
 | Meet shows a black window | The output window is minimized. Restore it. |
-| Camera scene is black | Meet (or another app) is using the camera. See [Camera conflicts](#camera-and-other-notes). |
+| Camera scene is black | The Camera row says why. *“…” is not connected*: choose the camera you plugged in under **Sources → Camera → Device**. *Gives no picture*: another app (Windows Camera, Meet, WhatsApp…) has the camera; close it there and the camera appears within 10 seconds. See [Camera conflicts](#camera-and-other-notes). |
 | LiveDraw ink doesn't appear | The panel should show *Annotations (LiveDraw)* as Live. Draw over a captured window (not the projector). Run **Set up studio** once if the source is listed as *Not in OBS*. |
 | Students see LiveDraw's palette | Drag the palette off the slide or editor window. |
 | After a crash, OBS offers **Safe Mode** | Choose **Run in Normal Mode**. Safe Mode turns the WebSocket server off, so Teaching Studio can't connect. |

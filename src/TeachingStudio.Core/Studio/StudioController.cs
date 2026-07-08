@@ -38,6 +38,13 @@ public sealed class StudioController : IAsyncDisposable
 
     private readonly Dictionary<string, Binding> _bindings = new();
     private readonly Dictionary<(string Scene, int Item), OverlayPlacement> _overlays = new();
+    /// <summary>Camera lists per camera input; asking OBS enumerates devices, so it is not done on every sync.</summary>
+    private readonly Dictionary<string, (DateTime At, IReadOnlyList<PropertyItem> Devices)> _cameraDevices = new();
+    private static readonly TimeSpan CameraListLifetime = TimeSpan.FromSeconds(10);
+    /// <summary>Camera inputs that are shown but deliver no picture: since when, and when OBS last retried opening them.</summary>
+    private readonly Dictionary<string, (DateTime Since, DateTime LastRetry)> _cameraNoPicture = new();
+    private static readonly TimeSpan CameraStartGrace = TimeSpan.FromSeconds(4);
+    private static readonly TimeSpan CameraRetryInterval = TimeSpan.FromSeconds(10);
     private readonly SemaphoreSlim _syncLock = new(1, 1);
 
     public StudioController(StudioConfigStore store)
@@ -205,7 +212,7 @@ public sealed class StudioController : IAsyncDisposable
                 statuses.Add(source.Kind switch
                 {
                     SourceKind.Window => await SyncWindowSourceAsync(source, snapshot, force),
-                    SourceKind.Camera => Status(source, SourceState.Live, "Camera (released when its scene is not live)"),
+                    SourceKind.Camera => await SyncCameraAsync(source, force),
                     _ => Status(source, SourceState.Live, "Ready"),
                 });
             }
@@ -513,6 +520,135 @@ public sealed class StudioController : IAsyncDisposable
         SaveConfig();
         if (IsConnected && IsStudioCollectionActive && item.ObsItemId is { } id)
             await Api.SetSceneItemBoxAsync(scene.ObsName, id, box, Config.FindSource(item.SourceId)?.Mirror == true);
+    }
+
+    // ------------------------------------------------------------------ cameras
+
+    public sealed record CameraDevice(string Name, bool Connected, bool Selected);
+
+    /// <summary>Cameras OBS can use for this camera source (OBS's own virtual camera excluded), and which one is selected.</summary>
+    public Task<IReadOnlyList<CameraDevice>> GetCameraDevicesAsync(string sourceId) => RunLockedAsync(async () =>
+    {
+        var source = CameraSource(sourceId);
+        EnsureStudioActive();
+        var current = await CurrentCameraIdAsync(source);
+        var devices = await CameraDeviceItemsAsync(source, refresh: true);
+        return (IReadOnlyList<CameraDevice>)devices.Select(d => new CameraDevice(d.Name, d.Enabled, d.Value == current)).ToList();
+    });
+
+    /// <summary>
+    /// Switches a camera source to the connected camera whose name contains <paramref name="deviceName"/> and
+    /// remembers it, so Set up studio picks the same camera. Returns a one-line report.
+    /// </summary>
+    public Task<string> SetCameraDeviceAsync(string sourceId, string deviceName) => RunLockedAsync(async () =>
+    {
+        var source = CameraSource(sourceId);
+        EnsureStudioActive();
+        var devices = await CameraDeviceItemsAsync(source, refresh: true);
+        var device = devices.FirstOrDefault(d => d.Enabled && d.Name.Equals(deviceName, StringComparison.OrdinalIgnoreCase))
+                     ?? devices.FirstOrDefault(d => d.Enabled && d.Name.Contains(deviceName, StringComparison.OrdinalIgnoreCase));
+        if (device is null)
+        {
+            var connected = devices.Where(d => d.Enabled).Select(d => d.Name).ToList();
+            throw new InvalidOperationException($"No connected camera matches “{deviceName}”. " +
+                (connected.Count == 0 ? "No camera is connected." : "Connected: " + string.Join(", ", connected) + "."));
+        }
+        source.CameraDeviceHint = device.Name;
+        SaveConfig();
+        var report = await StudioProvisioner.ConfigureCameraAsync(Api, source);
+        _cameraDevices.Remove(source.ObsName);
+        return report;
+    });
+
+    private async Task<SourceStatus> SyncCameraAsync(SourceDefinition source, bool force)
+    {
+        var current = await CurrentCameraIdAsync(source);
+        var devices = await CameraDeviceItemsAsync(source, refresh: force);
+        var selected = devices.FirstOrDefault(d => d.Value == current);
+        if (selected is { Enabled: true })
+            return await CameraPictureStatusAsync(source, selected.Name, current);
+
+        _cameraNoPicture.Remove(source.ObsName);
+        var connected = devices.Where(d => d.Enabled).Select(d => d.Name).ToList();
+        var available = connected.Count == 0 ? "no camera is connected" : "connected: " + string.Join(", ", connected);
+        var name = selected?.Name ?? CameraNameFromId(current);
+        return Status(source, SourceState.Missing, name.Length == 0
+            ? $"No camera selected — choose one in Sources ({available})"
+            : $"“{name}” is not connected — choose another camera in Sources ({available})");
+    }
+
+    /// <summary>
+    /// A connected camera can still give no picture: Windows lets one app at a time use a webcam, and OBS does not
+    /// retry when the camera was busy. While the camera is shown without a picture, re-open it every few seconds,
+    /// so it appears as soon as the other app lets go.
+    /// </summary>
+    private async Task<SourceStatus> CameraPictureStatusAsync(SourceDefinition source, string deviceName, string deviceId)
+    {
+        var (_, showing) = await Api.GetSourceActiveAsync(source.ObsName);
+        if (!showing)
+        {
+            _cameraNoPicture.Remove(source.ObsName);
+            return Status(source, SourceState.Live, $"{deviceName} · released when its scene is not live");
+        }
+
+        // The source size is the same in every scene; any scene item of the camera reports it.
+        var (scene, item) = Config.UsagesOf(source.Id).FirstOrDefault(u => u.Item.ObsItemId is not null);
+        var info = scene is null ? null
+            : (await Api.GetSceneItemListAsync(scene.ObsName)).FirstOrDefault(i => i.Id == item.ObsItemId);
+        if (info is { SourceWidth: > 0, SourceHeight: > 0 })
+        {
+            _cameraNoPicture.Remove(source.ObsName);
+            return Status(source, SourceState.Live, $"{deviceName} · {info.SourceWidth:0}x{info.SourceHeight:0}") with
+            {
+                CapturedWidth = (int)info.SourceWidth, CapturedHeight = (int)info.SourceHeight,
+            };
+        }
+
+        var now = DateTime.UtcNow;
+        if (!_cameraNoPicture.TryGetValue(source.ObsName, out var state))
+            _cameraNoPicture[source.ObsName] = state = (now, now);
+        if (now - state.Since < CameraStartGrace)
+            return Status(source, SourceState.Live, $"{deviceName} · starting…");
+
+        if (now - state.LastRetry >= CameraRetryInterval)
+        {
+            // Writing the device again makes OBS close and re-open the camera.
+            await Api.SetInputSettingsAsync(source.ObsName, new Dictionary<string, object> { ["video_device_id"] = deviceId });
+            _cameraNoPicture[source.ObsName] = (state.Since, now);
+        }
+        return Status(source, SourceState.Warning,
+            $"{deviceName} gives no picture — another app is probably using it (Windows Camera, Meet, WhatsApp…). " +
+            "Close it there; Teaching Studio retries every 10 s.");
+    }
+
+    private SourceDefinition CameraSource(string sourceId)
+    {
+        var source = Config.FindSource(sourceId) ?? throw new InvalidOperationException("Unknown source.");
+        return source.Kind == SourceKind.Camera ? source : throw new InvalidOperationException($"{source.ObsName} is not a camera.");
+    }
+
+    private async Task<string> CurrentCameraIdAsync(SourceDefinition source)
+    {
+        var settings = await Api.GetInputSettingsAsync(source.ObsName);
+        return settings.TryGetProperty("video_device_id", out var id) && id.ValueKind == JsonValueKind.String ? id.GetString() ?? "" : "";
+    }
+
+    /// <summary>OBS lists a configured but unplugged camera as a disabled item; connected cameras are enabled.</summary>
+    private async Task<IReadOnlyList<PropertyItem>> CameraDeviceItemsAsync(SourceDefinition source, bool refresh)
+    {
+        if (!refresh && _cameraDevices.TryGetValue(source.ObsName, out var cached) && DateTime.UtcNow - cached.At < CameraListLifetime)
+            return cached.Devices;
+        var devices = (await Api.GetPropertyItemsAsync(source.ObsName, "video_device_id"))
+            .Where(d => !string.IsNullOrEmpty(d.Value) && !StudioProvisioner.IsVirtualCamera(d)).ToList();
+        _cameraDevices[source.ObsName] = (DateTime.UtcNow, devices);
+        return devices;
+    }
+
+    /// <summary>OBS stores a camera as "name:device-path", with ':' and '#' in the name escaped as #3A and #22.</summary>
+    private static string CameraNameFromId(string id)
+    {
+        var colon = id.IndexOf(':');
+        return (colon < 0 ? id : id[..colon]).Replace("#3A", ":").Replace("#22", "#");
     }
 
     /// <summary>Flips a camera left-right (or back) in every scene that shows it. Saved, and applied live if OBS is connected.</summary>
