@@ -279,6 +279,15 @@ You can still use your normal webcam as your Meet camera.
 - **A camera that is in use elsewhere.** If another app holds the camera (for example the Windows Camera app
   you opened to test it), OBS gets no picture. The Camera row then turns amber, and Teaching Studio re-opens the
   camera every 10 seconds, so it appears as soon as you close the other app.
+- **Background blur.** Click **Blur: off/on** on the Camera row of the main window (or Sources → Camera →
+  *Blur the background behind me*, or `TeachingStudio.Cli blur on|off`). It uses OBS's NVIDIA Background Blur
+  filter, which runs on the RTX graphics card rather than the CPU. Teaching Studio remembers your choice.
+  One-time requirement: NVIDIA's free **Video Effects** runtime. Without it, OBS logs
+  *"[NVIDIA VIDEO FX]: FX disabled, redistributable not found"* and the panel explains what to install.
+  1. Open <https://www.nvidia.com/en-us/geforce/broadcasting/broadcast-sdk/resources/>.
+  2. Under **Video Effects** (the block marked *Used in: OBS Studio*), download the installer for your card.
+     For an RTX 3060: *For NVIDIA GeForce RTX 30 Series or NVIDIA RTX Ampere Generation GPUs*.
+  3. Run it, then restart OBS. Your NVIDIA driver must be 572.61 or newer.
 - **Mirror the camera.** In **Sources → Camera → Mirror (flip left-right)**, or `TeachingStudio.Cli mirror on`
   (`off` to undo). It takes effect immediately in every scene that shows the camera, and the camera stays
   in its box. Mirrored, your movements match what you see in a mirror. Anything you hold up to the camera
@@ -326,6 +335,7 @@ fit <source> [scene]   Resize a source window for 1:1 capture (slides, code, dat
 projector [snap]       Open the 1920x1080 student output window (or re-size the open one)
 browser                Start the dedicated demo browser (clean profile)
 camera ["<name>"]      List cameras (* = in use), or switch to the one whose name contains <name>
+blur on|off            Blur the background behind you on the camera (NVIDIA RTX)
 mirror on|off [camera] Flip the camera left-right like a mirror (or back), in every scene
 snapshot [scene] [file] Save a 1920x1080 PNG of a scene (default: the live one)
 windows                List capturable windows

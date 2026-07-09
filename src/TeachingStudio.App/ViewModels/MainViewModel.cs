@@ -56,6 +56,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         OpenProjectorCommand = new AsyncCommand(OpenProjectorAsync, OnError, () => IsStudioReady);
         SnapProjectorCommand = new RelayCommand(() => Run(() => Log(_studio.SnapProjector(), LogLevel.Success)), () => IsConnected);
         FitSourceCommand = new AsyncCommand(p => FitSourceAsync((string)p!), OnError, _ => IsStudioReady);
+        BlurSourceCommand = new AsyncCommand(p => ToggleBlurAsync((string)p!), OnError, _ => IsStudioReady);
         SetVariantCommand = new AsyncCommand(p => SetVariantAsync((string)p!), OnError);
         ConnectCommand = new AsyncCommand(() => TryConnectAsync(userInitiated: true), OnError, () => !IsConnected);
         LaunchBrowserCommand = new RelayCommand(() => Run(() => Log(_studio.LaunchDemoBrowser(), LogLevel.Success)));
@@ -112,6 +113,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public ICommand OpenProjectorCommand { get; }
     public ICommand SnapProjectorCommand { get; }
     public ICommand FitSourceCommand { get; }
+    public ICommand BlurSourceCommand { get; }
     public ICommand SetVariantCommand { get; }
     public ICommand ConnectCommand { get; }
     public ICommand LaunchBrowserCommand { get; }
@@ -407,6 +409,13 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         Log(message, LogLevel.Success);
     }
 
+    private async Task ToggleBlurAsync(string sourceId)
+    {
+        var on = _studio.Config.FindSource(sourceId)?.BackgroundBlur != true;
+        Log(await _studio.SetBackgroundBlurAsync(sourceId, on), LogLevel.Success);
+        await SyncAsync();
+    }
+
     private void StartObs()
     {
         try
@@ -458,7 +467,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
                 var row = Sources.FirstOrDefault(s => s.SourceId == status.SourceId);
                 if (row is null)
                 {
-                    row = new SourceStatusViewModel(status.SourceId, FitSourceCommand);
+                    row = new SourceStatusViewModel(status.SourceId, FitSourceCommand, BlurSourceCommand);
                     Sources.Insert(Math.Min(i, Sources.Count), row);
                 }
                 else if (Sources.IndexOf(row) != i && i < Sources.Count)

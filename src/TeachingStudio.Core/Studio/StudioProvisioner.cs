@@ -178,6 +178,18 @@ public sealed class StudioProvisioner(ObsApi api, StudioConfig config, WindowEnu
             Report($"Layout applied: {scene.ObsName}");
         }
 
+        // Camera background blur, as last chosen in Teaching Studio.
+        foreach (var camera in config.Sources.Where(s => s.Kind == SourceKind.Camera && s.BackgroundBlur))
+        {
+            if (!(await api.GetSourceFilterKindListAsync()).Contains(BackgroundBlurFilterKind))
+            {
+                Report($"{camera.ObsName}: background blur skipped — {BackgroundBlurUnavailable}");
+                continue;
+            }
+            await ApplyBackgroundBlurAsync(api, camera);
+            Report($"{camera.ObsName}: background blur on");
+        }
+
         // 5. Remove the empty placeholder scene OBS adds to new collections.
         var sceneList = await api.GetSceneListAsync();
         foreach (var name in sceneList.Scenes.Where(n => config.Scenes.All(s => s.ObsName != n)))
@@ -238,6 +250,30 @@ public sealed class StudioProvisioner(ObsApi api, StudioConfig config, WindowEnu
 
     private async Task ConfigureCameraAsync(SourceDefinition source, Action<string> report) =>
         report(await ConfigureCameraAsync(api, source));
+
+    /// <summary>OBS's built-in NVIDIA Background Blur filter (OBS 30.1+). It runs on the RTX card, not the CPU.</summary>
+    public const string BackgroundBlurFilterKind = "nv_background_blur_filter";
+    public const string BackgroundBlurFilterName = "Background Blur";
+
+    public const string BackgroundBlurUnavailable =
+        "OBS has no NVIDIA Background Blur filter yet. It needs an NVIDIA RTX card and NVIDIA's free Video Effects " +
+        "runtime: on nvidia.com/broadcast-sdk-resources, under Video Effects (\"Used in: OBS Studio\"), install the " +
+        "installer for your card (RTX 30 series: \"For NVIDIA GeForce RTX 30 Series…\"), restart OBS, then turn blur on.";
+
+    /// <summary>
+    /// Adds the background blur filter to a camera input if needed and switches it to the source's BackgroundBlur
+    /// setting. Turning it off only disables the filter, so turning it on again is instant.
+    /// </summary>
+    public static async Task ApplyBackgroundBlurAsync(ObsApi api, SourceDefinition source)
+    {
+        var filters = await api.GetSourceFilterListAsync(source.ObsName);
+        if (filters.All(f => f.Name != BackgroundBlurFilterName))
+        {
+            if (!source.BackgroundBlur) return;
+            await api.CreateSourceFilterAsync(source.ObsName, BackgroundBlurFilterName, BackgroundBlurFilterKind, new { });
+        }
+        await api.SetSourceFilterEnabledAsync(source.ObsName, BackgroundBlurFilterName, source.BackgroundBlur);
+    }
 
     /// <summary>
     /// OBS's own virtual camera outputs the program, so using it as the camera would show OBS inside itself.

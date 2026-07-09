@@ -65,6 +65,28 @@ public sealed class ObsApi(ObsWebSocketClient client)
         return r.GetProperty("sceneItemId").GetInt32();
     }
 
+    /// <summary>Filter kinds this OBS can create (plugins that failed to load, or lack their runtime, are absent).</summary>
+    public async Task<IReadOnlyList<string>> GetSourceFilterKindListAsync()
+    {
+        var r = await Client.RequestAsync("GetSourceFilterKindList");
+        return r.GetProperty("sourceFilterKinds").EnumerateArray().Select(k => k.GetString() ?? "").ToList();
+    }
+
+    public async Task<IReadOnlyList<(string Name, string Kind, bool Enabled)>> GetSourceFilterListAsync(string sourceName)
+    {
+        var r = await Client.RequestAsync("GetSourceFilterList", new { sourceName });
+        return r.GetProperty("filters").EnumerateArray().Select(f => (
+            f.GetProperty("filterName").GetString() ?? "",
+            f.GetProperty("filterKind").GetString() ?? "",
+            f.GetProperty("filterEnabled").GetBoolean())).ToList();
+    }
+
+    public Task CreateSourceFilterAsync(string sourceName, string filterName, string filterKind, object filterSettings) =>
+        Client.RequestAsync("CreateSourceFilter", new { sourceName, filterName, filterKind, filterSettings });
+
+    public Task SetSourceFilterEnabledAsync(string sourceName, string filterName, bool filterEnabled) =>
+        Client.RequestAsync("SetSourceFilterEnabled", new { sourceName, filterName, filterEnabled });
+
     /// <summary>Whether a source is in the program output (active) and whether it is shown anywhere (program, preview, projector).</summary>
     public async Task<(bool VideoActive, bool VideoShowing)> GetSourceActiveAsync(string sourceName)
     {

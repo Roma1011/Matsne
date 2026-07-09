@@ -115,7 +115,10 @@
                                     </Grid>
                                     <TextBlock Text="{Binding CameraNote}" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" Margin="0,0,0,12"
                                                Visibility="{Binding CameraNote, Converter={StaticResource NullToCollapsed}}" />
-                                    <CheckBox Content="Mirror (flip left-right)" IsChecked="{Binding Mirror}" />
+                                    <CheckBox Content="Blur the background behind me (NVIDIA RTX)" IsChecked="{Binding BackgroundBlur}" Margin="0,0,0,4" />
+                                    <TextBlock Text="{Binding BlurNote}" Foreground="{StaticResource WarnBrush}" FontSize="12" TextWrapping="Wrap" Margin="28,0,0,10"
+                                               Visibility="{Binding BlurNote, Converter={StaticResource NullToCollapsed}}" />
+                                    <CheckBox Content="Mirror (flip left-right)" IsChecked="{Binding Mirror}" Margin="0,6,0,0" />
                                     <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"
                                                Text="Applied immediately in every scene that shows the camera. Mirrored, you appear the way you see yourself in a mirror: when you point right, your hand goes right on screen. Text you hold up to the camera then reads backwards for students." />
                                 </StackPanel>

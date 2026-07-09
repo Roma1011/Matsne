@@ -105,6 +105,18 @@ try
             break;
         }
 
+        case "blur":
+        {
+            var on = Arg(1, "on or off").ToLowerInvariant() switch
+            {
+                "on" => true,
+                "off" => false,
+                _ => throw new ArgumentException("Use: blur on|off"),
+            };
+            Console.WriteLine(await studio.SetBackgroundBlurAsync(StudioDefaults.Camera, on));
+            break;
+        }
+
         case "mirror":
         {
             var mirror = Arg(1, "on or off").ToLowerInvariant() switch
@@ -192,6 +204,7 @@ static void PrintHelp() => Console.WriteLine("""
       projector [snap]       Open the 1920x1080 student output window (or re-size an open one)
       browser                Start the dedicated demo browser (clean profile)
       camera ["<name>"]      List cameras (* = in use), or switch to the one whose name contains <name>
+      blur on|off            Blur the background behind you on the camera (NVIDIA RTX)
       mirror on|off [camera] Flip the camera left-right like a mirror (or back), in every scene
       snapshot [scene] [file] Save a 1920x1080 PNG of a scene (default: the live one)
       windows                List capturable windows

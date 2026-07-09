@@ -332,10 +332,28 @@
                                                     <TextBlock Text="{Binding QualityHint}" FontSize="12" Foreground="{StaticResource AccentBrush}"
                                                                Visibility="{Binding QualityHint, Converter={StaticResource NullToCollapsed}}" />
                                                 </StackPanel>
-                                                <Button Grid.Column="2" Style="{StaticResource ToolButton}" Content="Fit" VerticalAlignment="Center"
-                                                        Command="{Binding FitCommand}" CommandParameter="{Binding SourceId}"
-                                                        Visibility="{Binding CanFit, Converter={StaticResource BoolToVisibility}}"
-                                                        ToolTip="Resize this window so OBS captures it 1:1 (sharpest text)" />
+                                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Button Style="{StaticResource ToolButton}" Content="Fit"
+                                                            Command="{Binding FitCommand}" CommandParameter="{Binding SourceId}"
+                                                            Visibility="{Binding CanFit, Converter={StaticResource BoolToVisibility}}"
+                                                            ToolTip="Resize this window so OBS captures it 1:1 (sharpest text)" />
+                                                    <Button Content="{Binding BlurText}"
+                                                            Command="{Binding BlurCommand}" CommandParameter="{Binding SourceId}"
+                                                            Visibility="{Binding CanBlur, Converter={StaticResource BoolToVisibility}}"
+                                                            ToolTip="Blur the background behind you (NVIDIA RTX). Click to switch on or off.">
+                                                        <Button.Style>
+                                                            <Style TargetType="Button" BasedOn="{StaticResource ToolButton}">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding BlurOn}" Value="True">
+                                                                        <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+                                                                        <Setter Property="Foreground" Value="White" />
+                                                                        <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Button.Style>
+                                                    </Button>
+                                                </StackPanel>
                                             </Grid>
                                         </Border>
                                     </DataTemplate>

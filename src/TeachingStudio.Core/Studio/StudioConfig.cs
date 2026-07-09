@@ -81,6 +81,8 @@ public sealed class SourceDefinition
     public string? CameraDeviceHint { get; set; }
     /// <summary>Flip the image left-right, like a mirror (the view most webcam apps show you of yourself).</summary>
     public bool Mirror { get; set; }
+    /// <summary>Blur everything behind the person (NVIDIA Background Blur filter; needs an RTX card and NVIDIA's Video Effects runtime).</summary>
+    public bool BackgroundBlur { get; set; }
 
     // Color
     public string Color { get; set; } = "#0B1020";

@@ -101,7 +101,7 @@ public sealed class SourceManagerViewModel : ObservableObject
         selectId ??= Selected?.Id;
         Sources.Clear();
         foreach (var source in _studio.Config.Sources)
-            Sources.Add(new SourceEditorViewModel(source, _studio.Config, SetEnabledAsync, SetMirrorAsync, SetCameraAsync));
+            Sources.Add(new SourceEditorViewModel(source, _studio.Config, SetEnabledAsync, SetMirrorAsync, SetCameraAsync, SetBlurAsync));
         Selected = Sources.FirstOrDefault(s => s.Id == selectId) ?? Sources.FirstOrDefault();
         _ = LoadCameraDevicesAsync();
 
@@ -195,6 +195,7 @@ public sealed class SourceManagerViewModel : ObservableObject
             }
             try
             {
+                editor.BlurNote = await _studio.IsBackgroundBlurAvailableAsync() ? null : StudioProvisioner.BackgroundBlurUnavailable;
                 var devices = await _studio.GetCameraDevicesAsync(editor.Id);
                 var current = devices.FirstOrDefault(d => d.Selected);
                 editor.LoadCameraDevices(devices.Select(d => new CameraDeviceOption(d.Name, d.Connected, d.Selected)).ToList(),
@@ -223,6 +224,20 @@ public sealed class SourceManagerViewModel : ObservableObject
         {
             _main.OnError(ex);
             await LoadCameraDevicesAsync();
+        }
+    }
+
+    private async Task SetBlurAsync(SourceEditorViewModel editor, bool on)
+    {
+        try
+        {
+            _main.Log(await _studio.SetBackgroundBlurAsync(editor.Id, on), LogLevel.Success);
+            _main.ConfigChanged();
+        }
+        catch (Exception ex)
+        {
+            _main.OnError(ex);
+            editor.ResetBackgroundBlur();
         }
     }
 
@@ -303,20 +318,25 @@ public sealed class SourceEditorViewModel : ObservableObject
     private readonly Func<SourceEditorViewModel, bool, Task> _setEnabled;
     private readonly Func<SourceEditorViewModel, bool, Task> _setMirror;
     private readonly Func<SourceEditorViewModel, CameraDeviceOption, Task> _setCamera;
+    private readonly Func<SourceEditorViewModel, bool, Task> _setBlur;
     private string _name;
     private bool _enabled;
     private bool _mirror;
+    private bool _backgroundBlur;
+    private string? _blurNote;
     private CameraDeviceOption? _selectedCameraDevice;
     private string? _cameraNote;
 
     public SourceEditorViewModel(SourceDefinition source, StudioConfig config,
         Func<SourceEditorViewModel, bool, Task> setEnabled, Func<SourceEditorViewModel, bool, Task> setMirror,
-        Func<SourceEditorViewModel, CameraDeviceOption, Task> setCamera)
+        Func<SourceEditorViewModel, CameraDeviceOption, Task> setCamera, Func<SourceEditorViewModel, bool, Task> setBlur)
     {
         Source = source;
         _setEnabled = setEnabled;
         _setMirror = setMirror;
         _setCamera = setCamera;
+        _setBlur = setBlur;
+        _backgroundBlur = source.BackgroundBlur;
         _name = source.ObsName;
         _enabled = source.Enabled;
         _mirror = source.Mirror;
@@ -401,6 +421,26 @@ public sealed class SourceEditorViewModel : ObservableObject
         OnPropertyChanged(nameof(SelectedCameraDevice));
         CameraNote = note;
     }
+
+    /// <summary>Camera only: blur the background behind the person. Applied immediately.</summary>
+    public bool BackgroundBlur
+    {
+        get => _backgroundBlur;
+        set
+        {
+            if (Set(ref _backgroundBlur, value)) _ = _setBlur(this, value);
+        }
+    }
+
+    /// <summary>Puts the checkbox back to the saved state after a failed switch, without switching again.</summary>
+    public void ResetBackgroundBlur()
+    {
+        _backgroundBlur = Source.BackgroundBlur;
+        OnPropertyChanged(nameof(BackgroundBlur));
+    }
+
+    /// <summary>Camera only: why background blur is not available, or null.</summary>
+    public string? BlurNote { get => _blurNote; set => Set(ref _blurNote, value); }
 
     /// <summary>Camera only: flip the image left-right. Applied immediately.</summary>
     public bool Mirror

@@ -34,7 +34,7 @@ public sealed class SceneTileViewModel(SceneDefinition scene, ICommand switchCom
 }
 
 /// <summary>One row of the live source list (state dot, name, detail, quality hint).</summary>
-public sealed class SourceStatusViewModel(string sourceId, ICommand fitCommand) : ObservableObject
+public sealed class SourceStatusViewModel(string sourceId, ICommand fitCommand, ICommand blurCommand) : ObservableObject
 {
     private string _name = "";
     private string _state = "Inactive";
@@ -42,9 +42,20 @@ public sealed class SourceStatusViewModel(string sourceId, ICommand fitCommand) 
     private string _kindIcon = "";
     private string? _qualityHint;
     private bool _canFit;
+    private bool _canBlur;
+    private bool _blurOn;
 
     public string SourceId { get; } = sourceId;
     public ICommand FitCommand { get; } = fitCommand;
+    /// <summary>Camera rows: switches background blur on/off.</summary>
+    public ICommand BlurCommand { get; } = blurCommand;
+    public bool CanBlur { get => _canBlur; set => Set(ref _canBlur, value); }
+    public bool BlurOn
+    {
+        get => _blurOn;
+        set { if (Set(ref _blurOn, value)) OnPropertyChanged(nameof(BlurText)); }
+    }
+    public string BlurText => BlurOn ? "Blur: on" : "Blur: off";
     public string Name { get => _name; set => Set(ref _name, value); }
     public string State { get => _state; set => Set(ref _state, value); }
     public string Detail { get => _detail; set => Set(ref _detail, value); }
@@ -67,6 +78,8 @@ public sealed class SourceStatusViewModel(string sourceId, ICommand fitCommand) 
         CanFit = status.Kind == SourceKind.Window && status.Window is not null && source?.Adapter != SourceAdapter.ScreenOverlay &&
                  status.State is SourceState.Live or SourceState.Warning;
         QualityHint = source is null ? null : ScaleHint(status, source, config, currentProgramScene);
+        CanBlur = status.Kind == SourceKind.Camera && status.State is SourceState.Live or SourceState.Warning;
+        BlurOn = source?.BackgroundBlur == true;
     }
 
     /// <summary>

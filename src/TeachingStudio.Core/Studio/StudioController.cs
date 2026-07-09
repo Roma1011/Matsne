@@ -45,6 +45,8 @@ public sealed class StudioController : IAsyncDisposable
     private readonly Dictionary<string, (DateTime Since, DateTime LastRetry)> _cameraNoPicture = new();
     private static readonly TimeSpan CameraStartGrace = TimeSpan.FromSeconds(4);
     private static readonly TimeSpan CameraRetryInterval = TimeSpan.FromSeconds(10);
+    /// <summary>Filter kinds of the connected OBS; they only change when OBS restarts.</summary>
+    private IReadOnlyList<string>? _filterKinds;
     private readonly SemaphoreSlim _syncLock = new(1, 1);
 
     public StudioController(StudioConfigStore store)
@@ -89,6 +91,7 @@ public sealed class StudioController : IAsyncDisposable
     {
         var password = Secrets.ResolvePassword(out _);
         await Client.ConnectAsync(Config.Connection.Host, Config.Connection.Port, password, ct);
+        _filterKinds = null;
         ResetTracking();
         await RefreshStateAsync();
         ConnectionChanged?.Invoke(true, $"OBS {Client.ObsVersion} · WebSocket {Client.WebSocketVersion}");
@@ -560,6 +563,26 @@ public sealed class StudioController : IAsyncDisposable
         return report;
     });
 
+    /// <summary>Whether this OBS has NVIDIA's background blur filter (RTX card plus NVIDIA Video Effects runtime).</summary>
+    public async Task<bool> IsBackgroundBlurAvailableAsync()
+    {
+        _filterKinds ??= await Api.GetSourceFilterKindListAsync();
+        return _filterKinds.Contains(StudioProvisioner.BackgroundBlurFilterKind);
+    }
+
+    /// <summary>Turns the camera's background blur on or off, live and remembered.</summary>
+    public Task<string> SetBackgroundBlurAsync(string sourceId, bool on) => RunLockedAsync(async () =>
+    {
+        var source = CameraSource(sourceId);
+        EnsureStudioActive();
+        if (on && !await IsBackgroundBlurAvailableAsync())
+            throw new InvalidOperationException(StudioProvisioner.BackgroundBlurUnavailable);
+        source.BackgroundBlur = on;
+        await StudioProvisioner.ApplyBackgroundBlurAsync(Api, source);
+        SaveConfig();
+        return $"{source.ObsName}: background blur {(on ? "on" : "off")}.";
+    });
+
     private async Task<SourceStatus> SyncCameraAsync(SourceDefinition source, bool force)
     {
         var current = await CurrentCameraIdAsync(source);
@@ -598,7 +621,8 @@ public sealed class StudioController : IAsyncDisposable
         if (info is { SourceWidth: > 0, SourceHeight: > 0 })
         {
             _cameraNoPicture.Remove(source.ObsName);
-            return Status(source, SourceState.Live, $"{deviceName} · {info.SourceWidth:0}x{info.SourceHeight:0}") with
+            var blur = source.BackgroundBlur ? " · background blurred" : "";
+            return Status(source, SourceState.Live, $"{deviceName} · {info.SourceWidth:0}x{info.SourceHeight:0}{blur}") with
             {
                 CapturedWidth = (int)info.SourceWidth, CapturedHeight = (int)info.SourceHeight,
             };
