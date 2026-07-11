@@ -58,6 +58,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         FitSourceCommand = new AsyncCommand(p => FitSourceAsync((string)p!), OnError, _ => IsStudioReady);
         BlurSourceCommand = new AsyncCommand(p => ToggleBlurAsync((string)p!), OnError, _ => IsStudioReady);
         SetVariantCommand = new AsyncCommand(p => SetVariantAsync((string)p!), OnError);
+        ToggleSceneCameraCommand = new AsyncCommand(p => ToggleSceneCameraAsync((string)p!), OnError, _ => CanControlScenes);
+        ToggleLiveCameraCommand = new AsyncCommand(ToggleLiveCameraAsync, OnError, () => CanControlScenes);
         ConnectCommand = new AsyncCommand(() => TryConnectAsync(userInitiated: true), OnError, () => !IsConnected);
         LaunchBrowserCommand = new RelayCommand(() => Run(() => Log(_studio.LaunchDemoBrowser(), LogLevel.Success)));
         StartObsCommand = new RelayCommand(StartObs);
@@ -115,6 +117,10 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public ICommand FitSourceCommand { get; }
     public ICommand BlurSourceCommand { get; }
     public ICommand SetVariantCommand { get; }
+    /// <summary>Camera switch of one scene tile (parameter: scene key).</summary>
+    public ICommand ToggleSceneCameraCommand { get; }
+    /// <summary>Camera switch of whichever scene is live (global hotkey).</summary>
+    public ICommand ToggleLiveCameraCommand { get; }
     public ICommand ConnectCommand { get; }
     public ICommand LaunchBrowserCommand { get; }
     public ICommand StartObsCommand { get; }
@@ -209,6 +215,19 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
                 tile.HotkeyProblem = ex.Message;
                 Log(ex.Message, LogLevel.Warning);
             }
+        }
+
+        var cameraHotkey = _studio.Config.CameraHotkey ?? "";
+        foreach (var tile in Scenes) tile.CameraHotkey = cameraHotkey;
+        if (_hotkeysSuspended || string.IsNullOrWhiteSpace(cameraHotkey)) return;
+        try
+        {
+            var problem = _hotkeys.Register(HotkeyGesture.Parse(cameraHotkey), () => ToggleLiveCameraCommand.Execute(null));
+            if (problem is not null) Log($"Camera hotkey: {problem}", LogLevel.Warning);
+        }
+        catch (FormatException ex)
+        {
+            Log(ex.Message, LogLevel.Warning);
         }
     }
 
@@ -341,7 +360,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     {
         Scenes.Clear();
         foreach (var scene in _studio.Config.Scenes)
-            Scenes.Add(new SceneTileViewModel(scene, SwitchSceneCommand));
+            Scenes.Add(new SceneTileViewModel(scene, SwitchSceneCommand, ToggleSceneCameraCommand) { CameraHotkey = _studio.Config.CameraHotkey ?? "" });
 
         CodingVariants.Clear();
         var coding = _studio.Config.Scenes.FirstOrDefault(s => s.Variants.Count > 1);
@@ -373,6 +392,30 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         await _studio.SetVariantAsync(coding.Key, variant);
         foreach (var option in CodingVariants) option.IsActive = option.Name == variant;
         Log($"{coding.ObsName} layout: {variant}");
+    }
+
+    private async Task ToggleSceneCameraAsync(string key)
+    {
+        try
+        {
+            var message = await _studio.ToggleSceneCameraAsync(key);
+            Log(message, LogLevel.Success);
+        }
+        finally
+        {
+            foreach (var tile in Scenes) tile.RefreshCamera();
+        }
+    }
+
+    private async Task ToggleLiveCameraAsync()
+    {
+        var live = _studio.Config.Scenes.FirstOrDefault(s => s.ObsName == _studio.CurrentProgramScene);
+        if (live is null)
+        {
+            Log("Camera hotkey: no Teaching Studio scene is live.", LogLevel.Warning);
+            return;
+        }
+        await ToggleSceneCameraAsync(live.Key);
     }
 
     private async Task SetupStudioAsync()

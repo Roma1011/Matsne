@@ -171,36 +171,82 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:SceneTileViewModel}">
-                                <Button Style="{StaticResource LiveTile}" Command="{Binding SwitchCommand}" CommandParameter="{Binding Key}"
-                                        ToolTip="{Binding Description}">
-                                    <Grid>
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="*" />
-                                            <RowDefinition Height="Auto" />
-                                        </Grid.RowDefinitions>
-                                        <DockPanel>
-                                            <Border DockPanel.Dock="Right" Style="{StaticResource Badge}" ToolTip="{Binding HotkeyProblem}">
-                                                <TextBlock Text="{Binding Hotkey}" FontSize="11" FontFamily="Cascadia Mono, Consolas" Foreground="{StaticResource MutedBrush}" />
-                                            </Border>
-                                            <TextBlock Style="{StaticResource Icon}" Text="{Binding Icon}" FontSize="26" HorizontalAlignment="Left" />
-                                        </DockPanel>
-                                        <StackPanel Grid.Row="1" Margin="0,10,0,0">
-                                            <TextBlock Text="{Binding DisplayName}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Text="{Binding Description}" Style="{StaticResource Muted}" FontSize="12" Margin="0,3,0,0" MaxHeight="34" TextTrimming="CharacterEllipsis" />
+                                <Grid>
+                                    <Button Style="{StaticResource LiveTile}" Command="{Binding SwitchCommand}" CommandParameter="{Binding Key}"
+                                            ToolTip="{Binding Description}">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="*" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <DockPanel>
+                                                <Border DockPanel.Dock="Right" Style="{StaticResource Badge}" ToolTip="{Binding HotkeyProblem}">
+                                                    <TextBlock Text="{Binding Hotkey}" FontSize="11" FontFamily="Cascadia Mono, Consolas" Foreground="{StaticResource MutedBrush}" />
+                                                </Border>
+                                                <TextBlock Style="{StaticResource Icon}" Text="{Binding Icon}" FontSize="26" HorizontalAlignment="Left" />
+                                            </DockPanel>
+                                            <StackPanel Grid.Row="1" Margin="0,10,0,0">
+                                                <TextBlock Text="{Binding DisplayName}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Description}" Style="{StaticResource Muted}" FontSize="12" Margin="0,3,0,0" MaxHeight="34" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                            <!-- Bottom row; on tiles with a camera switch it keeps room for the switch on the right. -->
+                                            <DockPanel Grid.Row="2" LastChildFill="True">
+                                                <DockPanel.Style>
+                                                    <Style TargetType="DockPanel">
+                                                        <Setter Property="Margin" Value="0,8,0,0" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding HasCameraSwitch}" Value="True">
+                                                                <Setter Property="Margin" Value="0,8,100,0" />
+                                                                <Setter Property="MinHeight" Value="26" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </DockPanel.Style>
+                                                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center"
+                                                            Visibility="{Binding IsLive, Converter={StaticResource BoolToVisibility}}">
+                                                    <Ellipse Style="{StaticResource Dot}" Fill="{StaticResource LiveBrush}" />
+                                                    <TextBlock Text="LIVE" FontSize="11" FontWeight="Bold" Foreground="{StaticResource LiveBrush}" Margin="6,0,0,0" />
+                                                </StackPanel>
+                                                <DockPanel VerticalAlignment="Center" Margin="8,0,0,0" ToolTip="{Binding HotkeyProblem}"
+                                                           Visibility="{Binding HotkeyProblem, Converter={StaticResource NullToCollapsed}}">
+                                                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE7BA;" Foreground="{StaticResource WarnBrush}" FontSize="12"
+                                                               VerticalAlignment="Center" />
+                                                    <TextBlock Text="hotkey unavailable" FontSize="11" Foreground="{StaticResource WarnBrush}" Margin="4,0,0,0"
+                                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                </DockPanel>
+                                            </DockPanel>
+                                        </Grid>
+                                    </Button>
+
+                                    <!-- Camera switch: lies on top of the tile, not inside it, so clicking it never switches the scene. -->
+                                    <Button HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,22,20"
+                                            Command="{Binding CameraCommand}" CommandParameter="{Binding Key}" ToolTip="{Binding CameraToolTip}"
+                                            Visibility="{Binding HasCameraSwitch, Converter={StaticResource BoolToVisibility}}"
+                                            AutomationProperties.Name="{Binding CameraText}">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource ToolButton}">
+                                                <Setter Property="Margin" Value="0" />
+                                                <Setter Property="Padding" Value="8,2" />
+                                                <Setter Property="MinHeight" Value="26" />
+                                                <Setter Property="MinWidth" Value="0" />
+                                                <Setter Property="FontSize" Value="11" />
+                                                <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding CameraOn}" Value="True">
+                                                        <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+                                                        <Setter Property="Foreground" Value="White" />
+                                                        <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE714;" FontSize="12" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding CameraText}" Margin="5,0,0,0" VerticalAlignment="Center" />
                                         </StackPanel>
-                                        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,8,0,0"
-                                                    Visibility="{Binding IsLive, Converter={StaticResource BoolToVisibility}}">
-                                            <Ellipse Style="{StaticResource Dot}" Fill="{StaticResource LiveBrush}" />
-                                            <TextBlock Text="LIVE" FontSize="11" FontWeight="Bold" Foreground="{StaticResource LiveBrush}" Margin="6,0,0,0" />
-                                        </StackPanel>
-                                        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,8,0,0" HorizontalAlignment="Right"
-                                                    Visibility="{Binding HotkeyProblem, Converter={StaticResource NullToCollapsed}}">
-                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE7BA;" Foreground="{StaticResource WarnBrush}" FontSize="12" />
-                                            <TextBlock Text="hotkey unavailable" FontSize="11" Foreground="{StaticResource WarnBrush}" Margin="4,0,0,0" />
-                                        </StackPanel>
-                                    </Grid>
-                                </Button>
+                                    </Button>
+                                </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

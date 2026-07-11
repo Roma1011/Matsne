@@ -147,17 +147,32 @@ garbage. Sources keep their aspect ratio inside their box (OBS "scale to inner b
 stretched. If an application is closed, its area simply shows the background. OBS never falls back to a
 different application's window. The Sources list in the panel says *Window not open* in amber.
 
+### Camera in any scene
+
+Every scene except PRESENTATION + CAMERA has its own **Camera off / Camera on** switch at the bottom right
+of its tile. Turned on, the scene shows your camera in its bottom-right corner (320×180, 16 px from the
+edges), above the window and the LiveDraw ink. Each scene remembers its own switch, so you can, for
+example, keep the camera on in BROWSER DEMO and DATABASE and off in LIVE CODING.
+
+- Click the switch on a tile, or press **Ctrl+Alt+F8** to switch the camera of the scene that is live.
+- The camera only runs while a live scene shows it; OBS releases it otherwise (see [Camera conflicts](#camera-and-other-notes)).
+- Move or resize the corner per scene in **Sources → Camera** (rows marked *corner*). Mirror and background
+  blur apply to the corner too.
+- No new **Set up studio** is needed: the first time you switch a scene's camera on, Teaching Studio adds the
+  corner to that scene in OBS (after backing up OBS's settings once).
+
 ---
 
 ## Hotkeys
 
-The defaults are **Ctrl+Alt+F1 … Ctrl+Alt+F7** rather than plain F1–F7, on purpose. Windows delivers a
+The defaults are **Ctrl+Alt+F1 … Ctrl+Alt+F7** for the scenes and **Ctrl+Alt+F8** for the camera of the
+live scene, rather than plain F-keys, on purpose. Windows delivers a
 global hotkey only to the application that registered it. If Teaching Studio took plain **F5**,
 PowerPoint would no longer start the slide show with F5, and Rider/Visual Studio would stop debugging
 with F5. **F2** (rename) and **F1** (help) would also break everywhere.
 
 Hotkeys work from any application, including during a full-screen slide show. Change them in
-**Settings → Global scene hotkeys**: click a box and press the combination. Settings warns you when a
+**Settings → Global scene hotkeys** (the camera hotkey is the last row): click a box and press the combination. Settings warns you when a
 choice would steal a key from other apps, and the tiles show a warning if another program already owns
 a combination.
 
@@ -268,8 +283,8 @@ You can still use your normal webcam as your Meet camera.
 ## Camera and other notes
 
 - **Camera conflicts.** On Windows, a camera usually serves one application at a time. If Meet uses
-  your FaceCam as its camera, OBS can't open it for the PRESENTATION + CAMERA scene, and the reverse.
-  OBS releases the camera whenever that scene isn't live. Choose one:
+  your FaceCam as its camera, OBS can't open it for the PRESENTATION + CAMERA scene (or a scene whose camera
+  switch is on), and the reverse. OBS releases the camera whenever no live scene shows it. Choose one:
   - Give Meet a different camera (or none) while you use the camera scene.
   - Or don't use the camera scene, and let Meet show your face tile.
 - **New or different camera.** Plug it in, then **Sources → Camera → Refresh** and pick it under
@@ -335,6 +350,8 @@ fit <source> [scene]   Resize a source window for 1:1 capture (slides, code, dat
 projector [snap]       Open the 1920x1080 student output window (or re-size the open one)
 browser                Start the dedicated demo browser (clean profile)
 camera ["<name>"]      List cameras (* = in use), or switch to the one whose name contains <name>
+scene-camera [<scene|live> on|off|toggle]
+                       Camera corner per scene: list the switches, or turn one on or off
 blur on|off            Blur the background behind you on the camera (NVIDIA RTX)
 mirror on|off [camera] Flip the camera left-right like a mirror (or back), in every scene
 snapshot [scene] [file] Save a 1920x1080 PNG of a scene (default: the live one)

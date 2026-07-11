@@ -102,6 +102,11 @@ public sealed class SceneItemDefinition
     /// computed continuously from where that source's window is on screen; <see cref="Box"/> is not used.
     /// </summary>
     public string? OverlayOf { get; set; }
+    /// <summary>
+    /// The scene's switchable camera corner: shown only while the scene's <see cref="SceneDefinition.CameraOn"/>
+    /// is on (the camera switch on the scene tile).
+    /// </summary>
+    public bool CameraCorner { get; set; }
 }
 
 public sealed class SceneDefinition
@@ -115,9 +120,16 @@ public sealed class SceneDefinition
     public List<SceneItemDefinition> Items { get; set; } = [];
     public List<string> Variants { get; set; } = [];
     public string? ActiveVariant { get; set; }
+    /// <summary>Shows this scene's camera corner (its items with <see cref="SceneItemDefinition.CameraCorner"/>).</summary>
+    public bool CameraOn { get; set; }
+
+    /// <summary>The scene has a camera corner that can be switched on and off.</summary>
+    [JsonIgnore]
+    public bool HasCameraSwitch => Items.Any(i => i.CameraCorner);
 
     public bool IsItemVisible(SceneItemDefinition item) =>
-        item.Variant is null || string.Equals(item.Variant, ActiveVariant ?? Variants.FirstOrDefault(), StringComparison.Ordinal);
+        (!item.CameraCorner || CameraOn) &&
+        (item.Variant is null || string.Equals(item.Variant, ActiveVariant ?? Variants.FirstOrDefault(), StringComparison.Ordinal));
 }
 
 public sealed class DemoBrowserSettings
@@ -142,6 +154,8 @@ public sealed class StudioConfig
     public bool PixelPerfectOnSwitch { get; set; } = false;
     /// <summary>Hide the control panel from every screen capture (OBS, Meet, screenshots) via SetWindowDisplayAffinity.</summary>
     public bool HideControlPanelFromCapture { get; set; } = true;
+    /// <summary>Global hotkey that switches the camera corner of the live scene on or off.</summary>
+    public string CameraHotkey { get; set; } = StudioDefaults.CameraHotkey;
     public DemoBrowserSettings DemoBrowser { get; set; } = new();
     public List<SourceDefinition> Sources { get; set; } = [];
     public List<SceneDefinition> Scenes { get; set; } = [];

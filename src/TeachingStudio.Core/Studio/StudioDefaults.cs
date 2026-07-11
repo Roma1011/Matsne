@@ -18,8 +18,23 @@ public static class StudioDefaults
     public const string Camera = "camera";
     public const string Annotations = "annotations";
 
-    /// <summary>Version 2 added the LiveDraw annotation layer; version 3 added VSCodium to the code editors.</summary>
-    public const int CurrentVersion = 3;
+    /// <summary>
+    /// Version 2 added the LiveDraw annotation layer; version 3 added VSCodium to the code editors; version 4 added a
+    /// camera corner, switched on and off per scene, to every scene that has no camera of its own.
+    /// </summary>
+    public const int CurrentVersion = 4;
+
+    /// <summary>Switches the camera corner of the live scene. Ctrl+Alt keeps F8 free for every other app.</summary>
+    public const string CameraHotkey = "Ctrl+Alt+F8";
+
+    /// <summary>
+    /// Bottom-right corner, 16 px from the edges, 16:9 like the camera mode. The top-right corner is left free for
+    /// the slide inset of Live Coding.
+    /// </summary>
+    public static readonly Box CameraCornerBox = new(1584, 884, 320, 180);
+
+    private const string OldCameraDescription = "Webcam. OBS releases it whenever the camera scene is not live.";
+    private const string CameraDescription = "Webcam. OBS turns it on only while a live scene shows it, and releases it otherwise.";
 
     /// <summary>Window sources the annotation layer is placed over, per scene (not the small slide inset).</summary>
     private static readonly string[] AnnotatedSources = [Slides, Code, Database, Browser, App];
@@ -34,7 +49,11 @@ public static class StudioDefaults
     public static StudioConfig Create()
     {
         var config = CreateBase();
-        foreach (var scene in config.Scenes) AddAnnotationItems(scene);
+        foreach (var scene in config.Scenes)
+        {
+            AddAnnotationItems(scene);
+            AddCameraCorner(scene);
+        }
         return config;
     }
 
@@ -93,7 +112,7 @@ public static class StudioDefaults
             new SourceDefinition
             {
                 Id = Camera, ObsName = "Camera", Kind = SourceKind.Camera, CameraDeviceHint = "FaceCam",
-                Description = "Webcam. OBS releases it whenever the camera scene is not live.",
+                Description = CameraDescription,
             },
             AnnotationSource(),
         ],
@@ -163,6 +182,16 @@ public static class StudioDefaults
     }
 
     /// <summary>
+    /// Gives a scene without a camera a camera corner, last in the list so it lies on top of the windows and the
+    /// drawing layer. It stays hidden until the scene's camera switch is turned on.
+    /// </summary>
+    private static void AddCameraCorner(SceneDefinition scene)
+    {
+        if (scene.Items.Any(i => i.SourceId == Camera)) return;
+        scene.Items.Add(new SceneItemDefinition { SourceId = Camera, Box = CameraCornerBox, CameraCorner = true });
+    }
+
+    /// <summary>
     /// Brings an older studio.json up to date without touching the user's own changes: adds missing built-in
     /// sources, the annotation layer and new built-in editors. Returns true when something was changed.
     /// </summary>
@@ -180,6 +209,12 @@ public static class StudioDefaults
             // Only extends an editor list; a source the user pinned to one exact window keeps its rule.
             var at = codeMatch.Executables.FindIndex(e => e.Equals("Code.exe", StringComparison.OrdinalIgnoreCase));
             codeMatch.Executables.Insert(at < 0 ? codeMatch.Executables.Count : at + 1, "VSCodium.exe");
+        }
+        if (config.Version < 4 && config.FindSource(Camera) is { Kind: SourceKind.Camera } camera)
+        {
+            // Every scene gets a camera corner, off until switched on; scenes that already show the camera keep their layout.
+            foreach (var scene in config.Scenes) AddCameraCorner(scene);
+            if (camera.Description == OldCameraDescription) camera.Description = CameraDescription;
         }
         config.Version = CurrentVersion;
         return true;

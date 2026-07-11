@@ -13,12 +13,13 @@ public sealed record LogEntry(DateTime Time, string Message, LogLevel Level)
     public string LevelText => Level.ToString();
 }
 
-/// <summary>A large scene button on the main window.</summary>
-public sealed class SceneTileViewModel(SceneDefinition scene, ICommand switchCommand) : ObservableObject
+/// <summary>A large scene button on the main window, with the scene's camera switch.</summary>
+public sealed class SceneTileViewModel(SceneDefinition scene, ICommand switchCommand, ICommand cameraCommand) : ObservableObject
 {
     private bool _isLive;
     private string _hotkey = scene.Hotkey;
     private string? _hotkeyProblem;
+    private string _cameraHotkey = "";
 
     public SceneDefinition Scene { get; } = scene;
     public string Key => Scene.Key;
@@ -27,10 +28,37 @@ public sealed class SceneTileViewModel(SceneDefinition scene, ICommand switchCom
     public string Description => Scene.Description;
     public string Icon => Scene.Icon;
     public ICommand SwitchCommand { get; } = switchCommand;
+    /// <summary>Switches this scene's camera corner on or off (parameter: scene key).</summary>
+    public ICommand CameraCommand { get; } = cameraCommand;
 
     public string Hotkey { get => _hotkey; set => Set(ref _hotkey, value); }
     public string? HotkeyProblem { get => _hotkeyProblem; set => Set(ref _hotkeyProblem, value); }
     public bool IsLive { get => _isLive; set => Set(ref _isLive, value); }
+
+    public bool HasCameraSwitch => Scene.HasCameraSwitch;
+    public bool CameraOn => Scene.CameraOn;
+    public string CameraText => CameraOn ? "Camera on" : "Camera off";
+
+    /// <summary>The global hotkey that switches the camera of the live scene (shown in the tooltip).</summary>
+    public string CameraHotkey
+    {
+        get => _cameraHotkey;
+        set { if (Set(ref _cameraHotkey, value)) OnPropertyChanged(nameof(CameraToolTip)); }
+    }
+
+    public string CameraToolTip =>
+        $"{(CameraOn ? "Students see your camera" : "Show your camera")} in the bottom-right corner of {DisplayName}. Click to switch it " +
+        $"{(CameraOn ? "off" : "on")}." +
+        (CameraHotkey.Length == 0 ? "" : $" {CameraHotkey} switches it in the live scene.") +
+        " Move or resize the corner in Sources → Camera.";
+
+    /// <summary>Re-reads the camera switch after it changed.</summary>
+    public void RefreshCamera()
+    {
+        OnPropertyChanged(nameof(CameraOn));
+        OnPropertyChanged(nameof(CameraText));
+        OnPropertyChanged(nameof(CameraToolTip));
+    }
 }
 
 /// <summary>One row of the live source list (state dot, name, detail, quality hint).</summary>

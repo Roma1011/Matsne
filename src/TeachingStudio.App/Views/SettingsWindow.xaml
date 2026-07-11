@@ -61,7 +61,7 @@
                             <TextBlock Text="GLOBAL SCENE HOTKEYS" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" />
                         </DockPanel>
                         <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="0,4,0,10"
-                                   Text="Click a box and press the key combination. Backspace clears it. Hotkeys work in every app, including during a PowerPoint slide show. The defaults Ctrl+Alt+F1…F7 leave F5 (start slide show / debug) untouched." />
+                                   Text="Click a box and press the key combination. Backspace clears it. Hotkeys work in every app, including during a PowerPoint slide show. The defaults Ctrl+Alt+F1…F8 leave F5 (start slide show / debug) untouched." />
                         <ItemsControl ItemsSource="{Binding Hotkeys}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:HotkeyBindingViewModel}">

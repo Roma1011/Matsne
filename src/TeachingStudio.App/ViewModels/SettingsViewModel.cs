@@ -32,6 +32,7 @@ public sealed class SettingsViewModel : ObservableObject
         StartUrl = c.DemoBrowser.StartUrl;
         AppMode = c.DemoBrowser.AppMode;
         foreach (var scene in c.Scenes) Hotkeys.Add(new HotkeyBindingViewModel(scene));
+        Hotkeys.Add(new HotkeyBindingViewModel(CameraHotkeyKey, "Camera on/off (live scene)", c.CameraHotkey ?? ""));
 
         var ws = ObsConfigFiles.ReadWebSocketConfig();
         ObsServerText = ws is null
@@ -47,9 +48,13 @@ public sealed class SettingsViewModel : ObservableObject
         ResetHotkeysCommand = new RelayCommand(() =>
         {
             var defaults = StudioDefaults.Create().Scenes;
-            foreach (var h in Hotkeys) h.Gesture = defaults.FirstOrDefault(d => d.Key == h.Key)?.Hotkey ?? "";
+            foreach (var h in Hotkeys)
+                h.Gesture = h.Key == CameraHotkeyKey ? StudioDefaults.CameraHotkey : defaults.FirstOrDefault(d => d.Key == h.Key)?.Hotkey ?? "";
         });
     }
+
+    /// <summary>Row key of the camera hotkey; not a scene key.</summary>
+    private const string CameraHotkeyKey = "#camera-switch";
 
     public string Host { get; set; }
     public int Port { get; set; }
@@ -110,7 +115,7 @@ public sealed class SettingsViewModel : ObservableObject
             catch (FormatException ex) { return ex.Message; }
         }
         var duplicate = parsed.Values.Where(g => !g.IsEmpty).GroupBy(g => g).FirstOrDefault(g => g.Count() > 1);
-        if (duplicate is not null) return $"{duplicate.Key} is assigned to more than one scene.";
+        if (duplicate is not null) return $"{duplicate.Key} is assigned more than once.";
 
         var c = _studio.Config;
         var connectionChanged = !string.Equals(c.Connection.Host, Host.Trim(), StringComparison.OrdinalIgnoreCase) ||
@@ -131,6 +136,11 @@ public sealed class SettingsViewModel : ObservableObject
         c.DemoBrowser.AppMode = AppMode;
         foreach (var h in Hotkeys)
         {
+            if (h.Key == CameraHotkeyKey)
+            {
+                c.CameraHotkey = parsed[h.Key].ToString();
+                continue;
+            }
             var scene = c.FindScene(h.Key);
             if (scene is not null) scene.Hotkey = parsed[h.Key].ToString();
         }
@@ -146,11 +156,15 @@ public sealed class HotkeyBindingViewModel : ObservableObject
     private string _gesture;
     private string? _warning;
 
-    public HotkeyBindingViewModel(SceneDefinition scene)
+    public HotkeyBindingViewModel(SceneDefinition scene) : this(scene.Key, scene.ObsName, scene.Hotkey)
     {
-        Key = scene.Key;
-        Name = scene.ObsName;
-        _gesture = scene.Hotkey;
+    }
+
+    public HotkeyBindingViewModel(string key, string name, string gesture)
+    {
+        Key = key;
+        Name = name;
+        _gesture = gesture;
         UpdateWarning();
         ClearCommand = new RelayCommand(() => Gesture = "");
     }

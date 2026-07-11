@@ -472,7 +472,8 @@ public sealed class UsageViewModel : ObservableObject
         _canvasWidth = canvasWidth;
         _canvasHeight = canvasHeight;
         SceneKey = scene.Key;
-        SceneName = scene.ObsName + (item.Variant is null ? "" : $" · {item.Variant}");
+        SceneName = scene.ObsName + (item.Variant is null ? "" : $" · {item.Variant}") +
+                    (item.CameraCorner ? $" · corner ({(scene.CameraOn ? "on" : "off")})" : "");
         Item = item;
         Load();
     }

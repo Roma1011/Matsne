@@ -47,6 +47,8 @@ public sealed class StudioController : IAsyncDisposable
     private static readonly TimeSpan CameraRetryInterval = TimeSpan.FromSeconds(10);
     /// <summary>Filter kinds of the connected OBS; they only change when OBS restarts.</summary>
     private IReadOnlyList<string>? _filterKinds;
+    /// <summary>OBS's settings are backed up once per run before the first camera corner is added to a scene.</summary>
+    private bool _backedUpForCameraCorner;
     private readonly SemaphoreSlim _syncLock = new(1, 1);
 
     public StudioController(StudioConfigStore store)
@@ -160,6 +162,65 @@ public sealed class StudioController : IAsyncDisposable
             await Api.SetSceneItemEnabledAsync(scene.ObsName, item.ObsItemId!.Value,
                 scene.IsItemVisible(item) && source?.Enabled == true);
         }
+    }
+
+    /// <summary>
+    /// Shows or hides a scene's camera corner, live and remembered. The first time, the corner's OBS item is created
+    /// (on top of the scene, after a backup of OBS's settings), so an existing studio needs no new Set up studio.
+    /// Returns a one-line report.
+    /// </summary>
+    public Task<string> SetSceneCameraAsync(string sceneKey, bool on) => RunLockedAsync(async () =>
+    {
+        var scene = Config.FindScene(sceneKey) ?? throw new InvalidOperationException($"Unknown scene '{sceneKey}'.");
+        var corner = scene.Items.FirstOrDefault(i => i.CameraCorner);
+        if (corner is null)
+        {
+            return scene.Items.Any(i => Config.FindSource(i.SourceId)?.Kind == SourceKind.Camera)
+                ? $"{scene.ObsName} always shows the camera; its switch is the scene itself."
+                : throw new InvalidOperationException($"{scene.ObsName} has no camera corner.");
+        }
+        var camera = Config.FindSource(corner.SourceId) ?? throw new InvalidOperationException("The camera source is missing.");
+        EnsureStudioActive();
+        if ((await Api.GetInputListAsync()).All(i => i.Name != camera.ObsName))
+            throw new InvalidOperationException($"{camera.ObsName} is not in OBS yet — click Set up studio once.");
+
+        var previous = scene.CameraOn;
+        scene.CameraOn = on;
+        try
+        {
+            var visible = scene.IsItemVisible(corner) && camera.Enabled;
+            var items = await Api.GetSceneItemListAsync(scene.ObsName);
+            if (items.All(i => i.Id != corner.ObsItemId || i.SourceName != camera.ObsName))
+            {
+                if (!_backedUpForCameraCorner)
+                {
+                    ObsConfigFiles.Backup("before-camera-corner");
+                    _backedUpForCameraCorner = true;
+                }
+                // OBS adds a new item on top of the scene: above the windows and the drawing layer.
+                corner.ObsItemId = await Api.CreateSceneItemAsync(scene.ObsName, camera.ObsName, visible);
+                await Api.SetSceneItemBoxAsync(scene.ObsName, corner.ObsItemId.Value, corner.Box, camera.Mirror);
+                await Api.SetSceneItemLockedAsync(scene.ObsName, corner.ObsItemId.Value, true);
+            }
+            await Api.SetSceneItemEnabledAsync(scene.ObsName, corner.ObsItemId!.Value, visible);
+        }
+        catch
+        {
+            scene.CameraOn = previous;
+            throw;
+        }
+        SaveConfig();
+
+        if (!on) return $"{scene.ObsName}: camera off.";
+        if (!camera.Enabled) return $"{scene.ObsName}: camera corner on, but {camera.ObsName} is disabled in Sources, so nothing shows.";
+        return $"{scene.ObsName}: camera on, bottom-right corner" +
+               (CurrentProgramScene == scene.ObsName ? " (live now; the camera needs a second to start)." : ".");
+    });
+
+    public Task<string> ToggleSceneCameraAsync(string sceneKey)
+    {
+        var scene = Config.FindScene(sceneKey) ?? throw new InvalidOperationException($"Unknown scene '{sceneKey}'.");
+        return SetSceneCameraAsync(scene.Key, !scene.CameraOn);
     }
 
     public Task<string> ProvisionAsync(IProgress<string>? log = null, CancellationToken ct = default) =>
@@ -611,7 +672,7 @@ public sealed class StudioController : IAsyncDisposable
         if (!showing)
         {
             _cameraNoPicture.Remove(source.ObsName);
-            return Status(source, SourceState.Live, $"{deviceName} · released when its scene is not live");
+            return Status(source, SourceState.Live, $"{deviceName} · off until a live scene shows it");
         }
 
         // The source size is the same in every scene; any scene item of the camera reports it.
