@@ -130,6 +130,28 @@ public sealed class SceneDefinition
     public bool IsItemVisible(SceneItemDefinition item) =>
         (!item.CameraCorner || CameraOn) &&
         (item.Variant is null || string.Equals(item.Variant, ActiveVariant ?? Variants.FirstOrDefault(), StringComparison.Ordinal));
+
+    /// <summary>Items narrower than this are insets (such as the slide thumbnail of Live Coding), not full windows.</summary>
+    private const double InsetMaxWidth = 640;
+
+    /// <summary>
+    /// Where an item is drawn in OBS: its box, except that a camera corner moves down below a visible inset it would
+    /// otherwise cover (the slide thumbnail of the "Code + slides" layout).
+    /// </summary>
+    public Box PlacementOf(SceneItemDefinition item)
+    {
+        if (!item.CameraCorner) return item.Box;
+        var box = item.Box;
+        foreach (var other in Items)
+        {
+            if (ReferenceEquals(other, item) || other.CameraCorner || other.OverlayOf is not null || !IsItemVisible(other)) continue;
+            if (other.Box.W >= InsetMaxWidth) continue; // full windows lie under the corner by design
+            var overlaps = box.X < other.Box.X + other.Box.W && other.Box.X < box.X + box.W &&
+                           box.Y < other.Box.Y + other.Box.H && other.Box.Y < box.Y + box.H;
+            if (overlaps) box = box with { Y = other.Box.Y + other.Box.H + 16 };
+        }
+        return box;
+    }
 }
 
 public sealed class DemoBrowserSettings

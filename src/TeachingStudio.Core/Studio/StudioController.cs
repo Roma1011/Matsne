@@ -96,7 +96,36 @@ public sealed class StudioController : IAsyncDisposable
         _filterKinds = null;
         ResetTracking();
         await RefreshStateAsync();
+        await PlaceCameraCornersAsync();
         ConnectionChanged?.Invoke(true, $"OBS {Client.ObsVersion} · WebSocket {Client.WebSocketVersion}");
+    }
+
+    /// <summary>
+    /// Puts every camera corner OBS already has where its scene draws it now, mirrored as set, so a corner moved or
+    /// re-mirrored by an upgrade or while disconnected is right before it is shown.
+    /// </summary>
+    private async Task PlaceCameraCornersAsync()
+    {
+        if (!IsStudioCollectionActive) return;
+        foreach (var scene in Config.Scenes)
+        {
+            var corners = scene.Items.Where(i => i.CameraCorner && i.ObsItemId is not null).ToList();
+            if (corners.Count == 0) continue;
+            try
+            {
+                var items = await Api.GetSceneItemListAsync(scene.ObsName);
+                foreach (var corner in corners)
+                {
+                    var camera = Config.FindSource(corner.SourceId);
+                    if (camera is null || !items.Any(i => i.Id == corner.ObsItemId && i.SourceName == camera.ObsName)) continue;
+                    await Api.SetSceneItemBoxAsync(scene.ObsName, corner.ObsItemId!.Value, scene.PlacementOf(corner), camera.Mirror);
+                }
+            }
+            catch (ObsRequestException)
+            {
+                // The scene is missing in OBS; Set up studio recreates it.
+            }
+        }
     }
 
     public Task DisconnectAsync() => Client.DisconnectAsync();
@@ -159,6 +188,9 @@ public sealed class StudioController : IAsyncDisposable
         foreach (var item in scene.Items.Where(i => i.ObsItemId is not null))
         {
             var source = Config.FindSource(item.SourceId);
+            // The camera corner moves out from under the slide thumbnail of "Code + slides", and back.
+            if (item.CameraCorner)
+                await Api.SetSceneItemBoxAsync(scene.ObsName, item.ObsItemId!.Value, scene.PlacementOf(item), source?.Mirror == true);
             await Api.SetSceneItemEnabledAsync(scene.ObsName, item.ObsItemId!.Value,
                 scene.IsItemVisible(item) && source?.Enabled == true);
         }
@@ -199,9 +231,10 @@ public sealed class StudioController : IAsyncDisposable
                 }
                 // OBS adds a new item on top of the scene: above the windows and the drawing layer.
                 corner.ObsItemId = await Api.CreateSceneItemAsync(scene.ObsName, camera.ObsName, visible);
-                await Api.SetSceneItemBoxAsync(scene.ObsName, corner.ObsItemId.Value, corner.Box, camera.Mirror);
                 await Api.SetSceneItemLockedAsync(scene.ObsName, corner.ObsItemId.Value, true);
             }
+            // Placed and mirrored every time, so a corner made by an older version is put right as it is shown.
+            await Api.SetSceneItemBoxAsync(scene.ObsName, corner.ObsItemId!.Value, scene.PlacementOf(corner), camera.Mirror);
             await Api.SetSceneItemEnabledAsync(scene.ObsName, corner.ObsItemId!.Value, visible);
         }
         catch
@@ -213,7 +246,7 @@ public sealed class StudioController : IAsyncDisposable
 
         if (!on) return $"{scene.ObsName}: camera off.";
         if (!camera.Enabled) return $"{scene.ObsName}: camera corner on, but {camera.ObsName} is disabled in Sources, so nothing shows.";
-        return $"{scene.ObsName}: camera on, bottom-right corner" +
+        return $"{scene.ObsName}: camera on{(camera.Mirror ? ", mirrored" : "")}" +
                (CurrentProgramScene == scene.ObsName ? " (live now; the camera needs a second to start)." : ".");
     });
 
@@ -499,7 +532,7 @@ public sealed class StudioController : IAsyncDisposable
             }
 
             if (item.OverlayOf is null)
-                await Api.SetSceneItemBoxAsync(scene.ObsName, item.ObsItemId!.Value, item.Box, source.Mirror);
+                await Api.SetSceneItemBoxAsync(scene.ObsName, item.ObsItemId!.Value, scene.PlacementOf(item), source.Mirror);
             else
                 await ParkOverlayAsync(scene.ObsName, item.ObsItemId!.Value);
             await Api.SetSceneItemEnabledAsync(scene.ObsName, item.ObsItemId.Value, visible);
@@ -583,7 +616,7 @@ public sealed class StudioController : IAsyncDisposable
         item.Box = box;
         SaveConfig();
         if (IsConnected && IsStudioCollectionActive && item.ObsItemId is { } id)
-            await Api.SetSceneItemBoxAsync(scene.ObsName, id, box, Config.FindSource(item.SourceId)?.Mirror == true);
+            await Api.SetSceneItemBoxAsync(scene.ObsName, id, scene.PlacementOf(item), Config.FindSource(item.SourceId)?.Mirror == true);
     }
 
     // ------------------------------------------------------------------ cameras
@@ -747,7 +780,7 @@ public sealed class StudioController : IAsyncDisposable
         foreach (var (scene, item) in Config.UsagesOf(sourceId))
         {
             if (item.ObsItemId is { } id)
-                await Api.SetSceneItemBoxAsync(scene.ObsName, id, item.Box, mirror);
+                await Api.SetSceneItemBoxAsync(scene.ObsName, id, scene.PlacementOf(item), mirror);
         }
     }
 

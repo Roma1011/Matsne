@@ -20,18 +20,22 @@ public static class StudioDefaults
 
     /// <summary>
     /// Version 2 added the LiveDraw annotation layer; version 3 added VSCodium to the code editors; version 4 added a
-    /// camera corner, switched on and off per scene, to every scene that has no camera of its own.
+    /// camera corner, switched on and off per scene, to every scene that has no camera of its own; version 5 moved
+    /// that corner up to where Presentation + Camera shows the camera, and mirrors the camera.
     /// </summary>
-    public const int CurrentVersion = 4;
+    public const int CurrentVersion = 5;
 
     /// <summary>Switches the camera corner of the live scene. Ctrl+Alt keeps F8 free for every other app.</summary>
     public const string CameraHotkey = "Ctrl+Alt+F8";
 
     /// <summary>
-    /// Bottom-right corner, 16 px from the edges, 16:9 like the camera mode. The top-right corner is left free for
-    /// the slide inset of Live Coding.
+    /// Top right, the same place and size as the camera in Presentation + Camera. Where Live Coding shows its slide
+    /// thumbnail there, the corner moves down below it (<see cref="SceneDefinition.PlacementOf"/>).
     /// </summary>
-    public static readonly Box CameraCornerBox = new(1584, 884, 320, 180);
+    public static readonly Box CameraCornerBox = new(1608, 90, 304, 171);
+
+    /// <summary>The bottom-right corner of version 4; corners still there move up on upgrade.</summary>
+    private static readonly Box OldCameraCornerBox = new(1584, 884, 320, 180);
 
     private const string OldCameraDescription = "Webcam. OBS releases it whenever the camera scene is not live.";
     private const string CameraDescription = "Webcam. OBS turns it on only while a live scene shows it, and releases it otherwise.";
@@ -52,7 +56,7 @@ public static class StudioDefaults
         foreach (var scene in config.Scenes)
         {
             AddAnnotationItems(scene);
-            AddCameraCorner(scene);
+            AddCameraCorner(scene, CameraCornerBox);
         }
         return config;
     }
@@ -111,7 +115,7 @@ public static class StudioDefaults
             },
             new SourceDefinition
             {
-                Id = Camera, ObsName = "Camera", Kind = SourceKind.Camera, CameraDeviceHint = "FaceCam",
+                Id = Camera, ObsName = "Camera", Kind = SourceKind.Camera, CameraDeviceHint = "FaceCam", Mirror = true,
                 Description = CameraDescription,
             },
             AnnotationSource(),
@@ -185,11 +189,15 @@ public static class StudioDefaults
     /// Gives a scene without a camera a camera corner, last in the list so it lies on top of the windows and the
     /// drawing layer. It stays hidden until the scene's camera switch is turned on.
     /// </summary>
-    private static void AddCameraCorner(SceneDefinition scene)
+    private static void AddCameraCorner(SceneDefinition scene, Box box)
     {
         if (scene.Items.Any(i => i.SourceId == Camera)) return;
-        scene.Items.Add(new SceneItemDefinition { SourceId = Camera, Box = CameraCornerBox, CameraCorner = true });
+        scene.Items.Add(new SceneItemDefinition { SourceId = Camera, Box = box, CameraCorner = true });
     }
+
+    /// <summary>Where the camera mode (Presentation + Camera) shows the camera now, or the default corner.</summary>
+    private static Box CameraModeBox(StudioConfig config) =>
+        config.Scenes.SelectMany(s => s.Items).FirstOrDefault(i => i.SourceId == Camera && !i.CameraCorner)?.Box ?? CameraCornerBox;
 
     /// <summary>
     /// Brings an older studio.json up to date without touching the user's own changes: adds missing built-in
@@ -213,8 +221,18 @@ public static class StudioDefaults
         if (config.Version < 4 && config.FindSource(Camera) is { Kind: SourceKind.Camera } camera)
         {
             // Every scene gets a camera corner, off until switched on; scenes that already show the camera keep their layout.
-            foreach (var scene in config.Scenes) AddCameraCorner(scene);
+            var box = CameraModeBox(config);
+            foreach (var scene in config.Scenes) AddCameraCorner(scene, box);
             if (camera.Description == OldCameraDescription) camera.Description = CameraDescription;
+        }
+        if (config.Version < 5 && config.FindSource(Camera) is { Kind: SourceKind.Camera } mirrored)
+        {
+            // Corners still in the old bottom-right spot move up to where the camera mode shows the camera; a corner
+            // the user placed elsewhere keeps its place. The camera is mirrored, the view people know of themselves.
+            var box = CameraModeBox(config);
+            foreach (var corner in config.Scenes.SelectMany(s => s.Items).Where(i => i.CameraCorner && i.Box == OldCameraCornerBox))
+                corner.Box = box;
+            mirrored.Mirror = true;
         }
         config.Version = CurrentVersion;
         return true;

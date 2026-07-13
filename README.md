@@ -150,14 +150,17 @@ different application's window. The Sources list in the panel says *Window not o
 ### Camera in any scene
 
 Every scene except PRESENTATION + CAMERA has its own **Camera off / Camera on** switch at the bottom right
-of its tile. Turned on, the scene shows your camera in its bottom-right corner (320×180, 16 px from the
-edges), above the window and the LiveDraw ink. Each scene remembers its own switch, so you can, for
-example, keep the camera on in BROWSER DEMO and DATABASE and off in LIVE CODING.
+of its tile. Turned on, the scene shows your camera at the top right, in the same place and size as
+PRESENTATION + CAMERA (304×171), above the window and the LiveDraw ink. In LIVE CODING with the
+**Code + slides** layout, the camera moves down just below the slide thumbnail so it never covers it.
+Each scene remembers its own switch, so you can, for example, keep the camera on in BROWSER DEMO and
+DATABASE and off in LIVE CODING.
 
 - Click the switch on a tile, or press **Ctrl+Alt+F8** to switch the camera of the scene that is live.
 - The camera only runs while a live scene shows it; OBS releases it otherwise (see [Camera conflicts](#camera-and-other-notes)).
-- Move or resize the corner per scene in **Sources → Camera** (rows marked *corner*). Mirror and background
-  blur apply to the corner too.
+- The camera is mirrored by default (turn **Mirror** off in **Sources → Camera** if you prefer). Mirror and
+  background blur apply to the corner too.
+- Move or resize the corner per scene in **Sources → Camera** (rows marked *corner*).
 - No new **Set up studio** is needed: the first time you switch a scene's camera on, Teaching Studio adds the
   corner to that scene in OBS (after backing up OBS's settings once).
 
