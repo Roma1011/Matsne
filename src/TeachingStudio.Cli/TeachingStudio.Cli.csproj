@@ -5,6 +5,7 @@
     <AssemblyName>TeachingStudio.Cli</AssemblyName>
     <RootNamespace>TeachingStudio.Cli</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\TeachingStudio.App\Assets\TeachingStudio.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\TeachingStudio.Core\TeachingStudio.Core.csproj" />
