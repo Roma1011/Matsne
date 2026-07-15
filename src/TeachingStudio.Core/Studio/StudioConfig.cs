@@ -163,6 +163,18 @@ public sealed class DemoBrowserSettings
     public string ProfileFolderName { get; set; } = "DemoBrowserProfile";
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum InkTool { Pen, Highlighter, Eraser }
+
+/// <summary>Colour, size and tool of Teaching Studio's pen, remembered between runs.</summary>
+public sealed class InkSettings
+{
+    public string Color { get; set; } = "#FF3B30";
+    /// <summary>Pen width in device-independent pixels; the highlighter is several times wider.</summary>
+    public double Width { get; set; } = 5;
+    public InkTool Tool { get; set; } = InkTool.Pen;
+}
+
 public sealed class StudioConfig
 {
     public int Version { get; set; } = StudioDefaults.CurrentVersion;
@@ -178,6 +190,12 @@ public sealed class StudioConfig
     public bool HideControlPanelFromCapture { get; set; } = true;
     /// <summary>Global hotkey that switches the camera corner of the live scene on or off.</summary>
     public string CameraHotkey { get; set; } = StudioDefaults.CameraHotkey;
+    /// <summary>Global hotkey that turns the pen on or off.</summary>
+    public string DrawHotkey { get; set; } = StudioDefaults.DrawHotkey;
+    /// <summary>Global hotkey that removes all ink.</summary>
+    public string ClearInkHotkey { get; set; } = StudioDefaults.ClearInkHotkey;
+    /// <summary>The pen as last used.</summary>
+    public InkSettings Ink { get; set; } = new();
     public DemoBrowserSettings DemoBrowser { get; set; } = new();
     public List<SourceDefinition> Sources { get; set; } = [];
     public List<SceneDefinition> Scenes { get; set; } = [];

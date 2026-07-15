@@ -8,6 +8,7 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using TeachingStudio.App.Mvvm;
 using TeachingStudio.App.Services;
+using TeachingStudio.App.Views;
 using TeachingStudio.Core.Obs;
 using TeachingStudio.Core.Studio;
 
@@ -23,6 +24,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     private readonly StudioController _studio;
     private readonly HotkeyService _hotkeys = new();
+    /// <summary>Esc, Ctrl+Z and Ctrl+Y: taken only while the pen is on, so they never reach the app under the pen.</summary>
+    private readonly HotkeyService _penHotkeys = new();
+    private readonly InkOverlayWindow _inkLayer;
     private readonly Dispatcher _dispatcher = Application.Current.Dispatcher;
     private readonly DispatcherTimer _connectTimer;
     private readonly DispatcherTimer _syncTimer;
@@ -68,6 +72,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         DismissErrorCommand = new RelayCommand(() => ErrorText = null);
         OpenBackupsCommand = new RelayCommand(() => OpenFolder(ObsConfigFiles.BackupRoot));
 
+        _inkLayer = new InkOverlayWindow(_studio.Windows);
+        Ink = new InkToolbarViewModel(_studio, _inkLayer, RegisterPenHotkeys);
+
         BuildSceneTiles();
 
         _connectTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
@@ -80,6 +87,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         _studio.ConnectionChanged += (connected, text) => _dispatcher.BeginInvoke(() => OnConnectionChanged(connected, text));
         _studio.ProgramSceneChanged += _ => _dispatcher.BeginInvoke(UpdateLiveScene);
         _studio.StudioStateChanged += () => _dispatcher.BeginInvoke(UpdateStudioState);
+        _studio.Notice += message => Log(message, LogLevel.Success);
     }
 
     // ------------------------------------------------------------------ bindable state
@@ -89,6 +97,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public ObservableCollection<SourceStatusViewModel> Sources { get; } = [];
     public ObservableCollection<VariantOptionViewModel> CodingVariants { get; } = [];
     public ObservableCollection<LogEntry> LogEntries { get; } = [];
+    /// <summary>The Drawing card: Teaching Studio's own pen.</summary>
+    public InkToolbarViewModel Ink { get; }
 
     public bool IsConnected => _studio.IsConnected;
     public bool IsStudioReady => IsConnected && _studio.IsStudioCollectionActive && !_busy;
@@ -137,6 +147,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public async Task StartAsync()
     {
         Log("Teaching Studio started. Students only ever see the OBS program output (1920×1080).");
+        _inkLayer.Show();
         RegisterHotkeys();
         UpdateStudioState();
         if (_studio.Config.Connection.AutoConnect)
@@ -154,6 +165,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         _syncTimer.Stop();
         _previewTimer.Stop();
         _hotkeys.Dispose();
+        _penHotkeys.Dispose();
         await _studio.DisposeAsync();
     }
 
@@ -189,6 +201,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     {
         _hotkeysSuspended = suspend;
         RegisterHotkeys();
+        RegisterPenHotkeys(Ink.IsDrawing);
     }
 
     private void RegisterHotkeys()
@@ -219,15 +232,45 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
         var cameraHotkey = _studio.Config.CameraHotkey ?? "";
         foreach (var tile in Scenes) tile.CameraHotkey = cameraHotkey;
-        if (_hotkeysSuspended || string.IsNullOrWhiteSpace(cameraHotkey)) return;
+        RegisterGlobal(cameraHotkey, "Camera hotkey", () => ToggleLiveCameraCommand.Execute(null));
+
+        Ink.DrawHotkey = RegisterGlobal(_studio.Config.DrawHotkey, "Pen hotkey", () => Ink.IsDrawing = !Ink.IsDrawing);
+        Ink.ClearHotkey = RegisterGlobal(_studio.Config.ClearInkHotkey, "Clear-ink hotkey", Ink.Clear);
+    }
+
+    /// <summary>Registers one global hotkey; returns it as shown to the user, or "" when it is unset or unavailable.</summary>
+    private string RegisterGlobal(string? hotkey, string what, Action action)
+    {
+        if (_hotkeysSuspended || string.IsNullOrWhiteSpace(hotkey)) return "";
         try
         {
-            var problem = _hotkeys.Register(HotkeyGesture.Parse(cameraHotkey), () => ToggleLiveCameraCommand.Execute(null));
-            if (problem is not null) Log($"Camera hotkey: {problem}", LogLevel.Warning);
+            var gesture = HotkeyGesture.Parse(hotkey);
+            var problem = _hotkeys.Register(gesture, action);
+            if (problem is null) return gesture.ToString();
+            Log($"{what}: {problem}", LogLevel.Warning);
         }
         catch (FormatException ex)
         {
             Log(ex.Message, LogLevel.Warning);
+        }
+        return "";
+    }
+
+    /// <summary>
+    /// While the pen is on: Esc turns it off, Ctrl+Z and Ctrl+Y undo and redo ink. The pen never takes the keyboard
+    /// focus, so without these the keys would reach the app under the pen (Esc would end PowerPoint's slide show).
+    /// </summary>
+    private void RegisterPenHotkeys(bool penOn)
+    {
+        _penHotkeys.UnregisterAll();
+        if (!penOn || _hotkeysSuspended) return;
+        foreach (var (gesture, action) in new (string, Action)[]
+                 {
+                     ("Escape", () => Ink.IsDrawing = false), ("Ctrl+Z", Ink.Undo), ("Ctrl+Y", Ink.Redo),
+                 })
+        {
+            var problem = _penHotkeys.Register(HotkeyGesture.Parse(gesture), action);
+            if (problem is not null) Log($"While the pen is on, {problem}", LogLevel.Warning);
         }
     }
 

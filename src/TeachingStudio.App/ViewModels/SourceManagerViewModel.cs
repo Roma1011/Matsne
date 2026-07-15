@@ -114,7 +114,8 @@ public sealed class SourceManagerViewModel : ObservableObject
     {
         var keep = SelectedWindow?.Window.Handle;
         Windows.Clear();
-        foreach (var w in _studio.Windows.GetWindows().Where(w => w.ClientWidth > 0 && w.ClientHeight > 0 && !IsVideoCallWindow(w)))
+        foreach (var w in _studio.Windows.GetWindows().Where(w => w.ClientWidth > 0 && w.ClientHeight > 0 && !IsVideoCallWindow(w) &&
+                                                              !_studio.Windows.IsOwnLayer(w.Handle)))
             Windows.Add(new WindowCandidateViewModel(w));
         SelectedWindow = Windows.FirstOrDefault(w => w.Window.Handle == keep);
     }

@@ -28,13 +28,10 @@
     <SolidColorBrush x:Key="WarnBrush" Color="{StaticResource WarnColor}" />
     <SolidColorBrush x:Key="ErrorBrush" Color="{StaticResource ErrorColor}" />
 
-    <BitmapImage x:Key="Logo" UriSource="pack://application:,,,/TeachingStudio;component/Assets/logo.png" />
-
     <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets, Segoe UI Symbol</FontFamily>
     <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
 
     <Style x:Key="StudioWindow" TargetType="Window">
-        <Setter Property="Icon" Value="pack://application:,,,/TeachingStudio;component/Assets/TeachingStudio.ico" />
         <Setter Property="Background" Value="{StaticResource BgBrush}" />
         <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
         <Setter Property="FontFamily" Value="{StaticResource UiFont}" />

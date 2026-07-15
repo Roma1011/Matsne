@@ -19,6 +19,8 @@ public static class CaptureGuard
 
     public static void Apply(Window window)
     {
+        // The drawing layer is what OBS captures for the ink; hiding it would black out the annotations.
+        if (window is Views.InkOverlayWindow) return;
         var handle = new WindowInteropHelper(window).Handle;
         if (handle != IntPtr.Zero) WindowGeometry.ExcludeFromCapture(handle, Enabled);
     }

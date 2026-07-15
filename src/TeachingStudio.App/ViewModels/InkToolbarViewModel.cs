@@ -1,0 +1,209 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Windows.Input;
+using System.Windows.Media;
+using TeachingStudio.App.Mvvm;
+using TeachingStudio.App.Views;
+using TeachingStudio.Core.Studio;
+
+namespace TeachingStudio.App.ViewModels;
+
+/// <summary>
+/// The Drawing card under the scenes: pen on/off, tool, colour, size, undo/redo and clear for Teaching Studio's own
+/// drawing layer (<see cref="InkOverlayWindow"/>). The choice of tool, colour and size is remembered in studio.json.
+/// </summary>
+public sealed class InkToolbarViewModel : ObservableObject
+{
+    private static readonly (string Name, string Hex)[] Palette =
+    [
+        ("Red", "#FF3B30"), ("Orange", "#FF9500"), ("Yellow", "#FFD60A"), ("Green", "#34C759"), ("Teal", "#00C7BE"),
+        ("Blue", "#0A84FF"), ("Purple", "#BF5AF2"), ("Pink", "#FF2D92"), ("White", "#FFFFFF"), ("Black", "#111111"),
+    ];
+
+    private static readonly (string Name, double Width, double Dot)[] Sizes = [("Thin", 3, 6), ("Medium", 5, 10), ("Thick", 9, 15)];
+
+    private readonly StudioController _studio;
+    private readonly InkOverlayWindow _layer;
+    private readonly Action<bool> _drawingChanged;
+    private string _drawHotkey = "";
+    private string _clearHotkey = "";
+
+    public InkToolbarViewModel(StudioController studio, InkOverlayWindow layer, Action<bool> drawingChanged)
+    {
+        _studio = studio;
+        _layer = layer;
+        _drawingChanged = drawingChanged;
+
+        var ink = studio.Config.Ink;
+        if (Palette.All(p => !p.Hex.Equals(ink.Color, StringComparison.OrdinalIgnoreCase))) ink.Color = Palette[0].Hex;
+        if (Sizes.All(s => s.Width != ink.Width)) ink.Width = Sizes[1].Width;
+
+        foreach (var (name, tool, icon) in new[]
+                 {
+                     ("Pen", InkTool.Pen, "\uE76D"), ("Highlighter", InkTool.Highlighter, "\uE7E6"), ("Eraser", InkTool.Eraser, "\uE75C"),
+                 })
+            Tools.Add(new InkToolOption(name, tool, icon, new RelayCommand(() => SelectTool(tool))));
+        foreach (var (name, hex) in Palette)
+            Colors.Add(new InkColorOption(name, hex, new RelayCommand(() => SelectColor(hex))));
+        foreach (var (name, width, dot) in Sizes)
+            SizeOptions.Add(new InkSizeOption(name, width, dot, new RelayCommand(() => SelectSize(width))));
+
+        ToggleDrawingCommand = new RelayCommand(() => IsDrawing = !IsDrawing);
+        UndoCommand = new RelayCommand(Undo, () => _layer.CanUndo);
+        RedoCommand = new RelayCommand(Redo, () => _layer.CanRedo);
+        ClearCommand = new RelayCommand(Clear, () => _layer.HasInk);
+        ToggleInkVisibleCommand = new RelayCommand(() => IsInkVisible = !IsInkVisible);
+
+        _layer.InkChanged += () => CommandManager.InvalidateRequerySuggested();
+        Apply(save: false);
+    }
+
+    public ObservableCollection<InkToolOption> Tools { get; } = [];
+    public ObservableCollection<InkColorOption> Colors { get; } = [];
+    public ObservableCollection<InkSizeOption> SizeOptions { get; } = [];
+
+    public ICommand ToggleDrawingCommand { get; }
+    public ICommand UndoCommand { get; }
+    public ICommand RedoCommand { get; }
+    public ICommand ClearCommand { get; }
+    public ICommand ToggleInkVisibleCommand { get; }
+
+    public bool IsDrawing
+    {
+        get => _layer.IsDrawing;
+        set
+        {
+            if (_layer.IsDrawing == value) return;
+            _layer.IsDrawing = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsInkVisible));
+            OnPropertyChanged(nameof(DrawText));
+            OnPropertyChanged(nameof(StatusText));
+            _drawingChanged(value);
+        }
+    }
+
+    public bool IsInkVisible
+    {
+        get => _layer.IsInkVisible;
+        set
+        {
+            _layer.IsInkVisible = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(VisibilityText));
+            OnPropertyChanged(nameof(VisibilityIcon));
+            OnPropertyChanged(nameof(VisibilityToolTip));
+            OnPropertyChanged(nameof(StatusText));
+        }
+    }
+
+    public string DrawText => IsDrawing ? "Drawing" : "Draw";
+    public string VisibilityText => IsInkVisible ? "Hide ink" : "Show ink";
+    public string VisibilityToolTip => IsInkVisible
+        ? "Hide ink: the ink disappears for you and the students, but is kept. Click again to show it."
+        : "Show ink: bring the hidden ink back.";
+    public string VisibilityIcon => IsInkVisible ? "\uED1A" : "\uE890";
+
+    /// <summary>Global hotkeys, shown on the card; set by the main view model when hotkeys are registered.</summary>
+    public string DrawHotkey
+    {
+        get => _drawHotkey;
+        set { if (Set(ref _drawHotkey, value)) { OnPropertyChanged(nameof(StatusText)); OnPropertyChanged(nameof(DrawToolTip)); } }
+    }
+
+    public string ClearHotkey
+    {
+        get => _clearHotkey;
+        set { if (Set(ref _clearHotkey, value)) OnPropertyChanged(nameof(ClearToolTip)); }
+    }
+
+    public string DrawToolTip =>
+        "Draw on any window: the ink appears on the student output exactly where you draw." +
+        (DrawHotkey.Length == 0 ? "" : $" {DrawHotkey} turns the pen on and off.") +
+        " Keyboard and clicker keep going to PowerPoint while you draw.";
+
+    public string ClearToolTip => "Remove all ink (Undo brings it back)." + (ClearHotkey.Length == 0 ? "" : $" Hotkey: {ClearHotkey}.");
+
+    public string StatusText =>
+        IsDrawing
+            ? "Pen on — draw anywhere on screen. Esc: pen off · Ctrl+Z: undo · Ctrl+Y: redo. Teaching Studio and the taskbar stay clickable."
+            : !IsInkVisible
+                ? "Ink hidden from you and the students. Show ink brings it back."
+                : $"Pen off — clicks go to your apps, the ink stays on screen.{(DrawHotkey.Length == 0 ? "" : $" {DrawHotkey} turns the pen on.")}";
+
+    public void Undo() => _layer.Undo();
+    public void Redo() => _layer.Redo();
+    public void Clear() => _layer.Clear();
+
+    private void SelectTool(InkTool tool)
+    {
+        _studio.Config.Ink.Tool = tool;
+        Apply(save: true);
+        IsDrawing = true;
+    }
+
+    private void SelectColor(string hex)
+    {
+        var ink = _studio.Config.Ink;
+        ink.Color = hex;
+        if (ink.Tool == InkTool.Eraser) ink.Tool = InkTool.Pen;
+        Apply(save: true);
+        IsDrawing = true;
+    }
+
+    private void SelectSize(double width)
+    {
+        _studio.Config.Ink.Width = width;
+        if (_studio.Config.Ink.Tool == InkTool.Eraser) _studio.Config.Ink.Tool = InkTool.Pen;
+        Apply(save: true);
+        IsDrawing = true;
+    }
+
+    private void Apply(bool save)
+    {
+        var ink = _studio.Config.Ink;
+        _layer.SetPen(ink.Tool, (Color)ColorConverter.ConvertFromString(ink.Color), ink.Width);
+        foreach (var t in Tools) t.IsActive = t.Tool == ink.Tool;
+        foreach (var c in Colors) c.IsActive = c.Hex.Equals(ink.Color, StringComparison.OrdinalIgnoreCase);
+        foreach (var s in SizeOptions) s.IsActive = s.Width == ink.Width;
+        if (!save) return;
+        try { _studio.SaveConfig(); } catch (IOException) { /* remembered next time something is saved */ }
+    }
+}
+
+public sealed class InkToolOption(string name, InkTool tool, string icon, ICommand selectCommand) : ObservableObject
+{
+    private bool _isActive;
+    public string Name { get; } = name;
+    public InkTool Tool { get; } = tool;
+    public string Icon { get; } = icon;
+    public ICommand SelectCommand { get; } = selectCommand;
+    public bool IsActive { get => _isActive; set => Set(ref _isActive, value); }
+}
+
+public sealed class InkColorOption(string name, string hex, ICommand selectCommand) : ObservableObject
+{
+    private bool _isActive;
+    public string Name { get; } = name;
+    public string Hex { get; } = hex;
+    public Brush Brush { get; } = Freeze(new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)));
+    public ICommand SelectCommand { get; } = selectCommand;
+    public bool IsActive { get => _isActive; set => Set(ref _isActive, value); }
+
+    private static Brush Freeze(Brush b)
+    {
+        b.Freeze();
+        return b;
+    }
+}
+
+public sealed class InkSizeOption(string name, double width, double dot, ICommand selectCommand) : ObservableObject
+{
+    private bool _isActive;
+    public string Name { get; } = name;
+    public double Width { get; } = width;
+    /// <summary>Diameter of the dot that shows the size on the button.</summary>
+    public double Dot { get; } = dot;
+    public ICommand SelectCommand { get; } = selectCommand;
+    public bool IsActive { get => _isActive; set => Set(ref _isActive, value); }
+}

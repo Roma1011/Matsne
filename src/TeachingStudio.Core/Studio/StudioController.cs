@@ -49,6 +49,8 @@ public sealed class StudioController : IAsyncDisposable
     private IReadOnlyList<string>? _filterKinds;
     /// <summary>OBS's settings are backed up once per run before the first camera corner is added to a scene.</summary>
     private bool _backedUpForCameraCorner;
+    /// <summary>Scene items are matched to OBS's items again on the next sync (after a scene collection switch).</summary>
+    private bool _linkPending;
     private readonly SemaphoreSlim _syncLock = new(1, 1);
 
     public StudioController(StudioConfigStore store)
@@ -78,6 +80,8 @@ public sealed class StudioController : IAsyncDisposable
     public event Action<bool, string>? ConnectionChanged;
     public event Action<string>? ProgramSceneChanged;
     public event Action? StudioStateChanged;
+    /// <summary>Something the controller did on its own that the user should read about (one line).</summary>
+    public event Action<string>? Notice;
 
     public void SaveConfig() => Store.Save(Config);
 
@@ -96,8 +100,41 @@ public sealed class StudioController : IAsyncDisposable
         _filterKinds = null;
         ResetTracking();
         await RefreshStateAsync();
+        await RunLockedAsync(LinkSceneItemsAsync);
         await PlaceCameraCornersAsync();
         ConnectionChanged?.Invoke(true, $"OBS {Client.ObsVersion} · WebSocket {Client.WebSocketVersion}");
+    }
+
+    /// <summary>
+    /// Gives scene items whose OBS id is missing or stale the id of the item OBS already shows for them
+    /// (<see cref="SceneItemLinker"/>). Creates nothing in OBS; studio.json is backed up before it is saved.
+    /// Returns how many items were linked.
+    /// </summary>
+    private async Task<int> LinkSceneItemsAsync()
+    {
+        if (!IsConnected || !IsStudioCollectionActive) return 0;
+        try
+        {
+            var scenes = (await Api.GetSceneListAsync()).Scenes.ToHashSet(StringComparer.Ordinal);
+            var linked = 0;
+            foreach (var scene in Config.Scenes.Where(s => scenes.Contains(s.ObsName)))
+                linked += SceneItemLinker.Link(Config, scene, await Api.GetSceneItemListAsync(scene.ObsName));
+            if (linked == 0) return 0;
+
+            var backup = Store.Backup("before-relink");
+            SaveConfig();
+            _overlays.Clear();
+            foreach (var binding in _bindings.Values) binding.AppliedCrop = null;
+            Notice?.Invoke($"Linked {linked} scene items to the ones OBS already has (studio.json had lost their OBS ids), " +
+                           $"so slide crops and the drawing layer reach the student output again. Previous studio.json: {backup}");
+            return linked;
+        }
+        catch (ObsRequestException)
+        {
+            // OBS is switching collections; the next sync tries again.
+            _linkPending = true;
+            return 0;
+        }
     }
 
     /// <summary>
@@ -149,6 +186,7 @@ public sealed class StudioController : IAsyncDisposable
             case "CurrentSceneCollectionChanged":
                 CurrentSceneCollection = e.Data.GetProperty("sceneCollectionName").GetString() ?? "";
                 ResetTracking();
+                _linkPending = true;
                 StudioStateChanged?.Invoke();
                 break;
             case "SceneListChanged":
@@ -288,6 +326,12 @@ public sealed class StudioController : IAsyncDisposable
             return Publish(statuses);
         }
 
+        if (_linkPending)
+        {
+            _linkPending = false;
+            if (await LinkSceneItemsAsync() > 0) force = true;
+        }
+
         var inputs = (await Api.GetInputListAsync()).Select(i => i.Name).ToHashSet(StringComparer.Ordinal);
         var snapshot = Windows.GetWindows();
 
@@ -358,9 +402,11 @@ public sealed class StudioController : IAsyncDisposable
         var window = source.Match.FindBest(snapshot, binding.Handle, Windows);
         binding.Window = window;
         if (window is null)
-            return Status(source, SourceState.Missing, source.Adapter == SourceAdapter.ScreenOverlay
-                ? "LiveDraw is not running — start it to draw on the student output"
-                : "Window not open: " + source.Match.Describe());
+            return Status(source, SourceState.Missing, source.Adapter != SourceAdapter.ScreenOverlay
+                ? "Window not open: " + source.Match.Describe()
+                : StudioDefaults.IsBuiltInInk(source)
+                    ? "The drawing layer is not open — it opens with the Teaching Studio control panel"
+                    : $"{source.Match.Describe()} is not running — start it to draw on the student output");
 
         var fallback = source.Adapter == SourceAdapter.PowerPointSlideShow &&
                        window.ClassName == WindowGeometry.FullScreenSlideShowClass
@@ -381,9 +427,11 @@ public sealed class StudioController : IAsyncDisposable
             // Placement and crop of each overlay item are handled by SyncOverlaysAsync.
             return window.IsMinimized
                 ? new SourceStatus(source.Id, source.ObsName, source.Kind, SourceState.Warning,
-                    "LiveDraw is minimized — its ink cannot be captured", window)
+                    "The drawing app is minimized — its ink cannot be captured", window)
                 : new SourceStatus(source.Id, source.ObsName, source.Kind, SourceState.Live,
-                    $"Drawing layer {window.ClientWidth}x{window.ClientHeight} · ink appears over the captured windows", window);
+                    $"Drawing layer {window.ClientWidth}x{window.ClientHeight}" +
+                    (StudioDefaults.IsBuiltInInk(source) ? " (Teaching Studio pen)" : $" ({window.ExeName})") +
+                    " · ink appears over the captured windows", window);
         }
 
         var crop = source.Crop.ToCrop();

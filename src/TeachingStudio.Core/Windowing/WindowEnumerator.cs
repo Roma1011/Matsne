@@ -41,6 +41,18 @@ public sealed class WindowEnumerator
 
     private readonly ConcurrentDictionary<(int Pid, long Created), string> _exeCache = new();
     private readonly ConcurrentDictionary<(int Pid, long Created), string> _commandLineCache = new();
+    private readonly ConcurrentDictionary<IntPtr, byte> _ownLayers = new();
+
+    /// <summary>
+    /// Lists one of this app's own windows that OBS captures (the drawing layer), although the app's windows are
+    /// otherwise never listed. It has no taskbar button, so it would not pass the usual checks either.
+    /// </summary>
+    public void IncludeOwnLayer(IntPtr hWnd) => _ownLayers[hWnd] = 0;
+
+    public void ForgetOwnLayer(IntPtr hWnd) => _ownLayers.TryRemove(hWnd, out _);
+
+    /// <summary>True for the app's own drawing layer: never offered as a window to pick for a source.</summary>
+    public bool IsOwnLayer(IntPtr hWnd) => _ownLayers.ContainsKey(hWnd);
 
     /// <summary>Capturable windows, front-most first.</summary>
     public IReadOnlyList<WindowInfo> GetWindows(bool includeExcluded = false)
@@ -50,10 +62,11 @@ public sealed class WindowEnumerator
         Native.EnumWindows((hWnd, _) =>
         {
             z++;
-            if (!IsCandidate(hWnd)) return true;
+            var own = _ownLayers.ContainsKey(hWnd);
+            if (own ? !Native.IsWindowVisible(hWnd) : !IsCandidate(hWnd)) return true;
             var info = Describe(hWnd, z);
             if (info is null) return true;
-            if (!includeExcluded && (ExcludedExecutables.Contains(info.ExeName) || ExcludedClasses.Contains(info.ClassName)))
+            if (!own && !includeExcluded && (ExcludedExecutables.Contains(info.ExeName) || ExcludedClasses.Contains(info.ClassName)))
                 return true;
             result.Add(info);
             return true;

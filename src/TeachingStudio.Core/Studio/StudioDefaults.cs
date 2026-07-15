@@ -21,12 +21,40 @@ public static class StudioDefaults
     /// <summary>
     /// Version 2 added the LiveDraw annotation layer; version 3 added VSCodium to the code editors; version 4 added a
     /// camera corner, switched on and off per scene, to every scene that has no camera of its own; version 5 moved
-    /// that corner up to where Presentation + Camera shows the camera, and mirrors the camera.
+    /// that corner up to where Presentation + Camera shows the camera, and mirrors the camera; version 6 replaced
+    /// LiveDraw with Teaching Studio's own pen.
     /// </summary>
-    public const int CurrentVersion = 5;
+    public const int CurrentVersion = 6;
 
     /// <summary>Switches the camera corner of the live scene. Ctrl+Alt keeps F8 free for every other app.</summary>
     public const string CameraHotkey = "Ctrl+Alt+F8";
+
+    /// <summary>Turns the pen on or off.</summary>
+    public const string DrawHotkey = "Ctrl+Alt+F9";
+
+    /// <summary>Removes all ink.</summary>
+    public const string ClearInkHotkey = "Ctrl+Alt+F10";
+
+    /// <summary>Title of Teaching Studio's drawing layer window, which OBS's annotation source captures.</summary>
+    public const string InkWindowTitle = "Teaching Studio Ink";
+
+    private const string InkExecutable = "TeachingStudio.exe";
+
+    /// <summary>Follows Teaching Studio's own drawing layer, and no other window of the control panel.</summary>
+    public static WindowMatchRule InkWindowMatch() => new()
+    {
+        Executables = [InkExecutable],
+        Patterns = [new WindowPattern { TitlePattern = "^" + System.Text.RegularExpressions.Regex.Escape(InkWindowTitle) + "$" }],
+    };
+
+    /// <summary>The drawing layer is Teaching Studio's own pen (not an external app such as LiveDraw).</summary>
+    public static bool IsBuiltInInk(SourceDefinition source) =>
+        source.Adapter == SourceAdapter.ScreenOverlay &&
+        source.Match.Executables.Any(e => e.Equals(InkExecutable, StringComparison.OrdinalIgnoreCase));
+
+    private const string LiveDrawDescription = "LiveDraw ink, layered over the slides, editor and other windows exactly where you draw on screen.";
+    private const string InkDescription =
+        "Ink from Teaching Studio's pen (Drawing, under the scenes), layered over the slides, editor and other windows exactly where you draw on screen.";
 
     /// <summary>
     /// Top right, the same place and size as the camera in Presentation + Camera. Where Live Coding shows its slide
@@ -159,12 +187,16 @@ public static class StudioDefaults
 
     private static SceneItemDefinition Item(string sourceId) => new() { SourceId = sourceId, Box = Full };
 
+    /// <summary>
+    /// The drawing layer. Exact title only: OBS must never fall back to another Teaching Studio window (the control
+    /// panel is hidden from capture and would show black).
+    /// </summary>
     private static SourceDefinition AnnotationSource() => new()
     {
-        Id = Annotations, ObsName = "Annotations (LiveDraw)", Adapter = SourceAdapter.ScreenOverlay,
-        Fallback = WindowFallback.SameExecutable, CaptureCursor = false,
-        Description = "LiveDraw ink, layered over the slides, editor and other windows exactly where you draw on screen.",
-        Match = new WindowMatchRule { Executables = ["LiveDraw.exe"] },
+        Id = Annotations, ObsName = "Annotations", Adapter = SourceAdapter.ScreenOverlay,
+        Fallback = WindowFallback.ExactTitleOnly, CaptureCursor = false,
+        Description = InkDescription,
+        Match = InkWindowMatch(),
     };
 
     /// <summary>Puts an annotation item directly above every full-size window item (stack order = list order).</summary>
@@ -233,6 +265,17 @@ public static class StudioDefaults
             foreach (var corner in config.Scenes.SelectMany(s => s.Items).Where(i => i.CameraCorner && i.Box == OldCameraCornerBox))
                 corner.Box = box;
             mirrored.Mirror = true;
+        }
+        if (config.Version < 6 && config.FindSource(Annotations) is { Adapter: SourceAdapter.ScreenOverlay } ink &&
+            ink.Match.Executables.Count > 0 &&
+            ink.Match.Executables.All(e => e.Equals("LiveDraw.exe", StringComparison.OrdinalIgnoreCase)))
+        {
+            // The pen is built in now: the layer follows Teaching Studio's ink window instead of LiveDraw (also when a
+            // LiveDraw window was picked in Sources). The OBS input keeps its name, so the scenes stay as they are.
+            // A layer the user pointed at another drawing app is left alone.
+            ink.Match = InkWindowMatch();
+            ink.Fallback = WindowFallback.ExactTitleOnly;
+            if (ink.Description == LiveDrawDescription) ink.Description = InkDescription;
         }
         config.Version = CurrentVersion;
         return true;

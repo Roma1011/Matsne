@@ -49,6 +49,14 @@ public sealed class StudioConfigStore
         }
     }
 
+    /// <summary>Copies studio.json next to itself before an automatic change; returns the copy's path.</summary>
+    public string Backup(string reason)
+    {
+        var path = ConfigPath + $".{reason}-{DateTime.Now:yyyyMMdd-HHmmss}.bak";
+        if (File.Exists(ConfigPath)) File.Copy(ConfigPath, path, overwrite: true);
+        return path;
+    }
+
     public void Save(StudioConfig config)
     {
         var temp = ConfigPath + ".tmp";

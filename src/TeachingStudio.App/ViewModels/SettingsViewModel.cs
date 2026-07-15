@@ -33,6 +33,8 @@ public sealed class SettingsViewModel : ObservableObject
         AppMode = c.DemoBrowser.AppMode;
         foreach (var scene in c.Scenes) Hotkeys.Add(new HotkeyBindingViewModel(scene));
         Hotkeys.Add(new HotkeyBindingViewModel(CameraHotkeyKey, "Camera on/off (live scene)", c.CameraHotkey ?? ""));
+        Hotkeys.Add(new HotkeyBindingViewModel(DrawHotkeyKey, "Pen on/off", c.DrawHotkey ?? ""));
+        Hotkeys.Add(new HotkeyBindingViewModel(ClearInkHotkeyKey, "Clear all ink", c.ClearInkHotkey ?? ""));
 
         var ws = ObsConfigFiles.ReadWebSocketConfig();
         ObsServerText = ws is null
@@ -49,12 +51,20 @@ public sealed class SettingsViewModel : ObservableObject
         {
             var defaults = StudioDefaults.Create().Scenes;
             foreach (var h in Hotkeys)
-                h.Gesture = h.Key == CameraHotkeyKey ? StudioDefaults.CameraHotkey : defaults.FirstOrDefault(d => d.Key == h.Key)?.Hotkey ?? "";
+                h.Gesture = h.Key switch
+                {
+                    CameraHotkeyKey => StudioDefaults.CameraHotkey,
+                    DrawHotkeyKey => StudioDefaults.DrawHotkey,
+                    ClearInkHotkeyKey => StudioDefaults.ClearInkHotkey,
+                    _ => defaults.FirstOrDefault(d => d.Key == h.Key)?.Hotkey ?? "",
+                };
         });
     }
 
-    /// <summary>Row key of the camera hotkey; not a scene key.</summary>
+    /// <summary>Row keys of the hotkeys that are not scene keys.</summary>
     private const string CameraHotkeyKey = "#camera-switch";
+    private const string DrawHotkeyKey = "#pen";
+    private const string ClearInkHotkeyKey = "#clear-ink";
 
     public string Host { get; set; }
     public int Port { get; set; }
@@ -136,10 +146,11 @@ public sealed class SettingsViewModel : ObservableObject
         c.DemoBrowser.AppMode = AppMode;
         foreach (var h in Hotkeys)
         {
-            if (h.Key == CameraHotkeyKey)
+            switch (h.Key)
             {
-                c.CameraHotkey = parsed[h.Key].ToString();
-                continue;
+                case CameraHotkeyKey: c.CameraHotkey = parsed[h.Key].ToString(); continue;
+                case DrawHotkeyKey: c.DrawHotkey = parsed[h.Key].ToString(); continue;
+                case ClearInkHotkeyKey: c.ClearInkHotkey = parsed[h.Key].ToString(); continue;
             }
             var scene = c.FindScene(h.Key);
             if (scene is not null) scene.Hotkey = parsed[h.Key].ToString();

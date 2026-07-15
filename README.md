@@ -21,7 +21,7 @@ You switch between seven teaching scenes with one click or a hotkey. Students on
 3. [The seven scenes](#the-seven-scenes)
 4. [Hotkeys](#hotkeys)
 5. [Sharp, readable text](#sharp-readable-text)
-6. [Drawing with LiveDraw](#drawing-with-livedraw)
+6. [Drawing](#drawing)
 7. [Privacy guarantees](#privacy-guarantees)
 8. [Why the windowed projector, not the virtual camera](#why-the-windowed-projector-not-the-virtual-camera)
 9. [Camera and other notes](#camera-and-other-notes)
@@ -114,7 +114,6 @@ each source per scene, and remove it (after a confirmation).
 
 1. **Start OBS, then Teaching Studio.** The panel connects by itself and reconnects if OBS restarts.
 2. **Start the slide show** (windowed) and open your editor, SSMS and, if needed, **Launch demo browser**.
-   Start **LiveDraw** too, and drag its palette to a free area outside those windows.
 3. **Click Fit** next to *Slides* and *Code Editor* in the Sources list. The windows resize so OBS
    captures them 1:1.
 4. **Click Open student output.** An OBS window whose content area is exactly 1920×1080 opens in the
@@ -151,7 +150,7 @@ different application's window. The Sources list in the panel says *Window not o
 
 Every scene except PRESENTATION + CAMERA has its own **Camera off / Camera on** switch at the bottom right
 of its tile. Turned on, the scene shows your camera at the top right, in the same place and size as
-PRESENTATION + CAMERA (304×171), above the window and the LiveDraw ink. In LIVE CODING with the
+PRESENTATION + CAMERA (304×171), above the window and the ink. In LIVE CODING with the
 **Code + slides** layout, the camera moves down just below the slide thumbnail so it never covers it.
 Each scene remembers its own switch, so you can, for example, keep the camera on in BROWSER DEMO and
 DATABASE and off in LIVE CODING.
@@ -168,14 +167,14 @@ DATABASE and off in LIVE CODING.
 
 ## Hotkeys
 
-The defaults are **Ctrl+Alt+F1 … Ctrl+Alt+F7** for the scenes and **Ctrl+Alt+F8** for the camera of the
-live scene, rather than plain F-keys, on purpose. Windows delivers a
+The defaults are **Ctrl+Alt+F1 … Ctrl+Alt+F7** for the scenes, **Ctrl+Alt+F8** for the camera of the
+live scene, **Ctrl+Alt+F9** for the pen and **Ctrl+Alt+F10** to clear the ink, rather than plain F-keys, on purpose. Windows delivers a
 global hotkey only to the application that registered it. If Teaching Studio took plain **F5**,
 PowerPoint would no longer start the slide show with F5, and Rider/Visual Studio would stop debugging
 with F5. **F2** (rename) and **F1** (help) would also break everywhere.
 
 Hotkeys work from any application, including during a full-screen slide show. Change them in
-**Settings → Global scene hotkeys** (the camera hotkey is the last row): click a box and press the combination. Settings warns you when a
+**Settings → Global scene hotkeys** (the camera, pen and clear-ink hotkeys are the last rows): click a box and press the combination. Settings warns you when a
 choice would steal a key from other apps, and the tiles show a warning if another program already owns
 a combination.
 
@@ -211,14 +210,33 @@ The Samsung G9 is 5120×1440, so a 1920×1080 window fits with plenty of room le
 
 ---
 
-## Drawing with LiveDraw
+## Drawing
 
-Draw with LiveDraw as usual, on top of the slide show, the editor, SSMS or the demo browser. Students
-see the ink on the same spot of the slide or code.
+Teaching Studio has its own pen; no separate drawing app is needed. The **Drawing** card sits under the
+scene tiles. Draw on top of the slide show, the editor, SSMS or the demo browser, and students see the ink
+on the same spot of the slide or code.
 
-**How it works.** LiveDraw is a transparent window covering the whole monitor. Teaching Studio captures
-it as the source **Annotations (LiveDraw)**, keeping its transparency, and layers it directly above every
-large window in every scene:
+| Control | What it does |
+|---|---|
+| **Draw** (**Ctrl+Alt+F9**) | Turns the pen on and off. With the pen off, every click goes to your apps and the ink stays on screen. |
+| Pen, highlighter, eraser | The eraser removes each stroke it touches. Choosing a tool, colour or size turns the pen on. |
+| 10 colours, 3 sizes | Remembered between runs. The highlighter is four times as wide as the pen and see-through. |
+| Undo, redo | Also **Ctrl+Z** and **Ctrl+Y** while the pen is on. |
+| Clear (**Ctrl+Alt+F10**) | Removes all ink. Undo brings it back. |
+| Hide ink | Hides the ink from you and the students without deleting it. |
+
+While the pen is on:
+
+- **The keyboard and the clicker keep going to PowerPoint.** The pen never takes the focus, so the next
+  slide is one key away. A mouse click on the slide draws; it does not advance the slide.
+- **Esc turns the pen off.** It does not end the slide show; a second Esc does.
+- **Teaching Studio and the taskbar stay clickable.** You can change colour in the Drawing card at any
+  time, even with the pen on.
+- **Ctrl+Z and Ctrl+Y undo and redo ink**, not the editor. They go back to the editor when the pen is off.
+
+**How it works.** The pen draws on a transparent window that covers the whole monitor, called
+*Teaching Studio Ink*. Teaching Studio captures it as the **Annotations** source in OBS, keeping its
+transparency, and layers it directly above every large window in every scene:
 
 - PRESENTATION and PRESENTATION + CAMERA: over the slides.
 - LIVE CODING: over the editor.
@@ -234,20 +252,21 @@ fine, and the ink layer follows.
 
 What to keep in mind:
 
-- **Keep LiveDraw's palette outside the slide and editor windows.** Put it in a free area of the G9.
-  Anything of LiveDraw that is over a captured window is shown, the palette included.
 - **Only ink over a captured window appears.** Ink on the desktop, on OBS or on other windows is never
-  shown. Neither is anything else of the desktop: the layer contains only LiveDraw's own pixels.
+  shown. Neither is anything else of the desktop: the layer contains only the ink.
+- **The drawing tools are never shown.** They are part of the control panel, which is hidden from every
+  capture.
 - **Overlapping windows share ink.** Ink drawn where two captured windows overlap on screen (for
   example the editor partly covering the slide show) appears on both. In SPLIT SCREEN, keep the slide
   show and the editor side by side.
-- **Clearing.** Clearing in LiveDraw clears it for students at the same moment.
-- **If LiveDraw isn't running,** the panel shows *LiveDraw is not running* in amber and the scenes
-  simply have no ink. Start LiveDraw at any time; it is picked up automatically. If LiveDraw is
-  minimized, nothing is captured until you restore it.
+- **The ink stays where you drew it on screen.** If you scroll the editor or move a window, clear the
+  ink (Clear, or Ctrl+Alt+F10).
 - **The small slide thumbnail** in "Code + slides" has no ink layer. Draw on the editor instead.
 - **PowerPoint's own pen** (**Ctrl+P**, and **E** to erase) also works. Its ink is part of the
   slide-show window.
+- **LiveDraw is no longer needed.** Studios set up before this version switch the *Annotations* source
+  over to the built-in pen by themselves; the OBS source keeps its old name *Annotations (LiveDraw)*.
+  Close LiveDraw, because its window would lie on top of the pen.
 
 ---
 
@@ -259,7 +278,7 @@ What to keep in mind:
 | Notifications and toasts | They are drawn on the desktop, not inside the captured windows or the output window. |
 | Personal browser tabs | The BROWSER DEMO scene follows only the dedicated demo browser (its own profile folder). It never falls back to another window and ignores Meet tabs. |
 | OBS panels or the control panel | OBS and Teaching Studio are excluded from window pickers. The control panel also hides itself from all screen capture (Settings → Quality and privacy). |
-| LiveDraw layer | Only the part of LiveDraw lying over a captured window is shown, never the rest of the screen. Where no window is captured, the layer is parked off-canvas. |
+| Drawing layer | Only the part of the ink layer lying over a captured window is shown, never the rest of the screen. Where no window is captured, the layer is parked off-canvas. The drawing tools belong to the control panel and are never captured. |
 | Recursive "hall of mirrors" | OBS, its projector and video-call windows (Meet, Zoom, Teams) can't be chosen as sources. |
 | Wrong window after an app restart | Rules match the executable, the window class and optionally the title. "Exact title only" never switches to an unrelated window. |
 | Passwords | Not hard-coded and not in `studio.json`. They are read from OBS's own settings or stored DPAPI-encrypted. Authentication stays on. |
@@ -393,8 +412,8 @@ document it.
 | Blurry text | Click **Fit**. The source row should read `1:1 · sharp`. |
 | Meet shows a black window | The output window is minimized. Restore it. |
 | Camera scene is black | The Camera row says why. *“…” is not connected*: choose the camera you plugged in under **Sources → Camera → Device**. *Gives no picture*: another app (Windows Camera, Meet, WhatsApp…) has the camera; close it there and the camera appears within 10 seconds. See [Camera conflicts](#camera-and-other-notes). |
-| LiveDraw ink doesn't appear | The panel should show *Annotations (LiveDraw)* as Live. Draw over a captured window (not the projector). Run **Set up studio** once if the source is listed as *Not in OBS*. |
-| Students see LiveDraw's palette | Drag the palette off the slide or editor window. |
+| Ink doesn't appear for students | The *Annotations* row in Sources should be Live (*Teaching Studio pen*). Draw over a captured window (not the projector). Run **Set up studio** once if the source is listed as *Not in OBS*. Close LiveDraw if it still runs. |
+| The pen draws but you can't click your app | The pen is on. Press **Esc** or **Ctrl+Alt+F9**. |
 | After a crash, OBS offers **Safe Mode** | Choose **Run in Normal Mode**. Safe Mode turns the WebSocket server off, so Teaching Studio can't connect. |
 | A hotkey tile shows "hotkey unavailable" | Another program owns that combination. Pick another one in Settings. |
 

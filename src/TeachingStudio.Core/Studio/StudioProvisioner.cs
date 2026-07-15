@@ -133,6 +133,9 @@ public sealed class StudioProvisioner(ObsApi api, StudioConfig config, WindowEnu
         {
             ct.ThrowIfCancellationRequested();
             var obsItems = await api.GetSceneItemListAsync(scene.ObsName);
+            // Items OBS already has are reused even when studio.json lost their ids, instead of being added twice.
+            var relinked = SceneItemLinker.Link(config, scene, obsItems);
+            if (relinked > 0) Report($"{scene.ObsName}: reusing {relinked} items OBS already has");
 
             for (var index = 0; index < scene.Items.Count; index++)
             {
