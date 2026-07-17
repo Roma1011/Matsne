@@ -337,6 +337,24 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                <Border Style="{StaticResource InkSeparator}" />
+                                <ItemsControl ItemsSource="{Binding Shapes}" VerticalAlignment="Center">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:InkToolOption}">
+                                            <Button Style="{StaticResource InkOptionButton}" Command="{Binding SelectCommand}" ToolTip="{Binding Name}"
+                                                    AutomationProperties.Name="{Binding Name}">
+                                                <Path Data="{Binding Outline}" Width="16" Height="16" StrokeThickness="1.6"
+                                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                      StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
 
                                 <Border Style="{StaticResource InkSeparator}" />
 

@@ -164,7 +164,7 @@ public sealed class DemoBrowserSettings
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
-public enum InkTool { Pen, Highlighter, Eraser }
+public enum InkTool { Pen, Highlighter, Eraser, Rectangle, Ellipse, Line, Arrow }
 
 /// <summary>Colour, size and tool of Teaching Studio's pen, remembered between runs.</summary>
 public sealed class InkSettings

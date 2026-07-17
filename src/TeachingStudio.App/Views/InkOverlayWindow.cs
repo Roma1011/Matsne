@@ -3,12 +3,14 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Ink;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using TeachingStudio.Core.Studio;
 using TeachingStudio.Core.Windowing;
+using ShapePath = System.Windows.Shapes.Path;
 
 namespace TeachingStudio.App.Views;
 
@@ -38,8 +40,18 @@ public sealed class InkOverlayWindow : Window
         "Windows.UI.Core.CoreWindow", "XamlExplorerHostIslandWindow", "#32768",
     };
 
+    /// <summary>Colour of the selection frame and handles around a selected shape.</summary>
+    private static readonly Brush SelectionBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x0A, 0x84, 0xFF)));
+
     private readonly WindowEnumerator _windows;
     private readonly InkCanvas _canvas;
+    /// <summary>The shape while it is being dragged out; it becomes a stroke when the mouse is released.</summary>
+    private readonly ShapePath _preview;
+    /// <summary>Dashed frame and handles of the selected shape, drawn above the ink.</summary>
+    private readonly ShapePath _selectionFrame;
+    private readonly ShapePath _selectionHandles;
+    /// <summary>Strokes drawn with a shape tool and what they are; a stroke keeps its entry through undo and redo.</summary>
+    private readonly Dictionary<Stroke, ShapeState> _shapes = [];
     private readonly DispatcherTimer _hitTimer;
     private readonly Stack<InkChange> _undo = new();
     private readonly Stack<InkChange> _redo = new();
@@ -52,8 +64,23 @@ public sealed class InkOverlayWindow : Window
     private InkTool _tool = InkTool.Pen;
     private Color _color = Colors.Red;
     private double _width = 5;
+    /// <summary>The selected shape: its handles move and resize it until a click elsewhere, Esc or another tool.</summary>
+    private Stroke? _selected;
+    private ShapeDrag _drag;
+    private Stroke? _dragStroke;
+    private ShapeState? _dragBefore;
+    private Point _dragFrom;
+    private int _dragHandle;
+    private Vector _dragGrab;
 
-    private sealed record InkChange(StrokeCollection Added, StrokeCollection Removed);
+    private enum ShapeDrag { None, Draw, Move, Resize }
+
+    /// <summary>A shape as drawn: dragged from A to B (a line or arrow runs from A to B, the tip at B).</summary>
+    private sealed record ShapeState(InkTool Tool, Point A, Point B, Color Color, double Width);
+
+    /// <summary>Strokes added and removed, or one shape changed (moved, resized, recoloured) from Before to After.</summary>
+    private sealed record InkChange(
+        StrokeCollection Added, StrokeCollection Removed, Stroke? Edited = null, ShapeState? Before = null, ShapeState? After = null);
 
     public InkOverlayWindow(WindowEnumerator windows)
     {
@@ -80,7 +107,28 @@ public sealed class InkOverlayWindow : Window
             EraserShape = new EllipseStylusShape(18, 18),
         };
         _canvas.Strokes.StrokesChanged += OnStrokesChanged;
-        Content = _canvas;
+        _canvas.Cursor = Cursors.Cross;
+        _canvas.PreviewMouseLeftButtonDown += OnShapeMouseDown;
+        _canvas.PreviewMouseMove += OnShapeMouseMove;
+        _canvas.PreviewMouseLeftButtonUp += OnShapeMouseUp;
+        _canvas.LostMouseCapture += (_, _) => EndDrag();
+
+        _preview = new ShapePath
+        {
+            Visibility = Visibility.Collapsed,
+            StrokeLineJoin = PenLineJoin.Round, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
+        };
+        _selectionFrame = new ShapePath
+        {
+            Visibility = Visibility.Collapsed, Stroke = SelectionBrush, StrokeThickness = 1.25, StrokeDashArray = new DoubleCollection { 4, 3 },
+        };
+        _selectionHandles = new ShapePath
+        {
+            Visibility = Visibility.Collapsed, Fill = Brushes.White, Stroke = SelectionBrush, StrokeThickness = 1.5,
+        };
+        // Above the ink (InkCanvas draws its strokes over its own children), never in the way of the mouse.
+        var overlay = new Canvas { IsHitTestVisible = false, Children = { _preview, _selectionFrame, _selectionHandles } };
+        Content = new Grid { Children = { _canvas, overlay } };
         ApplyTool();
 
         _hitTimer = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(40) };
@@ -106,6 +154,11 @@ public sealed class InkOverlayWindow : Window
         {
             if (_drawing == value) return;
             _drawing = value;
+            if (!value)
+            {
+                EndDrag();
+                Deselect();
+            }
             if (value) _canvas.Visibility = Visibility.Visible;
             _canvas.Background = value ? CatchMouse : Brushes.Transparent;
             ApplyTool();
@@ -130,19 +183,61 @@ public sealed class InkOverlayWindow : Window
         set => _canvas.Visibility = value || _drawing ? Visibility.Visible : Visibility.Hidden;
     }
 
+    /// <summary>
+    /// Sets the tool, colour and width. With a shape selected (just drawn or clicked), a new colour or width also
+    /// changes that shape, as in Snipping Tool; another tool lets go of it.
+    /// </summary>
     public void SetPen(InkTool tool, Color color, double width)
     {
+        var toolChanged = tool != _tool;
         _tool = tool;
         _color = color;
         _width = Math.Clamp(width, 1, 60);
+        if (toolChanged)
+        {
+            EndDrag();
+            Deselect();
+        }
+        else if (_selected is { } stroke && _shapes.TryGetValue(stroke, out var before))
+        {
+            var after = before with { Color = color, Width = _width };
+            if (after != before)
+            {
+                ApplyShape(stroke, after);
+                Remember(stroke, before, after);
+            }
+        }
         ApplyTool();
+    }
+
+    /// <summary>The tool draws shapes (rectangle, ellipse, line, arrow) by dragging.</summary>
+    public static bool IsShapeTool(InkTool tool) => tool is InkTool.Rectangle or InkTool.Ellipse or InkTool.Line or InkTool.Arrow;
+
+    /// <summary>A shape is selected (it shows its frame and handles).</summary>
+    public bool HasSelectedShape => _selected is not null;
+
+    /// <summary>Raised when a shape gets selected or lets go (Delete works only while one is selected).</summary>
+    public event Action? ShapeSelectionChanged;
+
+    /// <summary>Lets go of the selected shape (Esc).</summary>
+    public void ClearSelection() => Deselect();
+
+    /// <summary>Deletes the selected shape (Delete); Ctrl+Z brings it back.</summary>
+    public void DeleteSelectedShape()
+    {
+        if (_selected is not { } stroke) return;
+        EndDrag();
+        Deselect();
+        if (_canvas.Strokes.Contains(stroke)) _canvas.Strokes.Remove(stroke);
     }
 
     public void Undo()
     {
         if (_undo.Count == 0) return;
+        EndDrag();
         var change = _undo.Pop();
-        Replay(add: change.Removed, remove: change.Added);
+        if (change.Edited is { } shape && change.Before is { } before) ApplyShape(shape, before);
+        else Replay(add: change.Removed, remove: change.Added);
         _redo.Push(change);
         InkChanged?.Invoke();
     }
@@ -150,8 +245,10 @@ public sealed class InkOverlayWindow : Window
     public void Redo()
     {
         if (_redo.Count == 0) return;
+        EndDrag();
         var change = _redo.Pop();
-        Replay(add: change.Added, remove: change.Removed);
+        if (change.Edited is { } shape && change.After is { } after) ApplyShape(shape, after);
+        else Replay(add: change.Added, remove: change.Removed);
         _undo.Push(change);
         InkChanged?.Invoke();
     }
@@ -159,6 +256,7 @@ public sealed class InkOverlayWindow : Window
     /// <summary>Removes all ink; one undo brings it back.</summary>
     public void Clear()
     {
+        EndDrag();
         if (_canvas.Strokes.Count > 0) _canvas.Strokes.Clear();
     }
 
@@ -251,11 +349,15 @@ public sealed class InkOverlayWindow : Window
         };
         _canvas.EditingMode = !_drawing ? InkCanvasEditingMode.None
             : _tool == InkTool.Eraser ? InkCanvasEditingMode.EraseByStroke
+            : IsShapeTool(_tool) ? InkCanvasEditingMode.None
             : InkCanvasEditingMode.Ink;
+        // Shapes show a crosshair, and resize or move arrows over the handles and the selected shape.
+        _canvas.UseCustomCursor = _drawing && IsShapeTool(_tool);
     }
 
     private void OnStrokesChanged(object? sender, StrokeCollectionChangedEventArgs e)
     {
+        if (_selected is not null && e.Removed.Contains(_selected)) Deselect();
         if (_replaying) return;
         _undo.Push(new InkChange(new StrokeCollection(e.Added), new StrokeCollection(e.Removed)));
         _redo.Clear();
@@ -276,6 +378,342 @@ public sealed class InkOverlayWindow : Window
         {
             _replaying = false;
         }
+    }
+
+    // ------------------------------------------------------------------ shapes
+
+    private const double HandleRadius = 5.5;
+    /// <summary>How close the mouse has to be to a handle to grab it.</summary>
+    private const double HandleReach = 11;
+
+    private void OnShapeMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (!_drawing || !IsShapeTool(_tool) || _drag != ShapeDrag.None) return;
+        e.Handled = true;
+        var at = e.GetPosition(_canvas);
+        _dragFrom = at;
+
+        if (_selected is { } selected && _shapes.TryGetValue(selected, out var state))
+        {
+            var handle = HandleAt(state, at);
+            if (handle >= 0)
+            {
+                // The grab offset keeps the shape's corner exactly where it was relative to the mouse.
+                BeginDrag(ShapeDrag.Resize, selected, state, handle, HandlePoints(state)[handle] - at);
+                return;
+            }
+            if (IsOnShape(selected, state, at, inside: true))
+            {
+                BeginDrag(ShapeDrag.Move, selected, state);
+                return;
+            }
+        }
+
+        Deselect();
+        // Pressing on the line of another shape selects it; dragging right away moves it.
+        var hit = _canvas.Strokes.LastOrDefault(s => _shapes.TryGetValue(s, out var st) && IsOnShape(s, st, at, inside: false));
+        if (hit is not null)
+        {
+            Select(hit);
+            BeginDrag(ShapeDrag.Move, hit, _shapes[hit]);
+            return;
+        }
+
+        _preview.Stroke = new SolidColorBrush(_color);
+        _preview.StrokeThickness = _width;
+        _preview.Data = null;
+        _preview.Visibility = Visibility.Visible;
+        BeginDrag(ShapeDrag.Draw, null, null);
+    }
+
+    private void OnShapeMouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_drawing || !IsShapeTool(_tool)) return;
+        var at = e.GetPosition(_canvas);
+        if (_drag == ShapeDrag.None)
+        {
+            _canvas.Cursor = CursorAt(at);
+            return;
+        }
+        e.Handled = true;
+        DragTo(at);
+    }
+
+    private void OnShapeMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (_drag == ShapeDrag.None) return;
+        e.Handled = true;
+        EndDrag(e.GetPosition(_canvas));
+    }
+
+    private void BeginDrag(ShapeDrag drag, Stroke? stroke, ShapeState? before, int handle = -1, Vector grab = default)
+    {
+        _drag = drag;
+        _dragStroke = stroke;
+        _dragBefore = before;
+        _dragHandle = handle;
+        _dragGrab = grab;
+        _canvas.CaptureMouse();
+    }
+
+    private void DragTo(Point at)
+    {
+        switch (_drag)
+        {
+            case ShapeDrag.Draw:
+                _preview.Data = ToGeometry(ShapePoints(_tool, _dragFrom, Constrain(_tool, _dragFrom, at), _width));
+                break;
+            case ShapeDrag.Move when _dragStroke is { } stroke && _dragBefore is { } before:
+                var by = at - _dragFrom;
+                ApplyShape(stroke, before with { A = before.A + by, B = before.B + by });
+                break;
+            case ShapeDrag.Resize when _dragStroke is { } stroke && _dragBefore is { } before:
+                ApplyShape(stroke, Resize(before, _dragHandle, at + _dragGrab));
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Ends a drag: a new shape is added (and stays selected), a move or resize is remembered for Ctrl+Z. Without a
+    /// point (the mouse was taken away, the pen turned off) a shape being drawn is dropped and a move is kept.
+    /// </summary>
+    private void EndDrag(Point? at = null)
+    {
+        if (_drag == ShapeDrag.None) return;
+        if (at is { } point) DragTo(point);
+        var (drag, stroke, before) = (_drag, _dragStroke, _dragBefore);
+        _drag = ShapeDrag.None;
+        _dragStroke = null;
+        _dragBefore = null;
+        if (_canvas.IsMouseCaptured) _canvas.ReleaseMouseCapture();
+
+        if (drag == ShapeDrag.Draw)
+        {
+            _preview.Visibility = Visibility.Collapsed;
+            _preview.Data = null;
+            if (at is not { } end) return;
+            end = Constrain(_tool, _dragFrom, end);
+            if ((end - _dragFrom).Length < 4) return; // a click, not a drag
+
+            var state = new ShapeState(_tool, _dragFrom, end, _color, _width);
+            var shape = new Stroke(ToStylusPoints(state), new DrawingAttributes
+            {
+                Color = _color, Width = _width, Height = _width, FitToCurve = false, IgnorePressure = true, StylusTip = StylusTip.Ellipse,
+            });
+            _shapes[shape] = state;
+            _canvas.Strokes.Add(shape);
+            Select(shape);
+            return;
+        }
+        if (stroke is not null && before is not null && _shapes.TryGetValue(stroke, out var after) && after != before)
+            Remember(stroke, before, after);
+    }
+
+    private void Remember(Stroke stroke, ShapeState before, ShapeState after)
+    {
+        _undo.Push(new InkChange([], [], stroke, before, after));
+        _redo.Clear();
+        InkChanged?.Invoke();
+    }
+
+    /// <summary>Redraws a shape stroke from its state (points, colour, width) and moves the handles with it.</summary>
+    private void ApplyShape(Stroke stroke, ShapeState state)
+    {
+        _shapes[stroke] = state;
+        stroke.StylusPoints = ToStylusPoints(state);
+        var attributes = stroke.DrawingAttributes;
+        if (attributes.Color != state.Color) attributes.Color = state.Color;
+        if (attributes.Width != state.Width)
+        {
+            attributes.Width = state.Width;
+            attributes.Height = state.Width;
+        }
+        if (stroke == _selected) UpdateSelection();
+    }
+
+    private void Select(Stroke stroke)
+    {
+        if (_selected == stroke) return;
+        _selected = stroke;
+        UpdateSelection();
+        ShapeSelectionChanged?.Invoke();
+    }
+
+    private void Deselect()
+    {
+        if (_selected is null) return;
+        _selected = null;
+        UpdateSelection();
+        ShapeSelectionChanged?.Invoke();
+    }
+
+    private void UpdateSelection()
+    {
+        if (_selected is null || !_shapes.TryGetValue(_selected, out var state))
+        {
+            _selectionFrame.Visibility = Visibility.Collapsed;
+            _selectionHandles.Visibility = Visibility.Collapsed;
+            return;
+        }
+        var pad = Pad(state);
+        if (IsLine(state.Tool)) _selectionFrame.Visibility = Visibility.Collapsed;
+        else
+        {
+            var frame = new Rect(state.A, state.B);
+            frame.Inflate(pad, pad);
+            _selectionFrame.Data = new RectangleGeometry(frame);
+            _selectionFrame.Visibility = Visibility.Visible;
+        }
+        var dots = new GeometryGroup();
+        foreach (var point in HandlePoints(state, pad)) dots.Children.Add(new EllipseGeometry(point, HandleRadius, HandleRadius));
+        _selectionHandles.Data = dots;
+        _selectionHandles.Visibility = Visibility.Visible;
+    }
+
+    private Cursor CursorAt(Point at)
+    {
+        if (_selected is { } selected && _shapes.TryGetValue(selected, out var state))
+        {
+            var handle = HandleAt(state, at);
+            if (handle >= 0)
+                return IsLine(state.Tool) ? Cursors.SizeAll
+                    : (handle % 4) switch { 0 => Cursors.SizeNWSE, 1 => Cursors.SizeNS, 2 => Cursors.SizeNESW, _ => Cursors.SizeWE };
+            if (IsOnShape(selected, state, at, inside: true)) return Cursors.SizeAll;
+        }
+        return _canvas.Strokes.Any(s => _shapes.TryGetValue(s, out var st) && IsOnShape(s, st, at, inside: false)) ? Cursors.Hand : Cursors.Cross;
+    }
+
+    private static bool IsLine(InkTool tool) => tool is InkTool.Line or InkTool.Arrow;
+
+    /// <summary>Space between a rectangle or ellipse and its selection frame (lines have handles on their ends).</summary>
+    private static double Pad(ShapeState state) => IsLine(state.Tool) ? 0 : state.Width / 2 + 4;
+
+    /// <summary>
+    /// Handles of a shape: a line or arrow has one on each end (A, B); a rectangle or ellipse has eight on its frame,
+    /// clockwise from the top-left corner (even numbers are corners), <paramref name="pad"/> outside the shape.
+    /// </summary>
+    private static List<Point> HandlePoints(ShapeState state, double pad = 0)
+    {
+        if (IsLine(state.Tool)) return [state.A, state.B];
+        var r = new Rect(state.A, state.B);
+        r.Inflate(pad, pad);
+        double cx = (r.Left + r.Right) / 2, cy = (r.Top + r.Bottom) / 2;
+        return [r.TopLeft, new(cx, r.Top), r.TopRight, new(r.Right, cy), r.BottomRight, new(cx, r.Bottom), r.BottomLeft, new(r.Left, cy)];
+    }
+
+    private static int HandleAt(ShapeState state, Point at)
+    {
+        var handles = HandlePoints(state, Pad(state));
+        var found = -1;
+        var nearest = HandleReach;
+        for (var i = 0; i < handles.Count; i++)
+        {
+            var distance = (handles[i] - at).Length;
+            if (distance > nearest) continue;
+            found = i;
+            nearest = distance;
+        }
+        return found;
+    }
+
+    /// <summary>On the shape's line; with <paramref name="inside"/>, anywhere inside a rectangle's or ellipse's frame.</summary>
+    private static bool IsOnShape(Stroke stroke, ShapeState state, Point at, bool inside)
+    {
+        if (inside && !IsLine(state.Tool))
+        {
+            var frame = new Rect(state.A, state.B);
+            frame.Inflate(Pad(state) + 2, Pad(state) + 2);
+            if (frame.Contains(at)) return true;
+        }
+        return stroke.HitTest(at, Math.Max(12, state.Width + 8));
+    }
+
+    /// <summary>
+    /// The shape with handle <paramref name="handle"/> dragged to <paramref name="to"/>: a corner keeps the opposite
+    /// corner in place (Shift: square or circle), a side moves only that side, a line end keeps the other end (Shift: 45°).
+    /// </summary>
+    private static ShapeState Resize(ShapeState state, int handle, Point to)
+    {
+        if (IsLine(state.Tool))
+            return handle == 0 ? state with { A = Constrain(state.Tool, state.B, to) } : state with { B = Constrain(state.Tool, state.A, to) };
+        if (handle % 2 == 0)
+        {
+            var anchor = HandlePoints(state)[(handle + 4) % 8];
+            return state with { A = anchor, B = Constrain(state.Tool, anchor, to) };
+        }
+        var r = new Rect(state.A, state.B);
+        double left = r.Left, top = r.Top, right = r.Right, bottom = r.Bottom;
+        switch (handle)
+        {
+            case 1: top = to.Y; break;
+            case 3: right = to.X; break;
+            case 5: bottom = to.Y; break;
+            default: left = to.X; break;
+        }
+        return state with { A = new Point(left, top), B = new Point(right, bottom) };
+    }
+
+    /// <summary>Shift: squares, circles, and lines and arrows at multiples of 45°.</summary>
+    private static Point Constrain(InkTool tool, Point start, Point end)
+    {
+        if ((GetAsyncKeyState(VK_SHIFT) & 0x8000) == 0) return end;
+        var d = end - start;
+        if (!IsLine(tool))
+        {
+            var side = Math.Max(Math.Abs(d.X), Math.Abs(d.Y));
+            return new Point(start.X + (d.X < 0 ? -side : side), start.Y + (d.Y < 0 ? -side : side));
+        }
+        var angle = Math.Round(Math.Atan2(d.Y, d.X) / (Math.PI / 4)) * (Math.PI / 4);
+        return start + new Vector(Math.Cos(angle), Math.Sin(angle)) * d.Length;
+    }
+
+    private static StylusPointCollection ToStylusPoints(ShapeState state) =>
+        new(ShapePoints(state.Tool, state.A, state.B, state.Width).Select(p => new StylusPoint(p.X, p.Y)));
+
+    /// <summary>The outline of a shape dragged from <paramref name="a"/> to <paramref name="b"/>, as one line through points.</summary>
+    public static List<Point> ShapePoints(InkTool tool, Point a, Point b, double width)
+    {
+        switch (tool)
+        {
+            case InkTool.Rectangle:
+                return [a, new Point(b.X, a.Y), b, new Point(a.X, b.Y), a];
+            case InkTool.Ellipse:
+            {
+                var c = new Point((a.X + b.X) / 2, (a.Y + b.Y) / 2);
+                double rx = Math.Abs(b.X - a.X) / 2, ry = Math.Abs(b.Y - a.Y) / 2;
+                var n = Math.Clamp((int)((rx + ry) / 3), 32, 180);
+                return Enumerable.Range(0, n + 1)
+                    .Select(i => 2 * Math.PI * i / n)
+                    .Select(t => new Point(c.X + rx * Math.Cos(t), c.Y + ry * Math.Sin(t)))
+                    .ToList();
+            }
+            case InkTool.Arrow:
+            {
+                var v = b - a;
+                var length = v.Length;
+                if (length < 1) return [a, b];
+                v /= length;
+                var head = Math.Min(Math.Max(14, width * 4), length * 0.45);
+                var back = b - v * head;
+                var side = new Vector(-v.Y, v.X) * head * 0.55;
+                // Shaft, then the two sides of the head: one stroke, so one undo and one selection.
+                return [a, b, back + side, b, back - side];
+            }
+            default:
+                return [a, b];
+        }
+    }
+
+    private static Geometry ToGeometry(List<Point> points)
+    {
+        var geometry = new StreamGeometry();
+        using (var context = geometry.Open())
+        {
+            context.BeginFigure(points[0], false, false);
+            context.PolyLineTo(points.Skip(1).ToList(), true, true);
+        }
+        geometry.Freeze();
+        return geometry;
     }
 
     // ------------------------------------------------------------------ clicks through to Teaching Studio and the taskbar
@@ -346,7 +784,7 @@ public sealed class InkOverlayWindow : Window
     private const int WM_MOUSEACTIVATE = 0x0021, MA_NOACTIVATE = 3;
     private const int SM_XVIRTUALSCREEN = 76, SM_YVIRTUALSCREEN = 77, SM_CXVIRTUALSCREEN = 78, SM_CYVIRTUALSCREEN = 79;
     private const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOACTIVATE = 0x10;
-    private const int VK_LBUTTON = 0x01, VK_RBUTTON = 0x02, VK_MBUTTON = 0x04;
+    private const int VK_LBUTTON = 0x01, VK_RBUTTON = 0x02, VK_MBUTTON = 0x04, VK_SHIFT = 0x10;
     private const int DWMWA_CLOAKED = 14;
     private static readonly IntPtr HwndTopmost = new(-1);
 

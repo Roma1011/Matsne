@@ -74,6 +74,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
         _inkLayer = new InkOverlayWindow(_studio.Windows);
         Ink = new InkToolbarViewModel(_studio, _inkLayer, RegisterPenHotkeys);
+        Ink.ShapeSelectionChanged += () => RegisterPenHotkeys(Ink.IsDrawing);
 
         BuildSceneTiles();
 
@@ -264,10 +265,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     {
         _penHotkeys.UnregisterAll();
         if (!penOn || _hotkeysSuspended) return;
-        foreach (var (gesture, action) in new (string, Action)[]
-                 {
-                     ("Escape", () => Ink.IsDrawing = false), ("Ctrl+Z", Ink.Undo), ("Ctrl+Y", Ink.Redo),
-                 })
+        var keys = new List<(string, Action)> { ("Escape", Ink.Escape), ("Ctrl+Z", Ink.Undo), ("Ctrl+Y", Ink.Redo) };
+        if (Ink.HasSelectedShape) keys.Add(("Delete", Ink.DeleteSelectedShape));
+        foreach (var (gesture, action) in keys)
         {
             var problem = _penHotkeys.Register(HotkeyGesture.Parse(gesture), action);
             if (problem is not null) Log($"While the pen is on, {problem}", LogLevel.Warning);

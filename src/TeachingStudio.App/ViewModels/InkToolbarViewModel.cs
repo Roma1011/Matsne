@@ -43,6 +43,20 @@ public sealed class InkToolbarViewModel : ObservableObject
                      ("Pen", InkTool.Pen, "\uE76D"), ("Highlighter", InkTool.Highlighter, "\uE7E6"), ("Eraser", InkTool.Eraser, "\uE75C"),
                  })
             Tools.Add(new InkToolOption(name, tool, icon, new RelayCommand(() => SelectTool(tool))));
+        // Shapes are drawn by dragging (Shift: square, circle, straight angles) and stay selected for moving and resizing.
+        // Their buttons show small drawings: the icon font has no rectangle, ellipse, line or arrow outline.
+        foreach (var (name, tool, outline) in new[]
+                 {
+                     ("Rectangle — drag to draw, Shift for a square", InkTool.Rectangle, "M2.5,3.5 H13.5 V12.5 H2.5 Z"),
+                     ("Ellipse — drag to draw, Shift for a circle", InkTool.Ellipse, "M2.5,8 A5.5,5 0 1 1 13.5,8 A5.5,5 0 1 1 2.5,8 Z"),
+                     ("Line — drag to draw, Shift for straight angles", InkTool.Line, "M3,13 L13,3"),
+                     ("Arrow — drag from the tail to the tip, Shift for straight angles", InkTool.Arrow, "M3,13 L13,3 M6.5,3 H13 V9.5"),
+                 })
+        {
+            var geometry = Geometry.Parse(outline);
+            geometry.Freeze();
+            Shapes.Add(new InkToolOption(name, tool, "", new RelayCommand(() => SelectTool(tool))) { Outline = geometry });
+        }
         foreach (var (name, hex) in Palette)
             Colors.Add(new InkColorOption(name, hex, new RelayCommand(() => SelectColor(hex))));
         foreach (var (name, width, dot) in Sizes)
@@ -55,10 +69,12 @@ public sealed class InkToolbarViewModel : ObservableObject
         ToggleInkVisibleCommand = new RelayCommand(() => IsInkVisible = !IsInkVisible);
 
         _layer.InkChanged += () => CommandManager.InvalidateRequerySuggested();
+        _layer.ShapeSelectionChanged += () => ShapeSelectionChanged?.Invoke();
         Apply(save: false);
     }
 
     public ObservableCollection<InkToolOption> Tools { get; } = [];
+    public ObservableCollection<InkToolOption> Shapes { get; } = [];
     public ObservableCollection<InkColorOption> Colors { get; } = [];
     public ObservableCollection<InkSizeOption> SizeOptions { get; } = [];
 
@@ -125,11 +141,27 @@ public sealed class InkToolbarViewModel : ObservableObject
     public string ClearToolTip => "Remove all ink (Undo brings it back)." + (ClearHotkey.Length == 0 ? "" : $" Hotkey: {ClearHotkey}.");
 
     public string StatusText =>
-        IsDrawing
+        IsDrawing && InkOverlayWindow.IsShapeTool(_studio.Config.Ink.Tool)
+            ? "Shapes on — drag to draw (Shift: square, circle, 45°). Drag a selected shape to move it, its handles to resize it. Delete removes it · Esc lets go, then turns the pen off · Ctrl+Z: undo."
+            : IsDrawing
             ? "Pen on — draw anywhere on screen. Esc: pen off · Ctrl+Z: undo · Ctrl+Y: redo. Teaching Studio and the taskbar stay clickable."
             : !IsInkVisible
                 ? "Ink hidden from you and the students. Show ink brings it back."
                 : $"Pen off — clicks go to your apps, the ink stays on screen.{(DrawHotkey.Length == 0 ? "" : $" {DrawHotkey} turns the pen on.")}";
+
+    /// <summary>Raised when a shape gets selected or lets go (Delete is taken only while one is selected).</summary>
+    public event Action? ShapeSelectionChanged;
+
+    public bool HasSelectedShape => _layer.HasSelectedShape;
+
+    /// <summary>Esc: lets go of the selected shape first; otherwise turns the pen off.</summary>
+    public void Escape()
+    {
+        if (_layer.HasSelectedShape) _layer.ClearSelection();
+        else IsDrawing = false;
+    }
+
+    public void DeleteSelectedShape() => _layer.DeleteSelectedShape();
 
     public void Undo() => _layer.Undo();
     public void Redo() => _layer.Redo();
@@ -163,7 +195,8 @@ public sealed class InkToolbarViewModel : ObservableObject
     {
         var ink = _studio.Config.Ink;
         _layer.SetPen(ink.Tool, (Color)ColorConverter.ConvertFromString(ink.Color), ink.Width);
-        foreach (var t in Tools) t.IsActive = t.Tool == ink.Tool;
+        foreach (var t in Tools.Concat(Shapes)) t.IsActive = t.Tool == ink.Tool;
+        OnPropertyChanged(nameof(StatusText));
         foreach (var c in Colors) c.IsActive = c.Hex.Equals(ink.Color, StringComparison.OrdinalIgnoreCase);
         foreach (var s in SizeOptions) s.IsActive = s.Width == ink.Width;
         if (!save) return;
@@ -179,6 +212,8 @@ public sealed class InkToolOption(string name, InkTool tool, string icon, IComma
     public string Icon { get; } = icon;
     public ICommand SelectCommand { get; } = selectCommand;
     public bool IsActive { get => _isActive; set => Set(ref _isActive, value); }
+    /// <summary>Drawing on a shape tool's button (16×16), instead of an icon-font glyph.</summary>
+    public Geometry? Outline { get; init; }
 }
 
 public sealed class InkColorOption(string name, string hex, ICommand selectCommand) : ObservableObject

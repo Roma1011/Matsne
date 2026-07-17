@@ -219,7 +219,8 @@ on the same spot of the slide or code.
 | Control | What it does |
 |---|---|
 | **Draw** (**Ctrl+Alt+F9**) | Turns the pen on and off. With the pen off, every click goes to your apps and the ink stays on screen. |
-| Pen, highlighter, eraser | The eraser removes each stroke it touches. Choosing a tool, colour or size turns the pen on. |
+| Pen, highlighter, eraser | The eraser removes each stroke it touches (shapes too). Choosing a tool, colour or size turns the pen on. |
+| Rectangle, ellipse, line, arrow | Drag to draw, as in Snipping Tool. Hold **Shift** for a square or circle, or to keep a line or arrow at 45° steps. See [Shapes](#shapes). |
 | 10 colours, 3 sizes | Remembered between runs. The highlighter is four times as wide as the pen and see-through. |
 | Undo, redo | Also **Ctrl+Z** and **Ctrl+Y** while the pen is on. |
 | Clear (**Ctrl+Alt+F10**) | Removes all ink. Undo brings it back. |
@@ -234,7 +235,28 @@ While the pen is on:
   time, even with the pen on.
 - **Ctrl+Z and Ctrl+Y undo and redo ink**, not the editor. They go back to the editor when the pen is off.
 
-**How it works.** The pen draws on a transparent window that covers the whole monitor, called
+### Shapes
+
+A new shape stays selected, with a dashed frame and handles, just like in Snipping Tool:
+
+- **Move it:** drag it (anywhere inside a rectangle's or ellipse's frame, or along a line or arrow).
+- **Resize it:** drag a handle. A corner keeps the opposite corner in place (**Shift**: square or circle),
+  a side handle moves only that side, and a line or arrow has a handle on each end.
+- **Change it:** pick a colour or size while it is selected.
+- **Delete it:** press **Delete**. Delete is taken only while a shape is selected; otherwise it goes to your app.
+- **Select it again:** with a shape tool on, click its line. Pressing on a shape's line and dragging moves it
+  straight away.
+- **Let go of it:** click elsewhere, press **Esc**, choose another tool or turn the pen off.
+
+Every move, resize, recolour and delete can be undone with **Ctrl+Z**. A resized ellipse stays a true
+ellipse, and an arrowhead keeps its size.
+
+**Students see the frame and handles** while a shape is selected, because they are drawn on the ink
+layer. Let go of the shape (Esc or a click elsewhere) for a clean picture.
+
+### How it works
+
+The pen draws on a transparent window that covers the whole monitor, called
 *Teaching Studio Ink*. Teaching Studio captures it as the **Annotations** source in OBS, keeping its
 transparency, and layers it directly above every large window in every scene:
 
