@@ -17,6 +17,9 @@ public readonly record struct ScreenRect(int X, int Y, int Width, int Height)
 {
     public int Right => X + Width;
     public int Bottom => Y + Height;
+    public (int X, int Y) Center => (X + Width / 2, Y + Height / 2);
+
+    public bool Contains((int X, int Y) point) => point.X >= X && point.X < Right && point.Y >= Y && point.Y < Bottom;
 
     public ScreenRect? Intersect(ScreenRect other)
     {
@@ -142,13 +145,30 @@ public static class WindowGeometry
         return (final.Width, final.Height);
     }
 
-    /// <summary>Moves a window to the top-right corner of its monitor's work area.</summary>
+    /// <summary>
+    /// Moves a window to the top-right corner of its monitor's work area. A window wider than the work area keeps
+    /// its left edge (and title bar) on the screen.
+    /// </summary>
     public static void MoveToTopRight(IntPtr hWnd, int margin = 0)
     {
         Native.GetWindowRect(hWnd, out var r);
         var work = WorkArea(hWnd);
-        Native.SetWindowPos(hWnd, IntPtr.Zero, work.Right - r.Width - margin, work.Top + margin, r.Width, r.Height,
-            Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
+        Native.SetWindowPos(hWnd, IntPtr.Zero, Math.Max(work.Left, work.Right - r.Width - margin), work.Top + margin,
+            r.Width, r.Height, Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
+    }
+
+    /// <summary>Moves a window (keeping its size) so its top-left corner is at a screen point, in physical pixels.</summary>
+    public static void MoveTo(IntPtr hWnd, int x, int y)
+    {
+        Native.GetWindowRect(hWnd, out var r);
+        Native.SetWindowPos(hWnd, IntPtr.Zero, x, y, r.Width, r.Height, Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
+    }
+
+    /// <summary>The window's outer rectangle on screen, in physical pixels.</summary>
+    public static ScreenRect GetWindowRect(IntPtr hWnd)
+    {
+        Native.GetWindowRect(hWnd, out var r);
+        return new ScreenRect(r.Left, r.Top, r.Width, r.Height);
     }
 
     /// <summary>Excludes a window of this process from all screen capture (Meet, OBS, screenshots).</summary>

@@ -41,6 +41,8 @@ public partial class App : Application
         var window = new MainWindow { DataContext = _main };
         MainWindow = window;
         window.Show();
+        // The very first start opens the setup guide; afterwards it is in the toolbar.
+        if (!controller.Config.SetupCompleted) _main.OpenSetupGuideCommand.Execute(null);
         await _main.StartAsync();
     }
 

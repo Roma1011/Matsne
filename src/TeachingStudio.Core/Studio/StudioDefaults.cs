@@ -22,9 +22,9 @@ public static class StudioDefaults
     /// Version 2 added the LiveDraw annotation layer; version 3 added VSCodium to the code editors; version 4 added a
     /// camera corner, switched on and off per scene, to every scene that has no camera of its own; version 5 moved
     /// that corner up to where Presentation + Camera shows the camera, and mirrors the camera; version 6 replaced
-    /// LiveDraw with Teaching Studio's own pen.
+    /// LiveDraw with Teaching Studio's own pen; version 7 added the setup guide, which studios made before it skip.
     /// </summary>
-    public const int CurrentVersion = 6;
+    public const int CurrentVersion = 7;
 
     /// <summary>Switches the camera corner of the live scene. Ctrl+Alt keeps F8 free for every other app.</summary>
     public const string CameraHotkey = "Ctrl+Alt+F8";
@@ -143,7 +143,7 @@ public static class StudioDefaults
             },
             new SourceDefinition
             {
-                Id = Camera, ObsName = "Camera", Kind = SourceKind.Camera, CameraDeviceHint = "FaceCam", Mirror = true,
+                Id = Camera, ObsName = "Camera", Kind = SourceKind.Camera, Mirror = true,
                 Description = CameraDescription,
             },
             AnnotationSource(),
@@ -277,6 +277,8 @@ public static class StudioDefaults
             ink.Fallback = WindowFallback.ExactTitleOnly;
             if (ink.Description == LiveDrawDescription) ink.Description = InkDescription;
         }
+        // A studio from before the setup guide is already set up; the guide stays available from the toolbar.
+        if (config.Version < 7) config.SetupCompleted = true;
         config.Version = CurrentVersion;
         return true;
     }

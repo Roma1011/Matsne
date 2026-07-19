@@ -35,6 +35,27 @@ You switch between seven teaching scenes with one click or a hotkey. Students on
 
 ## One-time setup
 
+### The setup guide
+
+The first time Teaching Studio starts, the **setup guide** opens by itself. It fits Teaching Studio to this
+computer's screens and camera in about five minutes. Reopen it any time with **Setup guide** at the top of
+the control panel. Its six steps:
+
+1. **Welcome**: what students will and won't see.
+2. **OBS**: checks that OBS Studio is installed and running, that its WebSocket server is on, and that
+   Teaching Studio can connect. Buttons download OBS, start it or connect; the steps for the WebSocket
+   server are shown when it is off (the same as step 1 below).
+3. **Screens**: shows your screens as a small map and picks the one for the student output. That screen
+   must fit a 1920×1080 window; with several screens, it suggests a screen other than the one you
+   work on. **Identify screens** shows each screen's number on it for three seconds.
+4. **Studio**: runs **Set up studio** (step 2 below), or **Repair studio** when the studio already exists.
+5. **Camera**: lists the cameras OBS can see, with a live preview. Choose the one students should see,
+   with mirroring and, where available, background blur, or choose **No camera**.
+6. **Ready**: a summary, the hotkeys, and a button that opens the student output on the chosen screen.
+
+A green tick marks a finished step. You can jump to any step, go back, or close the guide and finish
+later. The sections below describe the same steps by hand.
+
 ### 1. Turn on the OBS WebSocket server
 
 OBS 28+ includes obs-websocket 5. It ships turned off.
@@ -230,7 +251,8 @@ While the pen is on:
 
 - **The keyboard and the clicker keep going to PowerPoint.** The pen never takes the focus, so the next
   slide is one key away. A mouse click on the slide draws; it does not advance the slide.
-- **Esc turns the pen off.** It does not end the slide show; a second Esc does.
+- **Esc turns the pen off.** It does not end the slide show; a second Esc does. While a shape is
+  selected, the first Esc lets go of it.
 - **Teaching Studio and the taskbar stay clickable.** You can change colour in the Drawing card at any
   time, even with the pen on.
 - **Ctrl+Z and Ctrl+Y undo and redo ink**, not the editor. They go back to the editor when the pen is off.

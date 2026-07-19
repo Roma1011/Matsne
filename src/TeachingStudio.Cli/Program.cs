@@ -78,7 +78,7 @@ try
             break;
 
         case "projector":
-            Console.WriteLine(args.Length > 1 && args[1] == "snap" ? studio.SnapProjector() : await studio.OpenProjectorAsync());
+            Console.WriteLine(args.Length > 1 && args[1] == "snap" ? await studio.SnapProjectorAsync() : await studio.OpenProjectorAsync());
             break;
 
         case "fit":

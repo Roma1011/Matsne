@@ -118,10 +118,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Border Width="38" Height="38" CornerRadius="10" Background="{StaticResource AccentBrush}">
-                    <TextBlock Style="{StaticResource Icon}" Text="&#xE7F4;" FontSize="20" Foreground="White"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
+                <Image Source="{StaticResource Logo}" Width="42" Height="42" RenderOptions.BitmapScalingMode="HighQuality" />
                 <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
                     <TextBlock Text="Teaching Studio" FontSize="20" FontWeight="SemiBold" />
                     <TextBlock Text="OBS control panel · students see only the 1920×1080 program output" Style="{StaticResource Muted}" FontSize="12" />
@@ -145,6 +142,13 @@
             </StackPanel>
 
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Style="{StaticResource ToolButton}" Command="{Binding OpenSetupGuideCommand}"
+                        ToolTip="Step by step: connect OBS, choose the screen for the student output, build the studio, choose the camera">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE7BE;" VerticalAlignment="Center" />
+                        <TextBlock Text="Setup guide" Margin="8,0,0,0" />
+                    </StackPanel>
+                </Button>
                 <Button Style="{StaticResource ToolButton}" Command="{Binding SetupStudioCommand}" ToolTip="Create or repair the Teaching Studio profile and scene collection in OBS (backs up first)">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE90F;" VerticalAlignment="Center" />

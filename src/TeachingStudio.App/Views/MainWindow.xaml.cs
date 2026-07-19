@@ -9,6 +9,7 @@ public partial class MainWindow : Window
 {
     private SourceManagerWindow? _sources;
     private SettingsWindow? _settings;
+    private SetupGuideWindow? _guide;
 
     public MainWindow()
     {
@@ -19,6 +20,7 @@ public partial class MainWindow : Window
             if (DataContext is not MainViewModel vm) return;
             vm.OpenSourcesRequested += () => ShowSources(vm);
             vm.OpenSettingsRequested += () => ShowSettings(vm);
+            vm.OpenSetupGuideRequested += () => ShowSetupGuide(vm);
         };
     }
 
@@ -44,10 +46,22 @@ public partial class MainWindow : Window
         _settings.Show();
     }
 
+    private void ShowSetupGuide(MainViewModel vm)
+    {
+        if (_guide is { IsLoaded: true })
+        {
+            _guide.Activate();
+            return;
+        }
+        _guide = new SetupGuideWindow(new SetupGuideViewModel(vm)) { Owner = this };
+        _guide.Show();
+    }
+
     protected override void OnClosing(CancelEventArgs e)
     {
         _sources?.Close();
         _settings?.Close();
+        _guide?.Close();
         base.OnClosing(e);
     }
 }

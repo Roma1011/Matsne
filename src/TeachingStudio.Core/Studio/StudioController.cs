@@ -852,22 +852,36 @@ public sealed class StudioController : IAsyncDisposable
         projector ??= FindProjectorWindows().FirstOrDefault();
         if (projector is null) return "Projector opened. Resize it so it is not minimized, then share it in Meet.";
 
-        return SizeProjector(projector);
+        return await SizeProjectorAsync(projector);
     }
 
-    /// <summary>Re-applies the exact 1920x1080 size to an already open projector.</summary>
-    public string SnapProjector()
+    /// <summary>Re-applies the exact 1920x1080 size (and the chosen screen) to an already open projector.</summary>
+    public async Task<string> SnapProjectorAsync()
     {
         var projector = FindProjectorWindows().FirstOrDefault()
                         ?? throw new InvalidOperationException("No OBS program projector is open. Use Open student output first.");
-        return SizeProjector(projector);
+        return await SizeProjectorAsync(projector);
     }
 
-    private string SizeProjector(WindowInfo projector)
+    /// <summary>The screen chosen for the student output window, if it is connected.</summary>
+    public MonitorInfo? OutputMonitor => DisplayMonitors.Find(Config.OutputMonitor);
+
+    private async Task<string> SizeProjectorAsync(WindowInfo projector)
     {
+        var monitor = OutputMonitor;
+        if (monitor is not null && !monitor.Bounds.Contains(WindowGeometry.GetWindowRect(projector.Handle).Center))
+        {
+            // Onto the chosen screen first: a screen with other scaling makes OBS resize the window as it arrives.
+            WindowGeometry.MoveTo(projector.Handle, monitor.WorkArea.X, monitor.WorkArea.Y);
+            await Task.Delay(200);
+        }
         var (w, h) = WindowGeometry.SetClientSize(projector.Handle, Config.Canvas.Width, Config.Canvas.Height);
         WindowGeometry.MoveToTopRight(projector.Handle);
-        return $"Student output window \"{projector.Title}\" is {w}x{h}. In Google Meet choose Present now → A window → this window.";
+        var where = monitor is null ? "" : $" on {monitor.Name}";
+        var fits = w == Config.Canvas.Width && h == Config.Canvas.Height
+            ? ""
+            : $" (not {Config.Canvas.Width}x{Config.Canvas.Height}: the screen is too small for it — choose a larger screen in the setup guide)";
+        return $"Student output window \"{projector.Title}\" is {w}x{h}{where}{fits}. In Google Meet choose Present now → A window → this window.";
     }
 
     public IReadOnlyList<WindowInfo> FindProjectorWindows() =>
@@ -884,6 +898,30 @@ public sealed class StudioController : IAsyncDisposable
         if (!IsConnected || string.IsNullOrEmpty(CurrentProgramScene)) return null;
         return await Api.GetSourceScreenshotAsync(CurrentProgramScene, width, "jpg", 75);
     }
+
+    /// <summary>A picture of one source on its own (a camera shows a picture only while a live scene shows it).</summary>
+    public async Task<byte[]?> GetSourcePreviewAsync(string sourceId, int width)
+    {
+        if (!IsConnected || !IsStudioCollectionActive || Config.FindSource(sourceId) is not { } source) return null;
+        return await Api.GetSourceScreenshotAsync(source.ObsName, width, "jpg", 75);
+    }
+
+    /// <summary>The studio's camera (the first camera source), or null when it has none.</summary>
+    public SourceDefinition? MainCamera =>
+        Config.FindSource(StudioDefaults.Camera) is { Kind: SourceKind.Camera } camera
+            ? camera
+            : Config.Sources.FirstOrDefault(s => s.Kind == SourceKind.Camera);
+
+    /// <summary>
+    /// The scene that shows a camera largest without a switch (Presentation + Camera), so it can be looked at
+    /// while it is chosen; null when no scene shows it.
+    /// </summary>
+    public SceneDefinition? SceneShowingLargest(string sourceId) =>
+        Config.Scenes
+            .SelectMany(s => s.Items.Where(i => i.SourceId == sourceId && !i.CameraCorner && s.IsItemVisible(i)).Select(i => (s, i)))
+            .OrderByDescending(u => u.i.Box.W * u.i.Box.H)
+            .Select(u => u.s)
+            .FirstOrDefault();
 
     /// <summary>Starts the dedicated demo browser (own profile: no personal tabs, history or sign-ins).</summary>
     public string LaunchDemoBrowser()

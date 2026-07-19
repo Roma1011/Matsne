@@ -178,6 +178,13 @@ public sealed class InkSettings
 public sealed class StudioConfig
 {
     public int Version { get; set; } = StudioDefaults.CurrentVersion;
+    /// <summary>The setup guide was finished or closed once; it opens by itself only on the very first start.</summary>
+    public bool SetupCompleted { get; set; }
+    /// <summary>
+    /// Screen the student output window (OBS's program projector) opens on: a <see cref="MonitorInfo.Id"/>.
+    /// Null, or a screen that is not connected: the screen the projector is on already.
+    /// </summary>
+    public string? OutputMonitor { get; set; }
     public ObsConnectionSettings Connection { get; set; } = new();
     public string ProfileName { get; set; } = "Teaching Studio";
     public string SceneCollectionName { get; set; } = "Teaching Studio";

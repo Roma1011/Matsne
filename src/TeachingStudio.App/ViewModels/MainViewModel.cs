@@ -58,7 +58,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         SwitchSceneCommand = new AsyncCommand(p => SwitchSceneAsync((string)p!), OnError, _ => CanControlScenes);
         SetupStudioCommand = new AsyncCommand(SetupStudioAsync, OnError, () => IsConnected && !_busy);
         OpenProjectorCommand = new AsyncCommand(OpenProjectorAsync, OnError, () => IsStudioReady);
-        SnapProjectorCommand = new RelayCommand(() => Run(() => Log(_studio.SnapProjector(), LogLevel.Success)), () => IsConnected);
+        SnapProjectorCommand = new AsyncCommand(async () => Log(await _studio.SnapProjectorAsync(), LogLevel.Success), OnError, () => IsConnected);
         FitSourceCommand = new AsyncCommand(p => FitSourceAsync((string)p!), OnError, _ => IsStudioReady);
         BlurSourceCommand = new AsyncCommand(p => ToggleBlurAsync((string)p!), OnError, _ => IsStudioReady);
         SetVariantCommand = new AsyncCommand(p => SetVariantAsync((string)p!), OnError);
@@ -69,6 +69,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         StartObsCommand = new RelayCommand(StartObs);
         OpenSourcesCommand = new RelayCommand(() => OpenSourcesRequested?.Invoke());
         OpenSettingsCommand = new RelayCommand(() => OpenSettingsRequested?.Invoke());
+        OpenSetupGuideCommand = new RelayCommand(() => OpenSetupGuideRequested?.Invoke());
         DismissErrorCommand = new RelayCommand(() => ErrorText = null);
         OpenBackupsCommand = new RelayCommand(() => OpenFolder(ObsConfigFiles.BackupRoot));
 
@@ -137,11 +138,14 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public ICommand StartObsCommand { get; }
     public ICommand OpenSourcesCommand { get; }
     public ICommand OpenSettingsCommand { get; }
+    /// <summary>Opens the setup guide (OBS, screens, studio, camera).</summary>
+    public ICommand OpenSetupGuideCommand { get; }
     public ICommand DismissErrorCommand { get; }
     public ICommand OpenBackupsCommand { get; }
 
     public event Action? OpenSourcesRequested;
     public event Action? OpenSettingsRequested;
+    public event Action? OpenSetupGuideRequested;
 
     // ------------------------------------------------------------------ lifecycle
 
@@ -258,8 +262,10 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     }
 
     /// <summary>
-    /// While the pen is on: Esc turns it off, Ctrl+Z and Ctrl+Y undo and redo ink. The pen never takes the keyboard
-    /// focus, so without these the keys would reach the app under the pen (Esc would end PowerPoint's slide show).
+    /// While the pen is on: Esc lets go of a selected shape or turns the pen off, Ctrl+Z and Ctrl+Y undo and redo ink,
+    /// and Delete removes the selected shape (taken only while a shape is selected, so it keeps reaching your editor
+    /// otherwise). The pen never takes the keyboard focus, so without these the keys would reach the app under the pen
+    /// (Esc would end PowerPoint's slide show).
     /// </summary>
     private void RegisterPenHotkeys(bool penOn)
     {
@@ -472,11 +478,25 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             "OBS must not be streaming or recording.",
             "Set up studio", MessageBoxButton.OKCancel, MessageBoxImage.Question);
         if (answer != MessageBoxResult.OK) return;
+        await RunSetupAsync();
+    }
 
+    /// <summary>
+    /// Creates or repairs the studio in OBS (backs up OBS's settings first) and refreshes the panel. Progress lines go
+    /// to the activity log and, if given, to <paramref name="progress"/> (the setup guide).
+    /// </summary>
+    public async Task RunSetupAsync(IProgress<string>? progress = null)
+    {
         await RunBusyAsync("Setting up studio…", async () =>
         {
-            var backup = await _studio.ProvisionAsync(new Progress<string>(m => Log(m)));
-            Log($"Studio is ready. Backup of the previous OBS configuration: {backup}", LogLevel.Success);
+            var backup = await _studio.ProvisionAsync(new Progress<string>(m =>
+            {
+                Log(m);
+                progress?.Report(m);
+            }));
+            var done = $"Studio is ready. Backup of the previous OBS configuration: {backup}";
+            Log(done, LogLevel.Success);
+            progress?.Report(done);
         });
         BuildSceneTiles();
         UpdateStudioState();
@@ -506,7 +526,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     {
         try
         {
-            var exe = FindObsExecutable() ?? throw new InvalidOperationException("OBS Studio installation not found.");
+            var exe = ObsConfigFiles.FindObsExecutable() ?? throw new InvalidOperationException("OBS Studio installation not found.");
             Process.Start(new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe)!, UseShellExecute = true });
             Log("Starting OBS…");
         }
@@ -514,17 +534,6 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         {
             OnError(ex);
         }
-    }
-
-    private static string? FindObsExecutable()
-    {
-        var installDir = Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\OBS Studio", "", null) as string;
-        var candidates = new[]
-        {
-            installDir is null ? null : Path.Combine(installDir, "bin", "64bit", "obs64.exe"),
-            @"C:\Program Files\obs-studio\bin\64bit\obs64.exe",
-        };
-        return candidates.FirstOrDefault(p => p is not null && File.Exists(p));
     }
 
     private static void OpenFolder(string path)

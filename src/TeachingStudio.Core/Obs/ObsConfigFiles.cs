@@ -13,6 +13,21 @@ public static class ObsConfigFiles
     public static string BackupRoot =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "obs-studio-backups");
 
+    /// <summary>OBS Studio's program file (from its installer's registry entry, or the default folder), or null.</summary>
+    public static string? FindObsExecutable()
+    {
+        var installDir = Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\OBS Studio", "", null) as string;
+        var candidates = new[]
+        {
+            installDir is null ? null : Path.Combine(installDir, "bin", "64bit", "obs64.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "obs-studio", "bin", "64bit", "obs64.exe"),
+        };
+        return candidates.FirstOrDefault(p => p is not null && File.Exists(p));
+    }
+
+    /// <summary>Whether OBS Studio is running for this Windows user.</summary>
+    public static bool IsObsRunning() => System.Diagnostics.Process.GetProcessesByName("obs64").Length > 0;
+
     /// <summary>
     /// Reads the native obs-websocket settings (Tools → WebSocket Server Settings) of the current Windows user.
     /// Returns null when the file does not exist yet.
