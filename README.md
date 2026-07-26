@@ -35,6 +35,28 @@ You switch between seven teaching scenes with one click or a hotkey. Students on
 
 ## One-time setup
 
+### Install
+
+Run **TeachingStudioSetup.exe** and follow the wizard: **Welcome → Location → Install → Finish**.
+
+- It installs for your Windows account only, by default into `%LOCALAPPDATA%\Programs\TeachingStudio`.
+  It needs no administrator rights and shows no UAC prompt.
+- It adds **Teaching Studio** to the Start menu and, if you want, the desktop, and lists it in
+  **Settings → Apps → Installed apps**.
+- **Updating:** run the newer TeachingStudioSetup.exe. It finds the installed version, copies it to
+  `TeachingStudio.backup-<version>-<date>` next to the install folder, then replaces the program files.
+  Your settings, hotkeys, windows and OBS scenes stay as they are.
+- **Teaching Studio must be closed** while Setup replaces its files. Setup never closes it for you, so a
+  lesson in progress is never cut off: close it (X), then click **Try again**.
+- **Removing:** Settings → Apps → Installed apps → Teaching Studio → **Uninstall**. This removes only the files
+  Setup installed, its shortcuts and the Installed apps entry. It keeps your settings
+  (`%APPDATA%\TeachingStudio`), the backups and OBS's Teaching Studio profile and scenes.
+- Teaching Studio and Setup need the **.NET 10 Desktop Runtime**. If it is missing, Windows offers the
+  download when Setup starts.
+- For IT departments: `TeachingStudioSetup.exe /silent` installs without a window (`/dir=<folder>`,
+  `/nostartmenu`, `/nodesktop`, `/norun`), and `/uninstall /silent` removes it. Exit code 0 means done,
+  2 that Teaching Studio is open, 1 that something failed.
+
 ### The setup guide
 
 The first time Teaching Studio starts, the **setup guide** opens by itself. It fits Teaching Studio to this
@@ -435,6 +457,8 @@ document it.
 | What | Where |
 |---|---|
 | Installed app | `%LOCALAPPDATA%\Programs\TeachingStudio\TeachingStudio.exe` (Start menu: *Teaching Studio*) |
+| Uninstaller and install log | `TeachingStudioSetup.exe`, `install-log.txt` and `setup-files.txt` in the install folder |
+| Earlier versions | `%LOCALAPPDATA%\Programs\TeachingStudio.backup-<version>-<date>` (made by Setup before each update) |
 | Settings, sources, layouts | `%APPDATA%\TeachingStudio\studio.json` |
 | Encrypted password (optional) | `%APPDATA%\TeachingStudio\obs-websocket.secret` |
 | Demo browser profile | `%LOCALAPPDATA%\TeachingStudio\DemoBrowserProfile` |
@@ -469,10 +493,14 @@ The project needs the .NET 10 SDK on Windows 10 2004 or later.
 
 ```
 dotnet build TeachingStudio.slnx
-dotnet publish src/TeachingStudio.App -c Release -o "%LOCALAPPDATA%\Programs\TeachingStudio"
+.\build-setup.ps1 -OutDir C:\TeachingStudio-setup
 ```
 
-The solution has three projects:
+`build-setup.ps1` publishes the app and the command line, zips them with this README and embeds the zip in
+**TeachingStudioSetup.exe**, a single file. Give that file to anyone who should install Teaching Studio. The
+version comes from `Directory.Build.props`.
+
+The solution has four projects:
 
 - **TeachingStudio.Core**: the OBS WebSocket 5 client (authentication, requests, events), window
   discovery and matching (Win32), slide-show geometry, studio configuration, provisioning and the
@@ -481,3 +509,5 @@ The solution has three projects:
   view models, the hotkey service (RegisterHotKey on a message-only window) and the capture guard
   (SetWindowDisplayAffinity).
 - **TeachingStudio.Cli**: the command line for setup, diagnostics and automation.
+- **TeachingStudio.Setup**: the installer wizard (WPF). It installs per user, backs up before updating, never
+  closes a running Teaching Studio, registers in Installed apps and uninstalls only what it installed.
