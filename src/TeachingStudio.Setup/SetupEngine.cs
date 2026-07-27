@@ -248,18 +248,23 @@ public static class SetupEngine
 
             // 4. Shortcuts.
             var exe = Path.Combine(folder, Product.ExeName);
+            var changed = new List<string> { exe };
             if (options.StartMenuShortcut)
             {
                 var link = Path.Combine(options.StartMenuFolder, Product.ShortcutName);
                 ShellLink.Create(link, exe, folder, "Teaching Studio for OBS: teaching scenes, camera and pen");
+                changed.Add(link);
                 log.Add($"Start menu: {link}");
             }
             if (options.DesktopShortcut)
             {
                 var link = Path.Combine(options.DesktopFolder, Product.ShortcutName);
                 ShellLink.Create(link, exe, folder, "Teaching Studio for OBS: teaching scenes, camera and pen");
+                changed.Add(link);
                 log.Add($"Desktop: {link}");
             }
+            // An update can bring a new icon for the same path; Explorer would keep drawing the old one.
+            ShellChange.Refresh([.. changed]);
 
             // 5. Installed apps entry.
             if (options.Register)
@@ -354,6 +359,7 @@ public static class SetupEngine
                     log.Add($"Removed shortcut {link}");
                 }
             }
+            ShellChange.Refresh();
 
             if (unregister)
             {

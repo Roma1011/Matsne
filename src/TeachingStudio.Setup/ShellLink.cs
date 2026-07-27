@@ -5,6 +5,33 @@ using System.Text;
 
 namespace TeachingStudio.Setup;
 
+/// <summary>
+/// Tells Explorer that files changed, so it draws their new icons. Explorer keeps icons in memory per path:
+/// without this, the taskbar, Start menu and desktop keep showing the icon an earlier version had.
+/// </summary>
+public static class ShellChange
+{
+    private const int SHCNE_UPDATEITEM = 0x00002000, SHCNE_ASSOCCHANGED = 0x08000000;
+    private const uint SHCNF_IDLIST = 0x0000, SHCNF_PATHW = 0x0005;
+
+    public static void Refresh(params string[] paths)
+    {
+        try
+        {
+            foreach (var path in paths) SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW, path, IntPtr.Zero);
+            // The same notification installers send after changing icons: Explorer reloads the icons it cached.
+            SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, null, IntPtr.Zero);
+        }
+        catch
+        {
+            // Only cosmetic: the new icon then appears after the next sign-in.
+        }
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern void SHChangeNotify(int eventId, uint flags, string? item1, IntPtr item2);
+}
+
 /// <summary>Creates and reads Windows shortcuts (.lnk) through the shell's own ShellLink object.</summary>
 public static class ShellLink
 {
