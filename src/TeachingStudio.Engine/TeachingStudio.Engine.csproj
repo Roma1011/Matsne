@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The built-in engine: captures windows (Windows Graphics Capture) and cameras (Media Foundation) without OBS.
+    It talks to Windows through COM directly, so it needs no NuGet packages and no Windows SDK projection.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>TeachingStudio.Engine</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+</Project>
