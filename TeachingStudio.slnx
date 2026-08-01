@@ -3,6 +3,8 @@
     <Project Path="src/TeachingStudio.App/TeachingStudio.App.csproj" />
     <Project Path="src/TeachingStudio.Cli/TeachingStudio.Cli.csproj" />
     <Project Path="src/TeachingStudio.Core/TeachingStudio.Core.csproj" />
+    <Project Path="src/TeachingStudio.Engine/TeachingStudio.Engine.csproj" />
+    <Project Path="src/TeachingStudio.Live/TeachingStudio.Live.csproj" />
     <Project Path="src/TeachingStudio.Setup/TeachingStudio.Setup.csproj" />
   </Folder>
 </Solution>

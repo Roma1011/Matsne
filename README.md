@@ -30,6 +30,7 @@ You switch between seven teaching scenes with one click or a hotkey. Students on
 12. [Files and folders](#files-and-folders)
 13. [Troubleshooting](#troubleshooting)
 14. [Building from source](#building-from-source)
+15. [Built-in engine (prototype)](#built-in-engine-prototype)
 
 ---
 
@@ -500,7 +501,7 @@ dotnet build TeachingStudio.slnx
 **TeachingStudioSetup.exe**, a single file. Give that file to anyone who should install Teaching Studio. The
 version comes from `Directory.Build.props`.
 
-The solution has four projects:
+The solution has six projects:
 
 - **TeachingStudio.Core**: the OBS WebSocket 5 client (authentication, requests, events), window
   discovery and matching (Win32), slide-show geometry, studio configuration, provisioning and the
@@ -511,3 +512,48 @@ The solution has four projects:
 - **TeachingStudio.Cli**: the command line for setup, diagnostics and automation.
 - **TeachingStudio.Setup**: the installer wizard (WPF). It installs per user, backs up before updating, never
   closes a running Teaching Studio, registers in Installed apps and uninstalls only what it installed.
+- **TeachingStudio.Engine** (prototype): window capture and camera capture without OBS.
+- **TeachingStudio.Live** (prototype): the panel that composes the students' picture with the engine.
+
+---
+
+## Built-in engine (prototype)
+
+This branch (`prototype/built-in-engine`) tests whether Teaching Studio can build the students' picture
+itself, without OBS. **Teaching Studio Live** composes one window and the camera into a 1920×1080 picture
+in its own window, *Teaching Studio — students' view*, which Google Meet shares like the OBS projector today.
+
+```
+dotnet run --project src/TeachingStudio.Live
+```
+
+1. Pick the **window** (PowerPoint, Rider, SSMS, a browser) and the **camera**.
+2. Pick the **scene**: *Window*, *Window + camera* (camera in the bottom-right corner) or *Camera*.
+3. Click **Open students' view** and share that window in Meet. The panel itself is hidden from every capture.
+
+How it works:
+
+- **Windows**: Windows Graphics Capture, the API OBS's window capture uses. It captures that one window
+  (never the desktop or notifications), cropped to its content like OBS's *client area* option, also while
+  other windows cover it.
+- **Camera**: Media Foundation's source reader, which decodes the camera's own format (MJPG, NV12, YUY2).
+  It picks the largest format up to 1080 lines at 25 fps or more.
+- **Picture**: a 1920×1080 WPF stage, drawn on the GPU with high-quality scaling.
+- Both talk to Windows through COM directly: no NuGet packages, so Setup stays small.
+
+Measured on an RTX 3060 / 8 threads, 5120×1440 screen:
+
+| | |
+|---|---|
+| Text in a 1920×1080 window | pixel-identical in the students' picture |
+| A slide that doesn't move | about 2–3% CPU |
+| A 1920×1080 window animating at 30 fps | about 0.4 of one CPU core; every frame captured and drawn |
+| HP 320 FHD Webcam | 1920×1080 NV12; 30 fps in good light, 15 fps in a dark room (the camera's own exposure) |
+
+Limits of the prototype:
+
+- One window and one camera; no pen, no background blur, no recording.
+- A window must be **on the screen** to update. It may be covered by other windows, but a window
+  that is minimized or moved off every monitor stops updating, as in OBS.
+- Most cameras serve one app at a time: close OBS (or Meet's own camera) before picking the camera here.
+- Frames pass through the CPU once (GPU → memory → GPU). A final version would compose on the GPU only.
