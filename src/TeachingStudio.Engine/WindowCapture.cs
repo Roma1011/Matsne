@@ -7,7 +7,13 @@ namespace TeachingStudio.Engine;
 /// <summary>
 /// Captures one window with Windows Graphics Capture, the API OBS uses for window capture: only that
 /// window's own pixels, also while other windows cover it, never the desktop or notifications.
-/// Frames arrive in <see cref="Frames"/>, cropped to the client area like OBS's "client area" option.
+/// Frames arrive in <see cref="Frames"/>, cropped to the client area like OBS's "client area" option and then by
+/// <see cref="SetCrop"/> (PowerPoint's black bars, for example).
+/// <para>
+/// Every new frame is first copied on the GPU, which costs the CPU nothing. Only while <see cref="Active"/> (the
+/// window is on air) is it also read back into <see cref="Frames"/> at full rate; otherwise at most once a second.
+/// Switching a window on air therefore shows its newest picture at once, even when it has not changed since.
+/// </para>
 /// </summary>
 public sealed unsafe class WindowCapture : IDisposable
 {
@@ -20,8 +26,15 @@ public sealed unsafe class WindowCapture : IDisposable
     private static readonly Guid IID_IDirect3DDxgiInterfaceAccess = new("a9b3d012-3df2-4ee3-b8d1-8695f457d3c1");
     private static readonly Guid IID_ID3D11Texture2D = new("6f15aaf2-d208-4e89-9ab4-489535d34f9c");
 
+    /// <summary>A window that is not on air is read back at most this often.</summary>
+    private const long IdleReadMilliseconds = 1000;
+
     private readonly Thread _thread;
     private volatile bool _stop;
+    private volatile bool _active = true;
+    private volatile CropValues _crop = new(0, 0, 0, 0);
+
+    private sealed record CropValues(int Left, int Top, int Right, int Bottom);
 
     public WindowCapture(IntPtr window, bool showCursor = true, bool clientAreaOnly = true)
     {
@@ -31,6 +44,23 @@ public sealed unsafe class WindowCapture : IDisposable
         _thread = new Thread(Run) { IsBackground = true, Name = "Window capture" };
         _thread.SetApartmentState(ApartmentState.MTA);
     }
+
+    /// <summary>The window is on air: every new frame is read into <see cref="Frames"/> at once.</summary>
+    public bool Active
+    {
+        get => _active;
+        set => _active = value;
+    }
+
+    /// <summary>Pixels cut off each side of the client area; applies to the newest picture at once.</summary>
+    public void SetCrop(int left, int top, int right, int bottom)
+    {
+        var crop = new CropValues(Math.Max(0, left), Math.Max(0, top), Math.Max(0, right), Math.Max(0, bottom));
+        if (crop != _crop) _crop = crop;
+    }
+
+    /// <summary>The capture thread is still running (it ends when the window closes or capturing fails).</summary>
+    public bool IsRunning => _thread.IsAlive && Error is null;
 
     public IntPtr Window { get; }
     public bool ShowCursor { get; }
@@ -67,8 +97,8 @@ public sealed unsafe class WindowCapture : IDisposable
     {
         WinRT.InitializeThread();
         var (device, context) = D3D11.CreateDevice();
-        IntPtr winrtDevice = 0, item = 0, pool = 0, session = 0, staging = 0;
-        uint stagingWidth = 0, stagingHeight = 0;
+        IntPtr winrtDevice = 0, item = 0, pool = 0, session = 0, staging = 0, latest = 0;
+        uint stagingWidth = 0, stagingHeight = 0, latestWidth = 0, latestHeight = 0;
         timeBeginPeriod(1); // sleep in 1 ms steps instead of 15.6 ms while waiting for frames
         try
         {
@@ -109,6 +139,10 @@ public sealed unsafe class WindowCapture : IDisposable
             var poolSize = size;
             var copyTimes = new Queue<double>();
             var watch = new Stopwatch();
+            var clock = Stopwatch.StartNew();
+            var lastRead = long.MinValue / 2;
+            var dirty = false;
+            CropValues? readCrop = null;
             while (!_stop)
             {
                 // Take the newest frame; older ones waiting in the pool are dropped.
@@ -118,72 +152,99 @@ public sealed unsafe class WindowCapture : IDisposable
                     if (frame != 0) Marshal.Release(frame);
                     frame = next;
                 }
-                if (frame == 0)
+                if (frame == 0 && !IsWindow(Window))
                 {
-                    if (!IsWindow(Window))
+                    Error = "The window was closed.";
+                    return;
+                }
+
+                if (frame != 0)
+                {
+                    SizeInt32 content;
+                    IntPtr surface = 0, access = 0, texture = 0;
+                    try
                     {
-                        Error = "The window was closed.";
-                        return;
+                        Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, SizeInt32*, int>)Com.Vtbl(frame)[8])(frame, &content), "Reading the frame size");
+                        Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr*, int>)Com.Vtbl(frame)[6])(frame, &surface), "Reading the frame");
+                        access = Com.Query(surface, IID_IDirect3DDxgiInterfaceAccess, "Reading the frame");
+                        var iid = IID_ID3D11Texture2D;
+                        Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, Guid*, IntPtr*, int>)Com.Vtbl(access)[3])(access, &iid, &texture), "Reading the frame");
+
+                        var desc = D3D11.GetDesc(texture);
+                        var width = (uint)Math.Min(content.Width, (int)desc.Width);
+                        var height = (uint)Math.Min(content.Height, (int)desc.Height);
+                        var box = (ClientAreaOnly ? ClientBox(Window, width, height) : null) ?? new Box { Right = width, Bottom = height, Back = 1 };
+                        var w = box.Right - box.Left;
+                        var h = box.Bottom - box.Top;
+                        if (w > 0 && h > 0)
+                        {
+                            // GPU to GPU: the newest client area, kept until it is read back.
+                            if (latest == 0 || latestWidth != w || latestHeight != h)
+                            {
+                                Com.Release(ref latest);
+                                latest = D3D11.CreateGpuTexture(device, w, h);
+                                (latestWidth, latestHeight) = (w, h);
+                            }
+                            D3D11.CopyRegion(context, latest, texture, box);
+                            dirty = true;
+                        }
                     }
-                    Thread.Sleep(1);
-                    continue;
-                }
-
-                SizeInt32 content;
-                IntPtr surface = 0, access = 0, texture = 0;
-                try
-                {
-                    Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, SizeInt32*, int>)Com.Vtbl(frame)[8])(frame, &content), "Reading the frame size");
-                    Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr*, int>)Com.Vtbl(frame)[6])(frame, &surface), "Reading the frame");
-                    access = Com.Query(surface, IID_IDirect3DDxgiInterfaceAccess, "Reading the frame");
-                    var iid = IID_ID3D11Texture2D;
-                    Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, Guid*, IntPtr*, int>)Com.Vtbl(access)[3])(access, &iid, &texture), "Reading the frame");
-
-                    var desc = D3D11.GetDesc(texture);
-                    var width = (uint)Math.Min(content.Width, (int)desc.Width);
-                    var height = (uint)Math.Min(content.Height, (int)desc.Height);
-                    var box = (ClientAreaOnly ? ClientBox(Window, width, height) : null) ?? new Box { Right = width, Bottom = height, Back = 1 };
-                    var w = box.Right - box.Left;
-                    var h = box.Bottom - box.Top;
-                    if (w > 0 && h > 0)
+                    finally
                     {
-                        watch.Restart();
-                        if (staging == 0 || stagingWidth != w || stagingHeight != h)
-                        {
-                            Com.Release(ref staging);
-                            staging = D3D11.CreateStagingTexture(device, w, h);
-                            (stagingWidth, stagingHeight) = (w, h);
-                        }
-                        D3D11.CopyRegion(context, staging, texture, box);
-                        var mapped = D3D11.Map(context, staging);
-                        try
-                        {
-                            Frames.Write((byte*)mapped.Data, (int)mapped.RowPitch, (int)w, (int)h);
-                        }
-                        finally
-                        {
-                            D3D11.Unmap(context, staging);
-                        }
-                        copyTimes.Enqueue(watch.Elapsed.TotalMilliseconds);
-                        if (copyTimes.Count > 30) copyTimes.Dequeue();
-                        CopyMilliseconds = copyTimes.Average();
+                        Com.Release(ref texture);
+                        Com.Release(ref access);
+                        Com.Release(ref surface);
+                        Marshal.Release(frame);
+                    }
+
+                    // The window was resized: let the pool hand out frames of the new size.
+                    if (content.Width != poolSize.Width || content.Height != poolSize.Height)
+                    {
+                        Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, int, int, SizeInt32, int>)Com.Vtbl(pool)[6])(
+                            pool, winrtDevice, (int)D3D11.FormatBgra8, 2, content), "Resizing the frame pool");
+                        poolSize = content;
                     }
                 }
-                finally
+
+                // Read the newest picture back for the screen: at once while on air (or when the crop changed),
+                // otherwise at most once a second.
+                var crop = _crop;
+                var due = (dirty && (_active || clock.ElapsedMilliseconds - lastRead >= IdleReadMilliseconds)) || (latest != 0 && crop != readCrop);
+                if (due && latest != 0)
                 {
-                    Com.Release(ref texture);
-                    Com.Release(ref access);
-                    Com.Release(ref surface);
-                    Marshal.Release(frame);
+                    var left = (uint)Math.Min(crop.Left, (int)latestWidth - 1);
+                    var top = (uint)Math.Min(crop.Top, (int)latestHeight - 1);
+                    var right = (uint)Math.Max(left + 1, (int)latestWidth - crop.Right);
+                    var bottom = (uint)Math.Max(top + 1, (int)latestHeight - crop.Bottom);
+                    var w = right - left;
+                    var h = bottom - top;
+                    watch.Restart();
+                    if (staging == 0 || stagingWidth != w || stagingHeight != h)
+                    {
+                        Com.Release(ref staging);
+                        staging = D3D11.CreateStagingTexture(device, w, h);
+                        (stagingWidth, stagingHeight) = (w, h);
+                    }
+                    D3D11.CopyRegion(context, staging, latest, new Box { Left = left, Top = top, Right = right, Bottom = bottom, Back = 1 });
+                    var mapped = D3D11.Map(context, staging);
+                    try
+                    {
+                        Frames.Write((byte*)mapped.Data, (int)mapped.RowPitch, (int)w, (int)h);
+                    }
+                    finally
+                    {
+                        D3D11.Unmap(context, staging);
+                    }
+                    dirty = false;
+                    readCrop = crop;
+                    lastRead = clock.ElapsedMilliseconds;
+                    copyTimes.Enqueue(watch.Elapsed.TotalMilliseconds);
+                    if (copyTimes.Count > 30) copyTimes.Dequeue();
+                    CopyMilliseconds = copyTimes.Average();
                 }
 
-                // The window was resized: let the pool hand out frames of the new size.
-                if (content.Width != poolSize.Width || content.Height != poolSize.Height)
-                {
-                    Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, int, int, SizeInt32, int>)Com.Vtbl(pool)[6])(
-                        pool, winrtDevice, (int)D3D11.FormatBgra8, 2, content), "Resizing the frame pool");
-                    poolSize = content;
-                }
+                // Waiting for the next frame: 1 ms steps on air, a little longer for windows that are not shown.
+                if (frame == 0) Thread.Sleep(_active ? 1 : 4);
             }
         }
         finally
@@ -194,6 +255,7 @@ public sealed unsafe class WindowCapture : IDisposable
             Com.Release(ref session);
             Com.Release(ref pool);
             Com.Release(ref staging);
+            Com.Release(ref latest);
             Com.Release(ref item);
             Com.Release(ref winrtDevice);
             Com.Release(ref context);

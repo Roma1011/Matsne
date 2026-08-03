@@ -11,6 +11,7 @@ public sealed record CameraInfo(string Name, string Id)
 /// <summary>
 /// Reads a camera with Media Foundation's source reader, which also decodes MJPG/NV12/YUY2 to 32-bit RGB.
 /// Picks the camera's largest format up to <see cref="MaxHeight"/> lines that runs at 25 fps or more.
+/// The camera is chosen on the capture thread, so opening it never holds up the screen.
 /// </summary>
 public sealed unsafe class CameraCapture : IDisposable
 {
@@ -35,15 +36,38 @@ public sealed unsafe class CameraCapture : IDisposable
     private readonly Thread _thread;
     private volatile bool _stop;
 
-    public CameraCapture(CameraInfo camera, int maxHeight = 1080)
+    private readonly string? _id;
+
+    /// <summary>Opens exactly this camera.</summary>
+    public CameraCapture(CameraInfo camera, int maxHeight = 1080) : this(camera.Name, maxHeight)
     {
-        Camera = camera;
+        _id = camera.Id;
+    }
+
+    /// <summary>
+    /// Opens the first camera whose name contains <paramref name="nameHint"/>, or with no hint the first camera that
+    /// is not a virtual one. A hint that matches no connected camera opens nothing: another camera is never shown instead.
+    /// </summary>
+    public CameraCapture(string? nameHint, int maxHeight = 1080)
+    {
+        NameHint = string.IsNullOrWhiteSpace(nameHint) ? null : nameHint.Trim();
         MaxHeight = maxHeight;
         _thread = new Thread(Run) { IsBackground = true, Name = "Camera capture" };
         _thread.SetApartmentState(ApartmentState.MTA);
     }
 
-    public CameraInfo Camera { get; }
+    /// <summary>What the camera was asked for by: part of its name, or null for the first real camera.</summary>
+    public string? NameHint { get; }
+
+    /// <summary>The camera that was opened; null until it is found.</summary>
+    public CameraInfo? Camera { get; private set; }
+
+    /// <summary>The capture thread is still running (it ends when the camera fails or is unplugged).</summary>
+    public bool IsRunning => _thread.IsAlive && Error is null;
+
+    /// <summary>Virtual cameras (OBS's own) show what OBS shows, not a person; they are never picked by themselves.</summary>
+    public static bool IsVirtual(string name) =>
+        name.Contains("OBS Virtual Camera", StringComparison.OrdinalIgnoreCase) || name.Contains("OBS-Camera", StringComparison.OrdinalIgnoreCase);
     public int MaxHeight { get; }
     public FrameSlot Frames { get; } = new();
 
@@ -80,6 +104,23 @@ public sealed unsafe class CameraCapture : IDisposable
         return result;
     }
 
+    /// <summary>
+    /// <see cref="List"/> on a thread of its own: some camera drivers take a moment to answer, and the screen
+    /// must not wait for them.
+    /// </summary>
+    public static Task<IReadOnlyList<CameraInfo>> ListAsync()
+    {
+        var done = new TaskCompletionSource<IReadOnlyList<CameraInfo>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            try { done.SetResult(List()); }
+            catch (Exception e) { done.SetException(e); }
+        }) { IsBackground = true, Name = "Camera list" };
+        thread.SetApartmentState(ApartmentState.MTA);
+        thread.Start();
+        return done.Task;
+    }
+
     private void Run()
     {
         try
@@ -105,14 +146,19 @@ public sealed unsafe class CameraCapture : IDisposable
         IntPtr activate = 0, source = 0, attributes = 0, reader = 0;
         try
         {
-            ForEachDevice((a, _, id) =>
+            ForEachDevice((a, name, id) =>
             {
-                if (id != Camera.Id) return false;
+                var match = _id is not null ? id == _id
+                    : NameHint is not null ? name.Contains(NameHint, StringComparison.OrdinalIgnoreCase)
+                    : !IsVirtual(name);
+                if (!match) return false;
                 activate = a;
                 Marshal.AddRef(a);
+                Camera = new CameraInfo(name, id);
                 return true;
             });
-            if (activate == 0) throw new InvalidOperationException($"{Camera.Name} is no longer connected.");
+            if (activate == 0)
+                throw new InvalidOperationException(NameHint is null ? "No camera is connected." : $"“{NameHint}” is not connected.");
 
             var iid = IID_IMFMediaSource;
             Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, Guid*, IntPtr*, int>)Com.Vtbl(activate)[33])(activate, &iid, &source), "Opening the camera");
@@ -153,7 +199,7 @@ public sealed unsafe class CameraCapture : IDisposable
                     Marshal.Release(type);
                 }
             }
-            if (best == 0) throw new InvalidOperationException($"{Camera.Name} offers no video format.");
+            if (best == 0) throw new InvalidOperationException($"{Camera?.Name ?? "The camera"} offers no video format.");
             var setCurrent = (delegate* unmanaged[Stdcall]<IntPtr, uint, IntPtr, IntPtr, int>)vtbl[7];
             try
             {
@@ -312,7 +358,7 @@ public sealed unsafe class CameraCapture : IDisposable
             0x80070005 => "Windows doesn't let desktop apps use the camera: Settings → Privacy & security → Camera → Let desktop apps access your camera.",
             0xC00D3704 or 0xC00DABE4 or 0xC00DABE5 or 0x800705AA =>
                 "The camera is in use by another app (OBS, Meet, Teams…). Close it there; Windows gives most cameras to one app at a time.",
-            _ => "Camera: " + e.Message,
+            _ => e is InvalidOperationException ? e.Message : "Camera: " + e.Message,
         };
     }
 

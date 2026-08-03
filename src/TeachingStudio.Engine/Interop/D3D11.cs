@@ -27,7 +27,7 @@ internal struct Box
     public uint Left, Top, Front, Right, Bottom, Back;
 }
 
-/// <summary>The few Direct3D 11 calls the capture needs: a device, a CPU-readable copy of a frame, Map/Unmap.</summary>
+/// <summary>The few Direct3D 11 calls the capture needs: a device, copies of a frame on the GPU and for the CPU, Map/Unmap.</summary>
 internal static unsafe class D3D11
 {
     public const uint FormatBgra8 = 87; // DXGI_FORMAT_B8G8R8A8_UNORM, also DirectXPixelFormat.B8G8R8A8UIntNormalized
@@ -76,13 +76,20 @@ internal static unsafe class D3D11
         }
     }
 
-    public static IntPtr CreateStagingTexture(IntPtr device, uint width, uint height)
+    /// <summary>A copy of a frame the CPU can read (after <see cref="Map"/>).</summary>
+    public static IntPtr CreateStagingTexture(IntPtr device, uint width, uint height) =>
+        CreateTexture(device, width, height, usage: 3 /* D3D11_USAGE_STAGING */, cpuAccess: 0x20000 /* D3D11_CPU_ACCESS_READ */);
+
+    /// <summary>A copy of a frame that stays on the GPU (copying into it costs the CPU nothing).</summary>
+    public static IntPtr CreateGpuTexture(IntPtr device, uint width, uint height) =>
+        CreateTexture(device, width, height, usage: 0 /* D3D11_USAGE_DEFAULT */, cpuAccess: 0);
+
+    private static IntPtr CreateTexture(IntPtr device, uint width, uint height, uint usage, uint cpuAccess)
     {
         var desc = new Texture2DDesc
         {
             Width = width, Height = height, MipLevels = 1, ArraySize = 1, Format = FormatBgra8, SampleCount = 1,
-            Usage = 3, // D3D11_USAGE_STAGING
-            CpuAccessFlags = 0x20000, // D3D11_CPU_ACCESS_READ
+            Usage = usage, CpuAccessFlags = cpuAccess,
         };
         IntPtr texture;
         Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, Texture2DDesc*, IntPtr, IntPtr*, int>)Com.Vtbl(device)[5])(device, &desc, IntPtr.Zero, &texture),
