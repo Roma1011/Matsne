@@ -32,6 +32,16 @@ public enum SourceAdapter
     ScreenOverlay,
 }
 
+/// <summary>What builds the students' picture.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum OutputEngine
+{
+    /// <summary>Teaching Studio itself: captures the windows and the camera and draws the students' view. No OBS needed.</summary>
+    BuiltIn,
+    /// <summary>OBS Studio, controlled over its WebSocket: Teaching Studio's scenes live in an OBS scene collection.</summary>
+    Obs,
+}
+
 public sealed class ObsConnectionSettings
 {
     public string Host { get; set; } = "127.0.0.1";
@@ -178,10 +188,14 @@ public sealed class InkSettings
 public sealed class StudioConfig
 {
     public int Version { get; set; } = StudioDefaults.CurrentVersion;
+    /// <summary>What builds the students' picture: Teaching Studio itself (no OBS needed), or OBS Studio.</summary>
+    public OutputEngine Engine { get; set; } = OutputEngine.BuiltIn;
+    /// <summary>Key of the scene the built-in engine has on air, so it comes back after a restart (OBS keeps its own).</summary>
+    public string? LiveScene { get; set; }
     /// <summary>The setup guide was finished or closed once; it opens by itself only on the very first start.</summary>
     public bool SetupCompleted { get; set; }
     /// <summary>
-    /// Screen the student output window (OBS's program projector) opens on: a <see cref="MonitorInfo.Id"/>.
+    /// Screen the student output window (the students' view, or OBS's program projector) opens on: a <see cref="MonitorInfo.Id"/>.
     /// Null, or a screen that is not connected: the screen the projector is on already.
     /// </summary>
     public string? OutputMonitor { get; set; }

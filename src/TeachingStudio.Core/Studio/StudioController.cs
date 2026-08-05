@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using TeachingStudio.Core.Obs;
 using TeachingStudio.Core.Windowing;
+using TeachingStudio.Engine;
 
 namespace TeachingStudio.Core.Studio;
 
@@ -15,9 +16,10 @@ public sealed record SourceStatus(string SourceId, string Name, SourceKind Kind,
 }
 
 /// <summary>
-/// Everything the control panel and the CLI do with OBS: connect, switch scenes, keep window sources bound
-/// to the right application windows, crop slides exactly, size windows pixel-perfectly and open the
-/// student-facing projector.
+/// Everything the control panel and the CLI do with the studio: switch scenes, keep window sources bound to the
+/// right application windows, crop slides exactly and size windows pixel-perfectly. The students' picture is built
+/// either by Teaching Studio's own engine (<see cref="Live"/>, drawn by the control panel's students' view) or by
+/// OBS, which this class connects to and controls over its WebSocket.
 /// </summary>
 public sealed class StudioController : IAsyncDisposable
 {
@@ -83,12 +85,85 @@ public sealed class StudioController : IAsyncDisposable
     /// <summary>Something the controller did on its own that the user should read about (one line).</summary>
     public event Action<string>? Notice;
 
-    public void SaveConfig() => Store.Save(Config);
+    public void SaveConfig()
+    {
+        Store.Save(Config);
+        LayoutChanged?.Invoke();
+    }
 
     public void ReloadConfig()
     {
         Config = Store.LoadOrCreate();
         ResetTracking();
+        LayoutChanged?.Invoke();
+    }
+
+    // ------------------------------------------------------------------ built-in engine
+
+    /// <summary>OBS builds the students' picture (otherwise Teaching Studio's own engine does).</summary>
+    public bool UsesObs => Config.Engine == OutputEngine.Obs;
+
+    /// <summary>Scenes can be switched: always with the built-in engine, with OBS once it is connected and set up.</summary>
+    public bool IsReady => !UsesObs || (IsConnected && IsStudioCollectionActive);
+
+    /// <summary>The window and camera captures of the built-in engine.</summary>
+    public LiveCapture Live { get; } = new();
+
+    /// <summary>The scene on air, or null.</summary>
+    public SceneDefinition? LiveScene => string.IsNullOrEmpty(CurrentProgramScene)
+        ? null
+        : Config.Scenes.FirstOrDefault(s => s.ObsName == CurrentProgramScene);
+
+    /// <summary>studio.json changed (scenes, boxes, camera switches, sources): the students' view is laid out again.</summary>
+    public event Action? LayoutChanged;
+
+    /// <summary>Starts the built-in engine with the scene that was on air last time (or the first scene).</summary>
+    public void StartBuiltIn()
+    {
+        ResetTracking();
+        var scene = Config.FindScene(Config.LiveScene ?? "") ?? Config.Scenes.FirstOrDefault();
+        CurrentProgramScene = scene?.ObsName ?? "";
+        UpdateOnAir();
+        StudioStateChanged?.Invoke();
+        ProgramSceneChanged?.Invoke(CurrentProgramScene);
+    }
+
+    /// <summary>Stops every capture of the built-in engine (switching to OBS, or closing).</summary>
+    public void StopBuiltIn()
+    {
+        Live.StopAll();
+        ResetTracking();
+        CurrentProgramScene = "";
+        StudioStateChanged?.Invoke();
+        ProgramSceneChanged?.Invoke(CurrentProgramScene);
+    }
+
+    private void PutOnAirLocally(SceneDefinition scene)
+    {
+        CurrentProgramScene = scene.ObsName;
+        if (Config.LiveScene != scene.Key)
+        {
+            Config.LiveScene = scene.Key;
+            Store.Save(Config);
+        }
+        UpdateOnAir();
+        ProgramSceneChanged?.Invoke(CurrentProgramScene);
+    }
+
+    /// <summary>
+    /// Tells the captures what the live scene shows: those windows are read at full rate, the camera is opened while
+    /// a visible item shows it and released a few seconds after none does.
+    /// </summary>
+    private void UpdateOnAir()
+    {
+        if (UsesObs) return;
+        var scene = LiveScene;
+        var onAir = scene is null
+            ? new HashSet<string>()
+            : scene.Items.Where(scene.IsItemVisible).Select(i => i.SourceId).ToHashSet();
+        Live.SetOnAir(onAir);
+        foreach (var camera in Config.Sources.Where(s => s.Kind == SourceKind.Camera))
+            Live.SetCamera(camera.Id, camera.CameraDeviceHint, camera.Enabled && onAir.Contains(camera.Id));
     }
 
     // ------------------------------------------------------------------ connection
@@ -203,7 +278,7 @@ public sealed class StudioController : IAsyncDisposable
     public async Task SwitchSceneAsync(string sceneKey)
     {
         var scene = Config.FindScene(sceneKey) ?? throw new InvalidOperationException($"Unknown scene '{sceneKey}'.");
-        EnsureStudioActive();
+        if (UsesObs) EnsureStudioActive();
         if (Config.PixelPerfectOnSwitch)
         {
             foreach (var item in scene.Items.Where(scene.IsItemVisible))
@@ -213,7 +288,14 @@ public sealed class StudioController : IAsyncDisposable
                     await TryFitWindowAsync(source, item.Box);
             }
         }
-        await Api.SetCurrentProgramSceneAsync(scene.ObsName);
+        await PutOnAirAsync(scene);
+    }
+
+    /// <summary>Puts a scene on air as it is (no window is resized).</summary>
+    public async Task PutOnAirAsync(SceneDefinition scene)
+    {
+        if (UsesObs) await Api.SetCurrentProgramSceneAsync(scene.ObsName);
+        else PutOnAirLocally(scene);
     }
 
     public async Task SetVariantAsync(string sceneKey, string variant)
@@ -222,6 +304,7 @@ public sealed class StudioController : IAsyncDisposable
         if (!scene.Variants.Contains(variant)) throw new InvalidOperationException($"Scene {scene.ObsName} has no layout '{variant}'.");
         scene.ActiveVariant = variant;
         SaveConfig();
+        UpdateOnAir();
         if (!IsConnected || !IsStudioCollectionActive) return;
         foreach (var item in scene.Items.Where(i => i.ObsItemId is not null))
         {
@@ -250,6 +333,13 @@ public sealed class StudioController : IAsyncDisposable
                 : throw new InvalidOperationException($"{scene.ObsName} has no camera corner.");
         }
         var camera = Config.FindSource(corner.SourceId) ?? throw new InvalidOperationException("The camera source is missing.");
+        if (!UsesObs)
+        {
+            scene.CameraOn = on;
+            SaveConfig();
+            UpdateOnAir();
+            return CameraSwitchReport(scene, camera, on);
+        }
         EnsureStudioActive();
         if ((await Api.GetInputListAsync()).All(i => i.Name != camera.ObsName))
             throw new InvalidOperationException($"{camera.ObsName} is not in OBS yet — click Set up studio once.");
@@ -281,12 +371,16 @@ public sealed class StudioController : IAsyncDisposable
             throw;
         }
         SaveConfig();
+        return CameraSwitchReport(scene, camera, on);
+    });
 
+    private string CameraSwitchReport(SceneDefinition scene, SourceDefinition camera, bool on)
+    {
         if (!on) return $"{scene.ObsName}: camera off.";
         if (!camera.Enabled) return $"{scene.ObsName}: camera corner on, but {camera.ObsName} is disabled in Sources, so nothing shows.";
         return $"{scene.ObsName}: camera on{(camera.Mirror ? ", mirrored" : "")}" +
                (CurrentProgramScene == scene.ObsName ? " (live now; the camera needs a second to start)." : ".");
-    });
+    }
 
     public Task<string> ToggleSceneCameraAsync(string sceneKey)
     {
@@ -312,6 +406,7 @@ public sealed class StudioController : IAsyncDisposable
     /// </summary>
     public Task<IReadOnlyList<SourceStatus>> SyncAsync(bool force = false) => RunLockedAsync(async () =>
     {
+        if (!UsesObs) return Publish(SyncBuiltIn());
         var statuses = new List<SourceStatus>();
         if (!IsConnected)
         {
@@ -434,16 +529,7 @@ public sealed class StudioController : IAsyncDisposable
                     " · ink appears over the captured windows", window);
         }
 
-        var crop = source.Crop.ToCrop();
-        string? geometryNote = null;
-        if (source.Adapter == SourceAdapter.PowerPointSlideShow &&
-            WindowGeometry.MeasurePowerPointSlide(window.Handle, window.ClassName, source.SlideAspect) is { } g)
-        {
-            var m = g.Crop;
-            crop = new Crop(m.Left + crop.Left, m.Top + crop.Top, m.Right + crop.Right, m.Bottom + crop.Bottom);
-            geometryNote = $"slide {g.SlideWidth}x{g.SlideHeight}" +
-                           (g.SlideWidth == Config.Canvas.Width && g.SlideHeight == Config.Canvas.Height ? " (1:1, pixel-perfect)" : "");
-        }
+        var (crop, geometryNote) = MeasureCrop(source, window);
 
         if (force || binding.AppliedCrop != crop)
         {
@@ -462,6 +548,124 @@ public sealed class StudioController : IAsyncDisposable
         {
             CapturedWidth = Math.Max(0, window.ClientWidth - crop.Left - crop.Right),
             CapturedHeight = Math.Max(0, window.ClientHeight - crop.Top - crop.Bottom),
+        };
+    }
+
+    /// <summary>
+    /// One pass of the built-in engine: binds each window source to its current window and captures it, with the
+    /// crop applied, and reports the windows' and the camera's state.
+    /// </summary>
+    private List<SourceStatus> SyncBuiltIn()
+    {
+        var statuses = new List<SourceStatus>();
+        var snapshot = Windows.GetWindows();
+        foreach (var source in Config.Sources.ToList())
+        {
+            if (!source.Enabled)
+            {
+                Live.StopWindow(source.Id);
+                statuses.Add(Status(source, SourceState.Disabled, "Disabled"));
+                continue;
+            }
+            try
+            {
+                statuses.Add(source.Kind switch
+                {
+                    SourceKind.Window => SyncBuiltInWindow(source, snapshot),
+                    SourceKind.Camera => BuiltInCameraStatus(source),
+                    _ => Status(source, SourceState.Live, "Ready"),
+                });
+            }
+            catch (Exception ex)
+            {
+                statuses.Add(Status(source, SourceState.Error, ex.Message));
+            }
+        }
+        Live.Retain(Config.Sources.Where(s => s.Enabled).Select(s => s.Id));
+        UpdateOnAir();
+        return statuses;
+    }
+
+    private SourceStatus SyncBuiltInWindow(SourceDefinition source, IReadOnlyList<WindowInfo> snapshot)
+    {
+        if (source.Adapter == SourceAdapter.ScreenOverlay)
+        {
+            // The pen's ink is drawn straight into the students' view; there is no window to capture.
+            Live.StopWindow(source.Id);
+            return StudioDefaults.IsBuiltInInk(source)
+                ? Status(source, SourceState.Live, "Teaching Studio pen · drawn straight into the students' view")
+                : Status(source, SourceState.Warning,
+                    $"{source.Match.Describe()}: the built-in engine shows only Teaching Studio's own pen (Drawing). Switch to OBS in Settings to use another drawing app.");
+        }
+        if (source.Match.IsEmpty)
+        {
+            Live.StopWindow(source.Id);
+            return Status(source, SourceState.Unassigned, "No window selected — choose one in Sources");
+        }
+
+        if (!_bindings.TryGetValue(source.Id, out var binding))
+            _bindings[source.Id] = binding = new Binding { Initialized = true };
+        var window = source.Match.FindBest(snapshot, binding.Handle, Windows);
+        binding.Window = window;
+        if (window is null)
+        {
+            binding.Handle = IntPtr.Zero;
+            binding.AppliedCrop = null;
+            Live.StopWindow(source.Id);
+            return Status(source, SourceState.Missing, "Window not open: " + source.Match.Describe());
+        }
+        binding.Handle = window.Handle;
+
+        var (crop, geometryNote) = MeasureCrop(source, window);
+        binding.AppliedCrop = crop;
+        Live.ShowWindow(source.Id, window.Handle, crop, source.CaptureCursor);
+
+        if (window.IsMinimized)
+            return new SourceStatus(source.Id, source.ObsName, source.Kind, SourceState.Warning,
+                $"Minimized — restore it, minimized windows cannot be captured · {window.Title}", window);
+        if (Live.WindowOf(source.Id)?.Error is { } error)
+            return new SourceStatus(source.Id, source.ObsName, source.Kind, SourceState.Warning,
+                $"{error} Teaching Studio tries again every {LiveCapture.RetryInterval.TotalSeconds:0} s · {window.Title}", window);
+        var size = geometryNote ?? $"{window.ClientWidth}x{window.ClientHeight}";
+        return new SourceStatus(source.Id, source.ObsName, source.Kind, SourceState.Live, $"{size} · {window.Title}", window)
+        {
+            CapturedWidth = Math.Max(0, window.ClientWidth - crop.Left - crop.Right),
+            CapturedHeight = Math.Max(0, window.ClientHeight - crop.Top - crop.Bottom),
+        };
+    }
+
+    /// <summary>What is cut off a window: the source's own crop, plus PowerPoint's black bars around the slide.</summary>
+    private (Crop Crop, string? Note) MeasureCrop(SourceDefinition source, WindowInfo window)
+    {
+        var crop = source.Crop.ToCrop();
+        if (source.Adapter != SourceAdapter.PowerPointSlideShow ||
+            WindowGeometry.MeasurePowerPointSlide(window.Handle, window.ClassName, source.SlideAspect) is not { } g)
+            return (crop, null);
+        var m = g.Crop;
+        crop = new Crop(m.Left + crop.Left, m.Top + crop.Top, m.Right + crop.Right, m.Bottom + crop.Bottom);
+        return (crop, $"slide {g.SlideWidth}x{g.SlideHeight}" +
+                      (g.SlideWidth == Config.Canvas.Width && g.SlideHeight == Config.Canvas.Height ? " (1:1, pixel-perfect)" : ""));
+    }
+
+    private SourceStatus BuiltInCameraStatus(SourceDefinition source)
+    {
+        var feed = Live.CameraOf(source.Id);
+        var chosen = source.CameraDeviceHint ?? "The first camera";
+        if (feed is null) return Status(source, SourceState.Live, $"{chosen} · off until a live scene shows it");
+        if (feed.Error is { } error)
+        {
+            var retry = $" Teaching Studio tries again every {LiveCapture.RetryInterval.TotalSeconds:0} s.";
+            return error.Contains("not connected", StringComparison.OrdinalIgnoreCase)
+                ? Status(source, SourceState.Missing, $"{error} Choose another camera in Sources, or plug it back in.{retry}")
+                : Status(source, SourceState.Warning, error + retry);
+        }
+        var name = feed.CameraName ?? chosen;
+        var fps = feed.MeasureFps();
+        var (width, height) = feed.Frames.Size;
+        if (feed.Frames.Sequence == 0) return Status(source, SourceState.Live, $"{name} · starting…");
+        return Status(source, SourceState.Live, $"{name} · {width}x{height}{(fps >= 1 ? $" · {fps:0} fps" : "")}") with
+        {
+            CapturedWidth = width, CapturedHeight = height,
         };
     }
 
@@ -655,6 +859,8 @@ public sealed class StudioController : IAsyncDisposable
             Config.Sources.Remove(source);
         }
         _bindings.Remove(sourceId);
+        Live.StopWindow(sourceId);
+        Live.StopCamera(sourceId);
         SaveConfig();
     }
 
@@ -675,6 +881,7 @@ public sealed class StudioController : IAsyncDisposable
     public Task<IReadOnlyList<CameraDevice>> GetCameraDevicesAsync(string sourceId) => RunLockedAsync(async () =>
     {
         var source = CameraSource(sourceId);
+        if (!UsesObs) return await BuiltInCameraDevicesAsync(source);
         EnsureStudioActive();
         var current = await CurrentCameraIdAsync(source);
         var devices = await CameraDeviceItemsAsync(source, refresh: true);
@@ -688,6 +895,7 @@ public sealed class StudioController : IAsyncDisposable
     public Task<string> SetCameraDeviceAsync(string sourceId, string deviceName) => RunLockedAsync(async () =>
     {
         var source = CameraSource(sourceId);
+        if (!UsesObs) return await SetBuiltInCameraAsync(source, deviceName);
         EnsureStudioActive();
         var devices = await CameraDeviceItemsAsync(source, refresh: true);
         var device = devices.FirstOrDefault(d => d.Enabled && d.Name.Equals(deviceName, StringComparison.OrdinalIgnoreCase))
@@ -705,9 +913,45 @@ public sealed class StudioController : IAsyncDisposable
         return report;
     });
 
+    /// <summary>The cameras Windows offers to desktop apps (virtual cameras left out), and which one is chosen.</summary>
+    private static async Task<IReadOnlyList<CameraDevice>> BuiltInCameraDevicesAsync(SourceDefinition source)
+    {
+        var cameras = (await CameraCapture.ListAsync()).Where(c => !CameraCapture.IsVirtual(c.Name)).ToList();
+        var hint = source.CameraDeviceHint;
+        var chosen = string.IsNullOrWhiteSpace(hint) ? null
+            : cameras.FirstOrDefault(c => c.Name.Equals(hint, StringComparison.OrdinalIgnoreCase)) ??
+              cameras.FirstOrDefault(c => c.Name.Contains(hint, StringComparison.OrdinalIgnoreCase));
+        var devices = cameras.Select(c => new CameraDevice(c.Name, true, c == chosen)).ToList();
+        if (!string.IsNullOrWhiteSpace(hint) && chosen is null) devices.Add(new CameraDevice(hint, false, true));
+        return devices;
+    }
+
+    private async Task<string> SetBuiltInCameraAsync(SourceDefinition source, string deviceName)
+    {
+        var cameras = (await CameraCapture.ListAsync()).Where(c => !CameraCapture.IsVirtual(c.Name)).ToList();
+        var camera = cameras.FirstOrDefault(c => c.Name.Equals(deviceName, StringComparison.OrdinalIgnoreCase)) ??
+                     cameras.FirstOrDefault(c => c.Name.Contains(deviceName, StringComparison.OrdinalIgnoreCase));
+        if (camera is null)
+            throw new InvalidOperationException($"No connected camera matches “{deviceName}”. " +
+                (cameras.Count == 0 ? "No camera is connected." : "Connected: " + string.Join(", ", cameras.Select(c => c.Name)) + "."));
+        source.CameraDeviceHint = camera.Name;
+        SaveConfig();
+        UpdateOnAir();
+        var onAir = LiveScene is { } scene && scene.Items.Any(i => i.SourceId == source.Id && scene.IsItemVisible(i));
+        return $"{source.ObsName}: {camera.Name}" + (onAir ? " (live now; the camera needs a second to start)." : ". It turns on when a scene shows it.");
+    }
+
+    /// <summary>
+    /// Background blur is an OBS filter (NVIDIA). With the built-in engine use the camera's own effects instead
+    /// (Windows Studio Effects, in the camera's settings), which apply in every app.
+    /// </summary>
+    public const string BuiltInBlurUnavailable =
+        "Background blur comes from OBS (NVIDIA RTX). With the built-in engine use your camera's own effects: Settings → Bluetooth & devices → Cameras → your camera (Windows Studio Effects), where the camera supports it.";
+
     /// <summary>Whether this OBS has NVIDIA's background blur filter (RTX card plus NVIDIA Video Effects runtime).</summary>
     public async Task<bool> IsBackgroundBlurAvailableAsync()
     {
+        if (!UsesObs) return false;
         _filterKinds ??= await Api.GetSourceFilterKindListAsync();
         return _filterKinds.Contains(StudioProvisioner.BackgroundBlurFilterKind);
     }
@@ -716,6 +960,7 @@ public sealed class StudioController : IAsyncDisposable
     public Task<string> SetBackgroundBlurAsync(string sourceId, bool on) => RunLockedAsync(async () =>
     {
         var source = CameraSource(sourceId);
+        if (!UsesObs) throw new InvalidOperationException(BuiltInBlurUnavailable);
         EnsureStudioActive();
         if (on && !await IsBackgroundBlurAvailableAsync())
             throw new InvalidOperationException(StudioProvisioner.BackgroundBlurUnavailable);
@@ -866,22 +1111,28 @@ public sealed class StudioController : IAsyncDisposable
     /// <summary>The screen chosen for the student output window, if it is connected.</summary>
     public MonitorInfo? OutputMonitor => DisplayMonitors.Find(Config.OutputMonitor);
 
-    private async Task<string> SizeProjectorAsync(WindowInfo projector)
+    private Task<string> SizeProjectorAsync(WindowInfo projector) => PlaceStudentWindowAsync(projector.Handle, projector.Title);
+
+    /// <summary>
+    /// Moves a student output window (the students' view or OBS's projector) onto the chosen screen, top right, with a
+    /// client area of exactly the canvas size, so Google Meet receives the picture 1:1. Returns a one-line report.
+    /// </summary>
+    public async Task<string> PlaceStudentWindowAsync(IntPtr handle, string title)
     {
         var monitor = OutputMonitor;
-        if (monitor is not null && !monitor.Bounds.Contains(WindowGeometry.GetWindowRect(projector.Handle).Center))
+        if (monitor is not null && !monitor.Bounds.Contains(WindowGeometry.GetWindowRect(handle).Center))
         {
-            // Onto the chosen screen first: a screen with other scaling makes OBS resize the window as it arrives.
-            WindowGeometry.MoveTo(projector.Handle, monitor.WorkArea.X, monitor.WorkArea.Y);
+            // Onto the chosen screen first: a screen with other scaling makes the window resize as it arrives.
+            WindowGeometry.MoveTo(handle, monitor.WorkArea.X, monitor.WorkArea.Y);
             await Task.Delay(200);
         }
-        var (w, h) = WindowGeometry.SetClientSize(projector.Handle, Config.Canvas.Width, Config.Canvas.Height);
-        WindowGeometry.MoveToTopRight(projector.Handle);
+        var (w, h) = WindowGeometry.SetClientSize(handle, Config.Canvas.Width, Config.Canvas.Height);
+        WindowGeometry.MoveToTopRight(handle);
         var where = monitor is null ? "" : $" on {monitor.Name}";
         var fits = w == Config.Canvas.Width && h == Config.Canvas.Height
             ? ""
             : $" (not {Config.Canvas.Width}x{Config.Canvas.Height}: the screen is too small for it — choose a larger screen in the setup guide)";
-        return $"Student output window \"{projector.Title}\" is {w}x{h}{where}{fits}. In Google Meet choose Present now → A window → this window.";
+        return $"Student output window \"{title}\" is {w}x{h}{where}{fits}. In Google Meet choose Present now → A window → this window.";
     }
 
     public IReadOnlyList<WindowInfo> FindProjectorWindows() =>
@@ -949,7 +1200,11 @@ public sealed class StudioController : IAsyncDisposable
         return $"Demo browser started with its own clean profile ({Path.GetFileName(browser)}).";
     }
 
-    public async ValueTask DisposeAsync() => await Client.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        Live.Dispose();
+        await Client.DisposeAsync();
+    }
 
     // ------------------------------------------------------------------ annotation overlays
 

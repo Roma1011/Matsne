@@ -22,9 +22,10 @@ public static class StudioDefaults
     /// Version 2 added the LiveDraw annotation layer; version 3 added VSCodium to the code editors; version 4 added a
     /// camera corner, switched on and off per scene, to every scene that has no camera of its own; version 5 moved
     /// that corner up to where Presentation + Camera shows the camera, and mirrors the camera; version 6 replaced
-    /// LiveDraw with Teaching Studio's own pen; version 7 added the setup guide, which studios made before it skip.
+    /// LiveDraw with Teaching Studio's own pen; version 7 added the setup guide, which studios made before it skip;
+    /// version 8 added the built-in engine, which builds the students' picture without OBS.
     /// </summary>
-    public const int CurrentVersion = 7;
+    public const int CurrentVersion = 8;
 
     /// <summary>Switches the camera corner of the live scene. Ctrl+Alt keeps F8 free for every other app.</summary>
     public const string CameraHotkey = "Ctrl+Alt+F8";
@@ -66,7 +67,8 @@ public static class StudioDefaults
     private static readonly Box OldCameraCornerBox = new(1584, 884, 320, 180);
 
     private const string OldCameraDescription = "Webcam. OBS releases it whenever the camera scene is not live.";
-    private const string CameraDescription = "Webcam. OBS turns it on only while a live scene shows it, and releases it otherwise.";
+    private const string ObsCameraDescription = "Webcam. OBS turns it on only while a live scene shows it, and releases it otherwise.";
+    private const string CameraDescription = "Webcam. It is turned on only while a live scene shows it, and released otherwise.";
 
     /// <summary>Window sources the annotation layer is placed over, per scene (not the small slide inset).</summary>
     private static readonly string[] AnnotatedSources = [Slides, Code, Database, Browser, App];
@@ -279,6 +281,14 @@ public static class StudioDefaults
         }
         // A studio from before the setup guide is already set up; the guide stays available from the toolbar.
         if (config.Version < 7) config.SetupCompleted = true;
+        if (config.Version < 8)
+        {
+            // The students' picture is built by Teaching Studio itself from now on; OBS stays one click away in
+            // Settings, with its scene collection untouched. The scene that was live in OBS is not known here, so
+            // the built-in engine starts with the first scene.
+            config.Engine = OutputEngine.BuiltIn;
+            if (config.FindSource(Camera) is { Description: ObsCameraDescription } webcam) webcam.Description = CameraDescription;
+        }
         config.Version = CurrentVersion;
         return true;
     }

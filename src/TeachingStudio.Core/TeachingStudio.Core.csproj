@@ -4,4 +4,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>TeachingStudio.Core</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\TeachingStudio.Engine\TeachingStudio.Engine.csproj" />
+  </ItemGroup>
 </Project>
