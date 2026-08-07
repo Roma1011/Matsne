@@ -41,7 +41,7 @@ public sealed class SourceManagerViewModel : ObservableObject
         ApplyCaptureCommand = new AsyncCommand(ApplyCaptureAsync, _main.OnError, () => Selected?.IsWindowSource == true);
         ApplyBoxCommand = new AsyncCommand(p => ApplyBoxAsync((UsageViewModel)p!), _main.OnError);
         FullFrameCommand = new AsyncCommand(p => FullFrameAsync((UsageViewModel)p!), _main.OnError);
-        FitCommand = new AsyncCommand(FitAsync, _main.OnError, () => Selected is { IsWindowSource: true, IsOverlay: false } && _studio.IsConnected);
+        FitCommand = new AsyncCommand(FitAsync, _main.OnError, () => Selected is { IsWindowSource: true, IsOverlay: false } && _studio.IsReady);
         RemoveCommand = new AsyncCommand(RemoveAsync, _main.OnError, () => Selected is not null);
         RefreshCamerasCommand = new AsyncCommand(LoadCameraDevicesAsync, _main.OnError);
 
@@ -160,7 +160,7 @@ public sealed class SourceManagerViewModel : ObservableObject
         var source = await _studio.AddWindowSourceAsync(NewName.Trim(), SelectedWindow.Window, MatchTitle, scenes);
         NewName = "";
         Done($"Added source {source.ObsName} to {string.Join(", ", SceneChoices.Where(c => c.IsChecked).Select(c => c.Name))}." +
-             (_studio.IsConnected && _studio.IsStudioCollectionActive ? "" : " It is created in OBS the next time you run Set up studio."), source.Id);
+             (!_studio.UsesObs || (_studio.IsConnected && _studio.IsStudioCollectionActive) ? "" : " It is created in OBS the next time you run Set up studio."), source.Id);
     }
 
     private async Task RenameAsync(SourceEditorViewModel editor)
@@ -184,23 +184,27 @@ public sealed class SourceManagerViewModel : ObservableObject
         }
     }
 
-    /// <summary>Fills the camera list of every camera source from OBS (cameras plugged in or out since last time included).</summary>
+    /// <summary>
+    /// Fills the camera list of every camera source (cameras plugged in or out since last time included): from Windows
+    /// with the built-in engine, from OBS otherwise.
+    /// </summary>
     private async Task LoadCameraDevicesAsync()
     {
         foreach (var editor in Sources.Where(s => s.IsCamera).ToList())
         {
-            if (!_studio.IsConnected || !_studio.IsStudioCollectionActive)
+            if (!_studio.IsReady)
             {
                 editor.LoadCameraDevices([], "Connect to OBS (with the Teaching Studio scene collection) to choose a camera.");
                 continue;
             }
             try
             {
-                editor.BlurNote = await _studio.IsBackgroundBlurAvailableAsync() ? null : StudioProvisioner.BackgroundBlurUnavailable;
+                editor.BlurNote = !_studio.UsesObs ? StudioController.BuiltInBlurUnavailable
+                    : await _studio.IsBackgroundBlurAvailableAsync() ? null : StudioProvisioner.BackgroundBlurUnavailable;
                 var devices = await _studio.GetCameraDevicesAsync(editor.Id);
                 var current = devices.FirstOrDefault(d => d.Selected);
                 editor.LoadCameraDevices(devices.Select(d => new CameraDeviceOption(d.Name, d.Connected, d.Selected)).ToList(),
-                    devices.Count == 0 ? "OBS sees no camera. Plug one in and click Refresh."
+                    devices.Count == 0 ? (_studio.UsesObs ? "OBS sees no camera." : "Windows offers no camera to desktop apps.") + " Plug one in and click Refresh."
                     : current is null ? "No camera selected yet. Choose one above."
                     : !current.Connected ? $"“{current.Name}” is not connected. Choose another camera above, or plug it back in and click Refresh."
                     : null);
@@ -268,7 +272,8 @@ public sealed class SourceManagerViewModel : ObservableObject
             Right = Math.Max(0, Selected.CropRight), Bottom = Math.Max(0, Selected.CropBottom),
         };
         _studio.SaveConfig();
-        if (_studio.IsConnected && _studio.IsStudioCollectionActive) await _studio.ApplySourceLayoutAsync(source.Id);
+        if (_studio.UsesObs && _studio.IsConnected && _studio.IsStudioCollectionActive) await _studio.ApplySourceLayoutAsync(source.Id);
+        else if (!_studio.UsesObs) await _studio.SyncAsync(force: true);
         Done($"{source.ObsName}: capture settings applied.", source.Id);
     }
 
@@ -302,10 +307,11 @@ public sealed class SourceManagerViewModel : ObservableObject
     {
         if (Selected is null) return;
         var builtIn = StudioDefaults.Create().Sources.Any(s => s.Id == Selected.Id);
+        var fromObs = _studio.UsesObs ? " from OBS" : "";
         var question = builtIn
-            ? $"Remove “{Selected.Name}” from OBS?\n\nIt is a built-in source, so its place in the scenes is kept and it forgets its window. " +
-              "Choose a window again or run Set up studio to recreate it."
-            : $"Remove “{Selected.Name}” from every scene and from OBS?\n\nThe application window itself is not affected.";
+            ? $"Remove “{Selected.Name}”{fromObs}?\n\nIt is a built-in source, so its place in the scenes is kept and it forgets its window. " +
+              (_studio.UsesObs ? "Choose a window again or run Set up studio to recreate it." : "Choose a window again to bring it back.")
+            : $"Remove “{Selected.Name}” from every scene{(_studio.UsesObs ? " and from OBS" : "")}?\n\nThe application window itself is not affected.";
         if (MessageBox.Show(question, "Remove source", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
         var name = Selected.Name;
         await _studio.RemoveSourceAsync(Selected.Id);

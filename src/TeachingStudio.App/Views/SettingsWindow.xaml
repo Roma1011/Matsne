@@ -28,10 +28,33 @@
 
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="0,0,8,0">
+                <!-- Engine -->
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="WHAT BUILDS THE STUDENTS' PICTURE" Style="{StaticResource SectionTitle}" />
+                        <RadioButton GroupName="Engine" IsChecked="{Binding UseBuiltInEngine}" Margin="0,2,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Teaching Studio (built-in engine) — recommended" FontWeight="SemiBold" />
+                                <TextBlock Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"
+                                           Text="Captures your slides, editor and camera itself and draws the 1920×1080 students' view, with the pen's ink in it. No OBS, no WebSocket, no password." />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton GroupName="Engine" IsChecked="{Binding UseObsEngine}" Margin="0,10,0,0">
+                            <StackPanel>
+                                <TextBlock Text="OBS Studio" FontWeight="SemiBold" />
+                                <TextBlock Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"
+                                           Text="Teaching Studio switches the scenes of its own OBS scene collection; students see OBS's program output. Needed for background blur (NVIDIA RTX) and for recording or streaming with OBS." />
+                            </StackPanel>
+                        </RadioButton>
+                        <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="0,10,0,0" TextWrapping="Wrap"
+                                   Text="Switching takes effect when you click Save. Scenes, hotkeys, sources and the pen are the same with both. Switching never changes OBS's own settings." />
+                    </StackPanel>
+                </Border>
+
                 <!-- Connection -->
                 <Border Style="{StaticResource Card}" Margin="0,0,0,12">
                     <StackPanel>
-                        <TextBlock Text="OBS CONNECTION (OBS WEBSOCKET 5, AUTHENTICATED)" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="OBS CONNECTION (OBS WEBSOCKET 5, AUTHENTICATED) · ONLY FOR THE OBS ENGINE" Style="{StaticResource SectionTitle}" />
                         <TextBlock Text="{Binding ObsServerText}" TextWrapping="Wrap" Margin="0,0,0,10" />
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="Host" Style="{StaticResource FieldLabel}" />

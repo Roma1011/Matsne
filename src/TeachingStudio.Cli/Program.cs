@@ -38,6 +38,15 @@ try
             return 0;
     }
 
+    // The other commands drive OBS. With the built-in engine the control panel builds the students' picture
+    // itself, and switching OBS's scenes from here would change nothing students see.
+    if (studio.Config.Engine == OutputEngine.BuiltIn)
+    {
+        Console.Error.WriteLine($"“{command}” drives OBS, but Teaching Studio builds the students' picture itself (built-in engine). " +
+                                "Use the control panel and its hotkeys, or switch to OBS in Settings → What builds the students' picture.");
+        return 2;
+    }
+
     var ws = ObsConfigFiles.ReadWebSocketConfig();
     if (ws is { ServerEnabled: false })
         Console.WriteLine("Note: OBS reports its WebSocket server as disabled (Tools → WebSocket Server Settings).");
@@ -218,6 +227,9 @@ static string ReadSecret()
 
 static void PrintHelp() => Console.WriteLine("""
     Teaching Studio CLI
+
+    Every command except windows and password drives OBS, so it works only with the OBS engine
+    (Settings → What builds the students' picture).
 
       status                 Connection, video settings, scenes and source status
       setup                  Create/repair the Teaching Studio profile and scene collection (backs up first)

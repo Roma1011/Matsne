@@ -8,7 +8,7 @@ using TeachingStudio.Core.Studio;
 
 namespace TeachingStudio.App.ViewModels;
 
-/// <summary>Connection, password, hotkeys, quality and demo browser settings.</summary>
+/// <summary>Engine, connection, password, hotkeys, quality and demo browser settings.</summary>
 public sealed class SettingsViewModel : ObservableObject
 {
     private readonly MainViewModel _main;
@@ -21,6 +21,7 @@ public sealed class SettingsViewModel : ObservableObject
         _studio = main.Studio;
         var c = _studio.Config;
 
+        UseBuiltInEngine = c.Engine == OutputEngine.BuiltIn;
         Host = c.Connection.Host;
         Port = c.Connection.Port;
         AutoConnect = c.Connection.AutoConnect;
@@ -65,6 +66,14 @@ public sealed class SettingsViewModel : ObservableObject
     private const string CameraHotkeyKey = "#camera-switch";
     private const string DrawHotkeyKey = "#pen";
     private const string ClearInkHotkeyKey = "#clear-ink";
+
+    /// <summary>Teaching Studio builds the students' picture itself (otherwise OBS does).</summary>
+    public bool UseBuiltInEngine { get; set; }
+    public bool UseObsEngine
+    {
+        get => !UseBuiltInEngine;
+        set => UseBuiltInEngine = !value;
+    }
 
     public string Host { get; set; }
     public int Port { get; set; }
@@ -130,6 +139,9 @@ public sealed class SettingsViewModel : ObservableObject
         var c = _studio.Config;
         var connectionChanged = !string.Equals(c.Connection.Host, Host.Trim(), StringComparison.OrdinalIgnoreCase) ||
                                 c.Connection.Port != Port || !string.IsNullOrEmpty(NewPassword);
+        var engine = UseBuiltInEngine ? OutputEngine.BuiltIn : OutputEngine.Obs;
+        var engineChanged = c.Engine != engine;
+        c.Engine = engine;
 
         if (!string.IsNullOrEmpty(NewPassword)) _studio.Secrets.SavePassword(NewPassword);
         NewPassword = null;
@@ -157,7 +169,7 @@ public sealed class SettingsViewModel : ObservableObject
         }
         _studio.SaveConfig();
         _main.Log("Settings saved.", LogLevel.Success);
-        await _main.ApplySettingsAsync(connectionChanged);
+        await _main.ApplySettingsAsync(connectionChanged, engineChanged);
         return null;
     }
 }

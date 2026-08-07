@@ -142,6 +142,29 @@ public sealed class InkOverlayWindow : Window
     public event Action? InkChanged;
 
     public IntPtr Handle => _handle;
+
+    /// <summary>The ink and the shape being drawn, as one visual: the built-in engine draws it into the students' view.</summary>
+    public Visual? InkVisual => _handle == IntPtr.Zero ? null : Content as Visual;
+
+    /// <summary>
+    /// The part of the drawing layer that lies over a screen rectangle (physical pixels), in the layer's own
+    /// coordinates; null while the layer is not on screen.
+    /// </summary>
+    public Rect? ScreenToInk(ScreenRect rect)
+    {
+        if (_handle == IntPtr.Zero || Content is not UIElement content || PresentationSource.FromVisual(content) is null) return null;
+        try
+        {
+            var topLeft = content.PointFromScreen(new Point(rect.X, rect.Y));
+            var bottomRight = content.PointFromScreen(new Point(rect.X + rect.Width, rect.Y + rect.Height));
+            return new Rect(topLeft, bottomRight);
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
     public bool HasInk => _canvas.Strokes.Count > 0;
     public bool CanUndo => _undo.Count > 0;
     public bool CanRedo => _redo.Count > 0;

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -15,8 +16,8 @@ using TeachingStudio.Core.Studio;
 namespace TeachingStudio.App.ViewModels;
 
 /// <summary>
-/// State and commands of the main control panel. Owns the connection loop, the source sync loop,
-/// the program preview and the global hotkeys.
+/// State and commands of the main control panel. Owns the engine (built-in, or the connection loop to OBS), the
+/// source sync loop, the students' view, the program preview and the global hotkeys.
 /// </summary>
 public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 {
@@ -27,6 +28,11 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     /// <summary>Esc, Ctrl+Z and Ctrl+Y: taken only while the pen is on, so they never reach the app under the pen.</summary>
     private readonly HotkeyService _penHotkeys = new();
     private readonly InkOverlayWindow _inkLayer;
+    /// <summary>The built-in engine's picture.</summary>
+    private readonly StageCompositor _compositor;
+    /// <summary>The built-in engine's students' view, while it is open.</summary>
+    private StudentOutputWindow? _output;
+    private bool _warnedMinimized;
     private readonly Dispatcher _dispatcher = Application.Current.Dispatcher;
     private readonly DispatcherTimer _connectTimer;
     private readonly DispatcherTimer _syncTimer;
@@ -46,7 +52,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private string? _bannerText;
     private string? _bannerAction;
     private ICommand? _bannerCommand;
-    private BitmapSource? _preview;
+    private ImageSource? _preview;
     private string _previewCaption = "Preview appears when OBS is connected";
     private string? _errorText;
     private string _busyText = "";
@@ -56,15 +62,15 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         _studio = studio;
 
         SwitchSceneCommand = new AsyncCommand(p => SwitchSceneAsync((string)p!), OnError, _ => CanControlScenes);
-        SetupStudioCommand = new AsyncCommand(SetupStudioAsync, OnError, () => IsConnected && !_busy);
+        SetupStudioCommand = new AsyncCommand(SetupStudioAsync, OnError, () => UsesObs && IsConnected && !_busy);
         OpenProjectorCommand = new AsyncCommand(OpenProjectorAsync, OnError, () => IsStudioReady);
-        SnapProjectorCommand = new AsyncCommand(async () => Log(await _studio.SnapProjectorAsync(), LogLevel.Success), OnError, () => IsConnected);
+        SnapProjectorCommand = new AsyncCommand(SnapProjectorAsync, OnError, () => UsesObs ? IsConnected : IsStudentViewOpen);
         FitSourceCommand = new AsyncCommand(p => FitSourceAsync((string)p!), OnError, _ => IsStudioReady);
-        BlurSourceCommand = new AsyncCommand(p => ToggleBlurAsync((string)p!), OnError, _ => IsStudioReady);
+        BlurSourceCommand = new AsyncCommand(p => ToggleBlurAsync((string)p!), OnError, _ => IsStudioReady && UsesObs);
         SetVariantCommand = new AsyncCommand(p => SetVariantAsync((string)p!), OnError);
         ToggleSceneCameraCommand = new AsyncCommand(p => ToggleSceneCameraAsync((string)p!), OnError, _ => CanControlScenes);
         ToggleLiveCameraCommand = new AsyncCommand(ToggleLiveCameraAsync, OnError, () => CanControlScenes);
-        ConnectCommand = new AsyncCommand(() => TryConnectAsync(userInitiated: true), OnError, () => !IsConnected);
+        ConnectCommand = new AsyncCommand(() => TryConnectAsync(userInitiated: true), OnError, () => UsesObs && !IsConnected);
         LaunchBrowserCommand = new RelayCommand(() => Run(() => Log(_studio.LaunchDemoBrowser(), LogLevel.Success)));
         StartObsCommand = new RelayCommand(StartObs);
         OpenSourcesCommand = new RelayCommand(() => OpenSourcesRequested?.Invoke());
@@ -74,6 +80,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         OpenBackupsCommand = new RelayCommand(() => OpenFolder(ObsConfigFiles.BackupRoot));
 
         _inkLayer = new InkOverlayWindow(_studio.Windows);
+        _compositor = new StageCompositor(_studio, _inkLayer);
         Ink = new InkToolbarViewModel(_studio, _inkLayer, RegisterPenHotkeys);
         Ink.ShapeSelectionChanged += () => RegisterPenHotkeys(Ink.IsDrawing);
 
@@ -103,7 +110,23 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public InkToolbarViewModel Ink { get; }
 
     public bool IsConnected => _studio.IsConnected;
-    public bool IsStudioReady => IsConnected && _studio.IsStudioCollectionActive && !_busy;
+    /// <summary>OBS builds the students' picture (otherwise Teaching Studio's own engine does).</summary>
+    public bool UsesObs => _studio.UsesObs;
+    public bool IsStudioReady => _studio.IsReady && !_busy;
+    /// <summary>The built-in engine's students' view is open.</summary>
+    public bool IsStudentViewOpen => _output is { IsLoaded: true };
+    /// <summary>The built-in engine's live picture, for tests.</summary>
+    public StageCompositor Compositor => _compositor;
+
+    public string HeaderText => UsesObs
+        ? "OBS control panel · students see only the 1920×1080 program output"
+        : "Built-in engine · students see only the 1920×1080 students' view";
+    public string ShareHint => UsesObs
+        ? "In Google Meet: Present now → A window → “Windowed Projector (Program)”. Never share the entire screen."
+        : $"In Google Meet: Present now → A window → “{StudentOutputWindow.WindowTitle}”. Never share the entire screen.";
+    public string OutputToolTip => UsesObs
+        ? "Open the OBS program output as a 1920×1080 window. Share this window in Google Meet (Present now → A window)."
+        : "Open the students' view: a 1920×1080 window with exactly what students see. Share this window in Google Meet (Present now → A window).";
     private bool CanControlScenes => IsStudioReady;
 
     public string ConnectionState { get => _connectionState; private set => Set(ref _connectionState, value); }
@@ -114,7 +137,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public string? BannerAction { get => _bannerAction; private set => Set(ref _bannerAction, value); }
     public ICommand? BannerCommand { get => _bannerCommand; private set => Set(ref _bannerCommand, value); }
     public bool HasBanner => BannerTitle is not null;
-    public BitmapSource? Preview { get => _preview; private set => Set(ref _preview, value); }
+    public ImageSource? Preview { get => _preview; private set => Set(ref _preview, value); }
     public string PreviewCaption { get => _previewCaption; private set => Set(ref _previewCaption, value); }
     public string? ErrorText { get => _errorText; private set { if (Set(ref _errorText, value)) OnPropertyChanged(nameof(HasError)); } }
     public bool HasError => ErrorText is not null;
@@ -151,17 +174,51 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     public async Task StartAsync()
     {
-        Log("Teaching Studio started. Students only ever see the OBS program output (1920×1080).");
+        Log(UsesObs
+            ? "Teaching Studio started. Students only ever see the OBS program output (1920×1080)."
+            : "Teaching Studio started. Students only ever see the students' view (1920×1080), which Teaching Studio builds itself: no OBS needed.");
         _inkLayer.Show();
         RegisterHotkeys();
-        UpdateStudioState();
-        if (_studio.Config.Connection.AutoConnect)
-        {
-            await TryConnectAsync(userInitiated: false);
-            _connectTimer.Start();
-        }
+        await StartEngineAsync();
         _syncTimer.Start();
+    }
+
+    /// <summary>Starts what builds the students' picture: the built-in engine, or the connection to OBS.</summary>
+    private async Task StartEngineAsync()
+    {
+        OnEngineChanged();
+        if (UsesObs)
+        {
+            UpdateStudioState();
+            ApplyPreviewSetting();
+            if (_studio.Config.Connection.AutoConnect)
+            {
+                await TryConnectAsync(userInitiated: false);
+                _connectTimer.Start();
+            }
+            return;
+        }
+        _studio.StartBuiltIn();
+        _compositor.Start();
+        UpdateBuiltInStatus();
+        UpdateStudioState();
         ApplyPreviewSetting();
+        await SyncAsync(force: true);
+    }
+
+    /// <summary>Stops the engine that was running, before the other one starts.</summary>
+    private async Task StopEngineAsync(bool wasObs)
+    {
+        if (wasObs)
+        {
+            _connectTimer.Stop();
+            _previewTimer.Stop();
+            if (IsConnected) await _studio.DisconnectAsync();
+            return;
+        }
+        _output?.Close();
+        _compositor.Stop();
+        _studio.StopBuiltIn();
     }
 
     public async ValueTask DisposeAsync()
@@ -169,25 +226,72 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         _connectTimer.Stop();
         _syncTimer.Stop();
         _previewTimer.Stop();
+        _compositor.Stop();
         _hotkeys.Dispose();
         _penHotkeys.Dispose();
         await _studio.DisposeAsync();
     }
 
-    /// <summary>Called after Settings were saved: re-reads intervals, hotkeys and connection target.</summary>
-    public async Task ApplySettingsAsync(bool connectionChanged)
+    /// <summary>
+    /// Called after Settings were saved: re-reads intervals, hotkeys and connection target, and switches between the
+    /// built-in engine and OBS (<paramref name="engineChanged"/>: the setting already holds the new engine).
+    /// </summary>
+    public async Task ApplySettingsAsync(bool connectionChanged, bool engineChanged = false)
     {
         _previewTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(250, _studio.Config.PreviewIntervalMs));
-        ApplyPreviewSetting();
         RegisterHotkeys();
-        if (connectionChanged)
+        if (engineChanged)
         {
-            if (IsConnected) await _studio.DisconnectAsync();
+            await StopEngineAsync(wasObs: !UsesObs);
             _lastConnectError = null;
-            await TryConnectAsync(userInitiated: true);
+            Log(UsesObs
+                ? "Engine: OBS. Teaching Studio connects to OBS and switches its scenes; students see OBS's program output."
+                : "Engine: built-in. Teaching Studio builds the students' view itself; OBS is not needed (it is left as it is).", LogLevel.Success);
+            await StartEngineAsync();
         }
-        if (_studio.Config.Connection.AutoConnect) _connectTimer.Start(); else _connectTimer.Stop();
+        else
+        {
+            ApplyPreviewSetting();
+            if (UsesObs && connectionChanged)
+            {
+                if (IsConnected) await _studio.DisconnectAsync();
+                _lastConnectError = null;
+                await TryConnectAsync(userInitiated: true);
+            }
+        }
+        if (UsesObs && _studio.Config.Connection.AutoConnect) _connectTimer.Start(); else _connectTimer.Stop();
         ConfigChanged();
+    }
+
+    /// <summary>Everything the panel shows differently for the two engines.</summary>
+    private void OnEngineChanged()
+    {
+        OnPropertyChanged(nameof(UsesObs));
+        OnPropertyChanged(nameof(HeaderText));
+        OnPropertyChanged(nameof(ShareHint));
+        OnPropertyChanged(nameof(OutputToolTip));
+        OnPropertyChanged(nameof(IsStudioReady));
+        OnPropertyChanged(nameof(IsConnected));
+        if (UsesObs)
+        {
+            ConnectionState = "Disconnected";
+            ConnectionText = "Not connected";
+        }
+        CommandManager.InvalidateRequerySuggested();
+    }
+
+    /// <summary>The status line of the built-in engine: whether the students' view is open for Meet.</summary>
+    private void UpdateBuiltInStatus()
+    {
+        if (UsesObs) return;
+        ConnectionState = "Connected";
+        ConnectionText = IsStudentViewOpen
+            ? _output!.IsMinimized
+                ? "Built-in engine · the students' view is minimized: Meet shows a frozen picture until you restore it"
+                : "Built-in engine · students' view open"
+            : "Built-in engine · open the students' view to share it in Meet";
+        OnPropertyChanged(nameof(IsStudentViewOpen));
+        CommandManager.InvalidateRequerySuggested();
     }
 
     /// <summary>Rebuilds everything derived from studio.json (after Sources or Settings edits).</summary>
@@ -284,7 +388,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     private async Task TryConnectAsync(bool userInitiated)
     {
-        if (_connecting || IsConnected) return;
+        if (_connecting || IsConnected || !UsesObs) return;
         _connecting = true;
         // Background retries keep showing the last reason instead of flickering to "Connecting".
         if (userInitiated || _lastConnectError is null)
@@ -330,6 +434,12 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     private void OnConnectionChanged(bool connected, string text)
     {
+        if (!UsesObs)
+        {
+            // OBS was left when switching to the built-in engine; the status line belongs to the engine now.
+            if (!connected) Log($"OBS connection closed ({text}).");
+            return;
+        }
         ConnectionState = connected ? "Connected" : "Disconnected";
         ConnectionText = connected ? text : "Disconnected: " + text;
         Log(connected ? $"Connected to {text}." : $"OBS connection closed ({text}).", connected ? LogLevel.Success : LogLevel.Warning);
@@ -351,7 +461,11 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private void UpdateStudioState()
     {
         OnPropertyChanged(nameof(IsStudioReady));
-        if (!IsConnected)
+        if (!UsesObs)
+        {
+            SetBanner(null, null, null, null);
+        }
+        else if (!IsConnected)
         {
             var ws = ObsConfigFiles.ReadWebSocketConfig();
             if (Process.GetProcessesByName("obs64").Length == 0)
@@ -400,9 +514,11 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     private void UpdateLiveScene()
     {
-        var live = _studio.IsConnected ? _studio.CurrentProgramScene : "";
-        foreach (var tile in Scenes) tile.IsLive = IsConnected && _studio.IsStudioCollectionActive && tile.ObsName == live;
+        var live = _studio.IsReady ? _studio.CurrentProgramScene : "";
+        foreach (var tile in Scenes) tile.IsLive = !string.IsNullOrEmpty(live) && tile.ObsName == live;
         LiveSceneText = string.IsNullOrEmpty(live) ? "—" : live;
+        if (!UsesObs && _studio.Config.PreviewEnabled)
+            PreviewCaption = string.IsNullOrEmpty(live) ? "No scene is live" : $"What students see · {live}";
     }
 
     private void BuildSceneTiles()
@@ -505,8 +621,70 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     private async Task OpenProjectorAsync()
     {
-        var message = await _studio.OpenProjectorAsync();
-        Log(message, LogLevel.Success);
+        if (UsesObs)
+        {
+            Log(await _studio.OpenProjectorAsync(), LogLevel.Success);
+            return;
+        }
+        await OpenStudentViewAsync();
+    }
+
+    private async Task SnapProjectorAsync()
+    {
+        if (UsesObs)
+        {
+            Log(await _studio.SnapProjectorAsync(), LogLevel.Success);
+            return;
+        }
+        if (_output is not { IsLoaded: true } output) throw new InvalidOperationException("The students' view is not open. Use Open student output first.");
+        if (output.IsMinimized) output.WindowState = WindowState.Normal;
+        Log(await _studio.PlaceStudentWindowAsync(output.Handle, StudentOutputWindow.WindowTitle), LogLevel.Success);
+    }
+
+    /// <summary>
+    /// Opens the built-in engine's students' view (or brings it back), on the chosen screen at exactly the canvas
+    /// size, so Meet receives the picture 1:1.
+    /// </summary>
+    public async Task OpenStudentViewAsync()
+    {
+        if (_output is { IsLoaded: true } open)
+        {
+            if (open.IsMinimized) open.WindowState = WindowState.Normal;
+            open.Activate();
+        }
+        else
+        {
+            var output = new StudentOutputWindow(_compositor.Stage);
+            output.StateChanged += (_, _) =>
+            {
+                _warnedMinimized = false;
+                UpdateBuiltInStatus();
+            };
+            output.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(_output, output)) _output = null;
+                UpdateBuiltInStatus();
+                Log("Students' view closed. Meet stops showing it; Open student output brings it back.", LogLevel.Warning);
+            };
+            _output = output;
+            output.Show();
+        }
+        UpdateBuiltInStatus();
+        var placed = await _studio.PlaceStudentWindowAsync(_output!.Handle, StudentOutputWindow.WindowTitle);
+        Log(placed, LogLevel.Success);
+    }
+
+    /// <summary>Moves an open student output window (students' view or OBS projector) to the chosen screen again.</summary>
+    public async Task PlaceOpenOutputAsync()
+    {
+        if (UsesObs)
+        {
+            if (_studio.FindProjectorWindows().Count > 0) Log(await _studio.SnapProjectorAsync(), LogLevel.Success);
+        }
+        else if (IsStudentViewOpen)
+        {
+            await SnapProjectorAsync();
+        }
     }
 
     private async Task FitSourceAsync(string sourceId)
@@ -571,6 +749,11 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
                 }
                 row.Update(status, config, _studio.CurrentProgramScene);
             }
+            if (_output is { IsLoaded: true, IsMinimized: true } && !_warnedMinimized)
+            {
+                _warnedMinimized = true;
+                Log("The students' view is minimized: Meet shows a frozen picture. Restore it (it may lie behind your other windows).", LogLevel.Warning);
+            }
         }
         catch (Exception ex) when (ex is ObsRequestException or ObsConnectionException or InvalidOperationException)
         {
@@ -584,18 +767,33 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     private void ApplyPreviewSetting()
     {
-        if (_studio.Config.PreviewEnabled) _previewTimer.Start();
-        else
+        if (!_studio.Config.PreviewEnabled)
         {
             _previewTimer.Stop();
             Preview = null;
             PreviewCaption = "Preview is off (Settings)";
         }
+        else if (UsesObs)
+        {
+            _previewTimer.Start();
+            if (!IsConnected)
+            {
+                Preview = null;
+                PreviewCaption = "Preview appears when OBS is connected";
+            }
+        }
+        else
+        {
+            // The built-in engine's picture itself, live: no screenshots, no delay.
+            _previewTimer.Stop();
+            Preview = _compositor.Preview;
+            UpdateLiveScene();
+        }
     }
 
     private async Task RefreshPreviewAsync()
     {
-        if (_previewing || !IsConnected || !_studio.IsStudioCollectionActive) return;
+        if (_previewing || !UsesObs || !IsConnected || !_studio.IsStudioCollectionActive) return;
         _previewing = true;
         try
         {

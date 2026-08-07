@@ -153,8 +153,7 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <Border Style="{StaticResource Card}" Margin="0,8,0,0" Padding="14,12" Background="{StaticResource LiveSoftBrush}" BorderBrush="Transparent">
-                    <TextBlock Style="{StaticResource Body}"
-                               Text="Safe to run any time: nothing is deleted. OBS's settings are backed up before Teaching Studio changes them, your own OBS profiles and scene collections stay as they are, and every step can be skipped with Next." />
+                    <TextBlock Style="{StaticResource Body}" Text="{Binding SafetyText}" />
                 </Border>
             </StackPanel>
         </DataTemplate>
@@ -321,7 +320,7 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel>
-                        <TextBlock Text="CAMERAS OBS CAN USE" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="{Binding ListTitle}" Style="{StaticResource SectionTitle}" />
                         <ItemsControl ItemsSource="{Binding Options}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>

@@ -1,18 +1,23 @@
 # Teaching Studio
 
-A control panel for teaching C#/.NET live on Google Meet with OBS Studio.
-You switch between seven teaching scenes with one click or a hotkey. Students only ever see OBS's
-1920×1080 program output: never your desktop, OBS, notifications, other browser tabs or private windows.
+A control panel for teaching C#/.NET live on Google Meet.
+You switch between seven teaching scenes with one click or a hotkey. Students only ever see one
+1920×1080 picture, the **students' view**: never your desktop, notifications, other browser tabs or private windows.
+
+Since version 1.2 Teaching Studio builds that picture itself, with its **built-in engine**: no OBS needed.
+It can still drive OBS Studio instead, as earlier versions did (Settings → *What builds the students' picture*;
+see [Built-in engine and OBS](#built-in-engine-and-obs)).
 
 ```
  PowerPoint ─┐
- Rider/VS ───┤  window capture   ┌────────────── OBS ──────────────┐   Windowed Projector   ┌─ Google Meet ─┐
- SSMS ───────┼─────────────────► │ 1920×1080 · 30 FPS · Lanczos    │ ─────────────────────► │ Present now → │
- Demo browser┤  (per window)     │ 7 scenes, one is "program"      │   exactly 1920×1080    │ A window      │
- Camera ─────┘                   └──────────────▲──────────────────┘                        └───────────────┘
-                                                │ obs-websocket 5 (authenticated, 127.0.0.1)
-                                       Teaching Studio control panel (hotkeys, sources, preview)
+ Rider/VS ───┤  window capture   ┌──────── Teaching Studio ────────┐   Students' view       ┌─ Google Meet ─┐
+ SSMS ───────┼─────────────────► │ 1920×1080 · 7 scenes · pen      │ ─────────────────────► │ Present now → │
+ Demo browser┤  (per window)     │ camera corner · hotkeys         │   exactly 1920×1080    │ A window      │
+ Camera ─────┘                   └─────────────────────────────────┘                        └───────────────┘
 ```
+
+With the OBS engine, OBS builds the same scenes, Teaching Studio switches them over obs-websocket 5
+(authenticated, 127.0.0.1), and Meet shares OBS's *Windowed Projector* instead of the students' view.
 
 ## Contents
 
@@ -23,14 +28,14 @@ You switch between seven teaching scenes with one click or a hotkey. Students on
 5. [Sharp, readable text](#sharp-readable-text)
 6. [Drawing](#drawing)
 7. [Privacy guarantees](#privacy-guarantees)
-8. [Why the windowed projector, not the virtual camera](#why-the-windowed-projector-not-the-virtual-camera)
+8. [Why a shared window, not a virtual camera](#why-a-shared-window-not-a-virtual-camera)
 9. [Camera and other notes](#camera-and-other-notes)
 10. [Backups and rollback](#backups-and-rollback)
 11. [Command line](#command-line)
 12. [Files and folders](#files-and-folders)
 13. [Troubleshooting](#troubleshooting)
 14. [Building from source](#building-from-source)
-15. [Built-in engine (prototype)](#built-in-engine-prototype)
+15. [Built-in engine and OBS](#built-in-engine-and-obs)
 
 ---
 
@@ -62,7 +67,8 @@ Run **TeachingStudioSetup.exe** and follow the wizard: **Welcome → Location �
 
 The first time Teaching Studio starts, the **setup guide** opens by itself. It fits Teaching Studio to this
 computer's screens and camera in about five minutes. Reopen it any time with **Setup guide** at the top of
-the control panel. Its six steps:
+the control panel. With the built-in engine it has four steps: **Welcome**, **Screens**, **Camera** and **Ready**
+(the camera list then comes from Windows). With the OBS engine it has six:
 
 1. **Welcome**: what students will and won't see.
 2. **OBS**: checks that OBS Studio is installed and running, that its WebSocket server is on, and that
@@ -77,9 +83,10 @@ the control panel. Its six steps:
 6. **Ready**: a summary, the hotkeys, and a button that opens the student output on the chosen screen.
 
 A green tick marks a finished step. You can jump to any step, go back, or close the guide and finish
-later. The sections below describe the same steps by hand.
+later. The sections below describe the same steps by hand. **Steps 1 and 2 are for the OBS engine only**;
+with the built-in engine, go straight to step 3.
 
-### 1. Turn on the OBS WebSocket server
+### 1. Turn on the OBS WebSocket server (OBS engine only)
 
 OBS 28+ includes obs-websocket 5. It ships turned off.
 
@@ -97,7 +104,7 @@ It never stores a plain-text copy.
 If you prefer, type the password into **Settings → New password** instead. It is then stored encrypted with
 Windows DPAPI (`%APPDATA%\TeachingStudio\obs-websocket.secret`); only your Windows account can decrypt it.
 
-### 2. Start Teaching Studio and click **Set up studio**
+### 2. Start Teaching Studio and click **Set up studio** (OBS engine only)
 
 **Set up studio** does the following:
 
@@ -120,7 +127,7 @@ Running it again is safe: it repairs missing pieces and keeps what already exist
 1. In PowerPoint, open **Slide Show → Set Up Slide Show**.
 2. Choose **Browsed by an individual (window)** and click **OK**. This is saved in the .pptx.
 
-A windowed slide show can be sized so the slide is exactly 1920×1080. OBS then captures it 1:1, with no
+A windowed slide show can be sized so the slide is exactly 1920×1080. It is then captured 1:1, with no
 scaling, and you keep your other monitor space free. Teaching Studio crops away PowerPoint's status bar
 and any black bars automatically, so students see only the slide.
 
@@ -156,18 +163,20 @@ each source per scene, and remove it (after a confirmation).
 
 ## Before every class
 
-1. **Start OBS, then Teaching Studio.** The panel connects by itself and reconnects if OBS restarts.
+1. **Start Teaching Studio.** With the OBS engine, start OBS first; the panel connects by itself and
+   reconnects if OBS restarts.
 2. **Start the slide show** (windowed) and open your editor, SSMS and, if needed, **Launch demo browser**.
-3. **Click Fit** next to *Slides* and *Code Editor* in the Sources list. The windows resize so OBS
-   captures them 1:1.
-4. **Click Open student output.** An OBS window whose content area is exactly 1920×1080 opens in the
-   top-right corner of the monitor. Leave it there; other windows may cover it, but **do not minimize it**.
+3. **Click Fit** next to *Slides* and *Code Editor* in the Sources list. The windows resize so they are
+   captured 1:1.
+4. **Click Open student output.** The window *Teaching Studio — students' view* opens, its content area
+   exactly 1920×1080, in the top-right corner of the chosen monitor (with the OBS engine: OBS's windowed
+   projector). Leave it there; other windows may cover it, but **do not minimize it**.
 5. **Turn on Windows Do Not Disturb** (click the clock → bell). It isn't strictly needed, since only the
    output window is shared, but it keeps your own screen quiet.
-6. **Share the output in Google Meet:** **Present now → A window →** *Windowed Projector (Program)*.
-   Never choose *Entire screen*.
-7. **Teach.** Switch scenes with the tiles or hotkeys. The **Program preview** in the panel always shows
-   exactly what students see.
+6. **Share the output in Google Meet:** **Present now → A window →** *Teaching Studio — students' view*
+   (with the OBS engine: *Windowed Projector (Program)*). Never choose *Entire screen*.
+7. **Teach.** Switch scenes with the tiles or hotkeys. The preview in the panel always shows exactly what
+   students see.
 
 To end the class, stop presenting in Meet first, then close the output window.
 
@@ -200,12 +209,12 @@ Each scene remembers its own switch, so you can, for example, keep the camera on
 DATABASE and off in LIVE CODING.
 
 - Click the switch on a tile, or press **Ctrl+Alt+F8** to switch the camera of the scene that is live.
-- The camera only runs while a live scene shows it; OBS releases it otherwise (see [Camera conflicts](#camera-and-other-notes)).
+- The camera only runs while a live scene shows it, and is released otherwise (see [Camera conflicts](#camera-and-other-notes)).
 - The camera is mirrored by default (turn **Mirror** off in **Sources → Camera** if you prefer). Mirror and
   background blur apply to the corner too.
 - Move or resize the corner per scene in **Sources → Camera** (rows marked *corner*).
 - No new **Set up studio** is needed: the first time you switch a scene's camera on, Teaching Studio adds the
-  corner to that scene in OBS (after backing up OBS's settings once).
+  corner to that scene (with the OBS engine, in OBS, after backing up OBS's settings once).
 
 ---
 
@@ -341,23 +350,24 @@ What to keep in mind:
 
 | Risk | How it is prevented |
 |---|---|
-| Desktop, taskbar or other apps visible | Meet receives only the OBS output window. OBS captures individual windows, never a display; there is no desktop or display capture anywhere. |
+| Desktop, taskbar or other apps visible | Meet receives only the students' view (or OBS's output window). Windows are captured one by one, never a display; there is no desktop or display capture anywhere. |
 | Notifications and toasts | They are drawn on the desktop, not inside the captured windows or the output window. |
 | Personal browser tabs | The BROWSER DEMO scene follows only the dedicated demo browser (its own profile folder). It never falls back to another window and ignores Meet tabs. |
-| OBS panels or the control panel | OBS and Teaching Studio are excluded from window pickers. The control panel also hides itself from all screen capture (Settings → Quality and privacy). |
-| Drawing layer | Only the part of the ink layer lying over a captured window is shown, never the rest of the screen. Where no window is captured, the layer is parked off-canvas. The drawing tools belong to the control panel and are never captured. |
-| Recursive "hall of mirrors" | OBS, its projector and video-call windows (Meet, Zoom, Teams) can't be chosen as sources. |
+| OBS panels or the control panel | OBS and Teaching Studio are excluded from window pickers. The control panel also hides itself from all screen capture (Settings → Quality and privacy); the students' view is the only Teaching Studio window Meet can share. |
+| Drawing layer | Only the ink lying over a window that is on air is shown, never the rest of the screen. The built-in engine draws exactly that part into the students' view; with OBS, the layer is parked off-canvas where no window is captured. The drawing tools belong to the control panel and are never captured. |
+| Recursive "hall of mirrors" | OBS, its projector, the students' view and video-call windows (Meet, Zoom, Teams) can't be chosen as sources. |
 | Wrong window after an app restart | Rules match the executable, the window class and optionally the title. "Exact title only" never switches to an unrelated window. |
-| Passwords | Not hard-coded and not in `studio.json`. They are read from OBS's own settings or stored DPAPI-encrypted. Authentication stays on. |
+| Passwords | The built-in engine needs none. The OBS engine's password is not hard-coded and not in `studio.json`: it is read from OBS's own settings or stored DPAPI-encrypted, and authentication stays on. |
 
 ---
 
-## Why the windowed projector, not the virtual camera
+## Why a shared window, not a virtual camera
 
 OBS's Virtual Camera also works with Meet, but Meet treats a camera as a face. It sends it at a lower
 resolution with stronger compression, and in some views crops or mirrors it. A presented window is sent
 as *content*: higher resolution and tuned for sharp text, so code and SQL stay readable. That's why
-this setup uses **Present now → A window**.
+Teaching Studio shows the students' view in a window (with OBS, the windowed projector) and Meet shares it with
+**Present now → A window**.
 
 Two things are needed for that:
 
@@ -372,18 +382,20 @@ You can still use your normal webcam as your Meet camera.
 ## Camera and other notes
 
 - **Camera conflicts.** On Windows, a camera usually serves one application at a time. If Meet uses
-  your FaceCam as its camera, OBS can't open it for the PRESENTATION + CAMERA scene (or a scene whose camera
-  switch is on), and the reverse. OBS releases the camera whenever no live scene shows it. Choose one:
+  your FaceCam as its camera, Teaching Studio (or OBS) can't open it for the PRESENTATION + CAMERA scene (or a
+  scene whose camera switch is on), and the reverse. The camera is released whenever no live scene shows it.
+  Choose one:
   - Give Meet a different camera (or none) while you use the camera scene.
   - Or don't use the camera scene, and let Meet show your face tile.
 - **New or different camera.** Plug it in, then **Sources → Camera → Refresh** and pick it under
-  **Device** (or `TeachingStudio.Cli camera` to list cameras and `camera "<name>"` to switch). OBS switches
-  at once, and Teaching Studio remembers the choice. If the chosen camera is unplugged, the Camera row says so
+  **Device** (with the OBS engine also `TeachingStudio.Cli camera` to list cameras and `camera "<name>"` to
+  switch). The picture switches at once, and Teaching Studio remembers the choice. If the chosen camera is unplugged, the Camera row says so
   and names the cameras that are connected.
 - **A camera that is in use elsewhere.** If another app holds the camera (for example the Windows Camera app
-  you opened to test it), OBS gets no picture. The Camera row then turns amber, and Teaching Studio re-opens the
+  you opened to test it), students see no camera picture. The Camera row then turns amber, and Teaching Studio re-opens the
   camera every 10 seconds, so it appears as soon as you close the other app.
-- **Background blur.** Click **Blur: off/on** on the Camera row of the main window (or Sources → Camera →
+- **Background blur** (OBS engine only; with the built-in engine use Windows Studio Effects or your camera's own
+  software). Click **Blur: off/on** on the Camera row of the main window (or Sources → Camera →
   *Blur the background behind me*, or `TeachingStudio.Cli blur on|off`). It uses OBS's NVIDIA Background Blur
   filter, which runs on the RTX graphics card rather than the CPU. Teaching Studio remembers your choice.
   One-time requirement: NVIDIA's free **Video Effects** runtime. Without it, OBS logs
@@ -427,7 +439,8 @@ read is kept as `studio.json.broken-<date>`, and defaults are used.
 
 ## Command line
 
-`TeachingStudio.Cli.exe` uses the same engine as the panel:
+`TeachingStudio.Cli.exe` drives OBS the way the panel does with the OBS engine. Except for `windows` and
+`password`, its commands work only with the OBS engine; with the built-in engine use the panel and its hotkeys.
 
 ```
 status                 Connection, video settings, scenes and source status
@@ -475,7 +488,9 @@ document it.
 | Banner *Turn on the OBS WebSocket server* | Follow [One-time setup, step 1](#1-turn-on-the-obs-websocket-server). |
 | *Authentication failed* | The password changed in OBS. Settings → **Use password from OBS settings**, or type the new one. |
 | *Port mismatch* | Settings → Port must match OBS (Tools → WebSocket Server Settings). |
-| Scene tiles are greyed out | OBS isn't connected, or it's on another scene collection. Click **Set up studio**. |
+| Scene tiles are greyed out | OBS engine: OBS isn't connected, or it's on another scene collection. Click **Set up studio**. |
+| Meet shows a frozen picture | The students' view (or OBS's projector) is minimized. Restore it; covering it with other windows is fine. |
+| A source says *Window minimized* | A window updates only while it is on a screen. Restore it; it may stay behind other windows. |
 | Slides show the PowerPoint editor | That can't happen with the default rule. If the source shows *Window not open*, start the slide show. |
 | Slide has black bars | Click **Fit** next to *Slides*, or check the slide size (Design → Slide Size, 16:9). For 4:3 decks, set `SlideAspect` to `1.3333` in `studio.json`. |
 | Blurry text | Click **Fit**. The source row should read `1:1 · sharp`. |
@@ -501,59 +516,64 @@ dotnet build TeachingStudio.slnx
 **TeachingStudioSetup.exe**, a single file. Give that file to anyone who should install Teaching Studio. The
 version comes from `Directory.Build.props`.
 
-The solution has six projects:
+The solution has five projects:
 
 - **TeachingStudio.Core**: the OBS WebSocket 5 client (authentication, requests, events), window
-  discovery and matching (Win32), slide-show geometry, studio configuration, provisioning and the
-  controller. It has no UI and no NuGet dependencies.
+  discovery and matching (Win32), slide-show geometry, studio configuration, provisioning, the built-in
+  engine's live captures and the controller. It has no UI and no NuGet dependencies.
 - **TeachingStudio.App**: the WPF control panel (.NET 10, Fluent dark theme, MVVM). It contains the
   view models, the hotkey service (RegisterHotKey on a message-only window) and the capture guard
   (SetWindowDisplayAffinity).
 - **TeachingStudio.Cli**: the command line for setup, diagnostics and automation.
 - **TeachingStudio.Setup**: the installer wizard (WPF). It installs per user, backs up before updating, never
   closes a running Teaching Studio, registers in Installed apps and uninstalls only what it installed.
-- **TeachingStudio.Engine** (prototype): window capture and camera capture without OBS.
-- **TeachingStudio.Live** (prototype): the panel that composes the students' picture with the engine.
+- **TeachingStudio.Engine**: the built-in engine's capture: windows (Windows Graphics Capture) and cameras
+  (Media Foundation), through COM directly, with no NuGet packages.
 
 ---
 
-## Built-in engine (prototype)
+## Built-in engine and OBS
 
-This branch (`prototype/built-in-engine`) tests whether Teaching Studio can build the students' picture
-itself, without OBS. **Teaching Studio Live** composes one window and the camera into a 1920×1080 picture
-in its own window, *Teaching Studio — students' view*, which Google Meet shares like the OBS projector today.
+**Settings → What builds the students' picture** chooses the engine. Scenes, layouts, hotkeys, sources, crops,
+the camera corner and the pen are the same with both, and switching takes effect when you click Save.
 
-```
-dotnet run --project src/TeachingStudio.Live
-```
+| | Built-in engine (default) | OBS engine |
+|---|---|---|
+| What Meet shares | *Teaching Studio — students' view* | OBS's *Windowed Projector (Program)* |
+| Needs | Teaching Studio only | OBS Studio 28+ with its WebSocket server on |
+| Pen and shapes | drawn into the picture | captured from the ink layer by OBS |
+| Background blur | no (use Windows Studio Effects or the camera's own software) | NVIDIA RTX background blur |
+| Recording or streaming | no | yes, with OBS |
+| Command line | `windows` and `password` only | every command |
 
-1. Pick the **window** (PowerPoint, Rider, SSMS, a browser) and the **camera**.
-2. Pick the **scene**: *Window*, *Window + camera* (camera in the bottom-right corner) or *Camera*.
-3. Click **Open students' view** and share that window in Meet. The panel itself is hidden from every capture.
+Upgrading from 1.1 switches to the built-in engine (the old `studio.json` is kept as `studio.json.v7.bak`). OBS's
+profile and scene collection stay as they are, so switching back to OBS works at once.
 
-How it works:
+How the built-in engine works:
 
-- **Windows**: Windows Graphics Capture, the API OBS's window capture uses. It captures that one window
-  (never the desktop or notifications), cropped to its content like OBS's *client area* option, also while
-  other windows cover it.
-- **Camera**: Media Foundation's source reader, which decodes the camera's own format (MJPG, NV12, YUY2).
-  It picks the largest format up to 1080 lines at 25 fps or more.
-- **Picture**: a 1920×1080 WPF stage, drawn on the GPU with high-quality scaling.
-- Both talk to Windows through COM directly: no NuGet packages, so Setup stays small.
+- **Windows**: Windows Graphics Capture, the API OBS's window capture uses. It captures each window on its own
+  (never the desktop or notifications), cropped to its content like OBS's *client area* option, also while other
+  windows cover it. A window that is on air is read every time it changes; the others at most once a second.
+- **Camera**: Media Foundation's source reader, which decodes the camera's own format (MJPG, NV12, YUY2). It picks
+  the largest format up to 1080 lines at 25 fps or more, runs only while a live scene shows the camera, and is
+  released three seconds after. Virtual cameras (OBS's) are never chosen.
+- **Picture**: a 1920×1080 WPF stage, drawn on the GPU with high-quality scaling. Items are placed as OBS places
+  them ("scale to inner bounds", centred), so a window of exactly the item's size is drawn 1:1.
+- **Pen**: the ink over a window that is on air is drawn into the picture, scaled and cropped with that window.
+- The live scene is remembered: the next start shows it again.
 
 Measured on an RTX 3060 / 8 threads, 5120×1440 screen:
 
 | | |
 |---|---|
-| Text in a 1920×1080 window | pixel-identical in the students' picture |
-| A slide that doesn't move | about 2–3% CPU |
-| A 1920×1080 window animating at 30 fps | about 0.4 of one CPU core; every frame captured and drawn |
-| HP 320 FHD Webcam | 1920×1080 NV12; 30 fps in good light, 15 fps in a dark room (the camera's own exposure) |
+| A 1920×1080 window shared in Meet | the same pixels as the stage (1:1) |
+| A slide that doesn't move | no measurable cost beyond the open windows |
+| A window animating on air | every change captured and drawn |
+| Scene switch | the new scene is drawn in the same frame, never an empty one |
 
-Limits of the prototype:
+Limits:
 
-- One window and one camera; no pen, no background blur, no recording.
-- A window must be **on the screen** to update. It may be covered by other windows, but a window
-  that is minimized or moved off every monitor stops updating, as in OBS.
-- Most cameras serve one app at a time: close OBS (or Meet's own camera) before picking the camera here.
-- Frames pass through the CPU once (GPU → memory → GPU). A final version would compose on the GPU only.
+- A window must be **on a screen** to update. It may be covered by other windows, but a window that is minimized
+  or moved off every monitor stops updating, as in OBS.
+- Most cameras serve one app at a time: close OBS (or Meet's own camera) while a scene shows the camera.
+- Frames pass through the CPU once (GPU → memory → GPU).

@@ -106,12 +106,13 @@ public sealed class SourceStatusViewModel(string sourceId, ICommand fitCommand, 
         CanFit = status.Kind == SourceKind.Window && status.Window is not null && source?.Adapter != SourceAdapter.ScreenOverlay &&
                  status.State is SourceState.Live or SourceState.Warning;
         QualityHint = source is null ? null : ScaleHint(status, source, config, currentProgramScene);
-        CanBlur = status.Kind == SourceKind.Camera && status.State is SourceState.Live or SourceState.Warning;
+        // Background blur is an OBS filter; the built-in engine has none.
+        CanBlur = config.Engine == OutputEngine.Obs && status.Kind == SourceKind.Camera && status.State is SourceState.Live or SourceState.Warning;
         BlurOn = source?.BackgroundBlur == true;
     }
 
     /// <summary>
-    /// Text is only sharp when a window is captured 1:1. Reports how much OBS has to scale the source in the
+    /// Text is only sharp when a window is captured 1:1. Reports how much the source has to be scaled in the
     /// box it occupies (preferring the scene that is live right now).
     /// </summary>
     private static string? ScaleHint(SourceStatus status, SourceDefinition source, StudioConfig config, string liveScene)

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using TeachingStudio.App.Mvvm;
@@ -29,11 +30,14 @@ public sealed class SetupGuideViewModel : ObservableObject
     public SetupGuideViewModel(MainViewModel main)
     {
         Main = main;
-        Steps =
-        [
-            new WelcomeStepViewModel(this), new ObsStepViewModel(this), new ScreensStepViewModel(this),
-            new StudioStepViewModel(this), new CameraStepViewModel(this), new ReadyStepViewModel(this),
-        ];
+        // The built-in engine needs no OBS: no OBS step and no studio to build in OBS.
+        Steps = main.UsesObs
+            ?
+            [
+                new WelcomeStepViewModel(this), new ObsStepViewModel(this), new ScreensStepViewModel(this),
+                new StudioStepViewModel(this), new CameraStepViewModel(this), new ReadyStepViewModel(this),
+            ]
+            : [new WelcomeStepViewModel(this), new ScreensStepViewModel(this), new CameraStepViewModel(this), new ReadyStepViewModel(this)];
         for (var i = 0; i < Steps.Count; i++) Steps[i].Number = i + 1;
         _current = Steps[0];
         _current.IsCurrent = true;
@@ -256,14 +260,25 @@ public sealed class WelcomeStepViewModel(SetupGuideViewModel guide) : GuideStepV
     "Students see one clean picture: your slides, code or demo, your camera and your ink. Never your desktop, " +
     "notifications, OBS or other tabs. This guide fits Teaching Studio to this computer in about five minutes.")
 {
-    public IReadOnlyList<GuideLine> Plan { get; } =
-    [
-        new("\uE7F4", "OBS", "Teaching Studio drives OBS Studio, which builds the student picture."),
-        new("\uE7F8", "Screens", "Choose the screen for the student output window that you share in Google Meet."),
-        new("\uE90F", "Studio", "Builds the seven teaching scenes in OBS, in their own profile and scene collection."),
-        new("\uE714", "Camera", "Pick your camera, look at yourself, mirror it if you like."),
-        new("\uE930", "Ready", "How to share the student output, and the hotkeys."),
-    ];
+    public IReadOnlyList<GuideLine> Plan { get; } = guide.Main.UsesObs
+        ?
+        [
+            new("\uE7F4", "OBS", "Teaching Studio drives OBS Studio, which builds the student picture."),
+            new("\uE7F8", "Screens", "Choose the screen for the student output window that you share in Google Meet."),
+            new("\uE90F", "Studio", "Builds the seven teaching scenes in OBS, in their own profile and scene collection."),
+            new("\uE714", "Camera", "Pick your camera, look at yourself, mirror it if you like."),
+            new("\uE930", "Ready", "How to share the student output, and the hotkeys."),
+        ]
+        :
+        [
+            new("\uE7F8", "Screens", "Choose the screen for the students' view, the window you share in Google Meet."),
+            new("\uE714", "Camera", "Pick your camera, look at yourself, mirror it if you like."),
+            new("\uE930", "Ready", "How to share the students' view, and the hotkeys."),
+        ];
+
+    public string SafetyText { get; } = guide.Main.UsesObs
+        ? "Safe to run any time: nothing is deleted. OBS's settings are backed up before Teaching Studio changes them, your own OBS profiles and scene collections stay as they are, and every step can be skipped with Next."
+        : "Safe to run any time: nothing is deleted, and every step can be skipped with Next. Teaching Studio builds the students' picture itself, so OBS is not needed (Settings can switch to OBS).";
 }
 
 // ---------------------------------------------------------------------------------------------- 2 OBS
@@ -389,7 +404,7 @@ public sealed class ScreensStepViewModel : GuideStepViewModel
     private string _fitText = "";
 
     public ScreensStepViewModel(SetupGuideViewModel guide) : base(guide, "Screens", "Where should the student output window go?",
-        "Students see the OBS student output window, which you share in Google Meet (Present now → A window). It has to be " +
+        "Students see the student output window, which you share in Google Meet (Present now → A window). It has to be " +
         "1920 × 1080 on screen, so text reaches students 1:1. It may lie behind your slides and editor: Meet still sends it. " +
         "Your slides, editor and the pen can be on any screen.")
     {
@@ -466,8 +481,8 @@ public sealed class ScreensStepViewModel : GuideStepViewModel
         Studio.Config.OutputMonitor = monitor.Id;
         Studio.SaveConfig();
         Main.Log($"Student output window: {monitor.Name} (screen {_selected.Number}).");
-        // A projector that is open already moves now.
-        if (Studio.FindProjectorWindows().Count > 0) Main.Log(await Studio.SnapProjectorAsync(), LogLevel.Success);
+        // A student output window that is open already moves now.
+        await Main.PlaceOpenOutputAsync();
     }
 }
 
@@ -561,7 +576,7 @@ public sealed class CameraStepViewModel : GuideStepViewModel
     private SourceDefinition? _camera;
     private string? _restoreScene;
     private string? _shownScene;
-    private BitmapSource? _preview;
+    private ImageSource? _preview;
     private string _previewCaption = "";
     private string _statusText = "";
     private string _messageText = "";
@@ -579,11 +594,12 @@ public sealed class CameraStepViewModel : GuideStepViewModel
     }
 
     public ObservableCollection<CameraOptionViewModel> Options { get; } = [];
-    public BitmapSource? Preview { get => _preview; private set { if (Set(ref _preview, value)) OnPropertyChanged(nameof(HasPreview)); } }
+    public ImageSource? Preview { get => _preview; private set { if (Set(ref _preview, value)) OnPropertyChanged(nameof(HasPreview)); } }
     public bool HasPreview => Preview is not null;
     public string PreviewCaption { get => _previewCaption; private set => Set(ref _previewCaption, value); }
     public string StatusText { get => _statusText; private set => Set(ref _statusText, value); }
     /// <summary>Why the step cannot be used yet (OBS not connected, studio not built).</summary>
+    public string ListTitle => Main.UsesObs ? "CAMERAS OBS CAN USE" : "CAMERAS ON THIS COMPUTER";
     public string MessageText { get => _messageText; private set => Set(ref _messageText, value); }
     public bool IsAvailable { get => _isAvailable; private set => Set(ref _isAvailable, value); }
     public bool BlurAvailable { get => _blurAvailable; private set => Set(ref _blurAvailable, value); }
@@ -624,9 +640,10 @@ public sealed class CameraStepViewModel : GuideStepViewModel
         StatusText = "";
         _camera = Studio.MainCamera;
         IsAvailable = Main.IsStudioReady && _camera is not null;
+        OnPropertyChanged(nameof(ListTitle));
         MessageText = IsAvailable ? ""
-            : !Main.IsConnected ? "Connect to OBS first (step 2)."
-            : !Studio.IsStudioCollectionActive ? "Build the studio first (step 4)."
+            : Main.UsesObs && !Main.IsConnected ? "Connect to OBS first (step 2)."
+            : Main.UsesObs && !Studio.IsStudioCollectionActive ? "Build the studio first (step 4)."
             : _camera is null ? "This studio has no camera source. Add one in Sources."
             : "Teaching Studio is busy. Come back to this step in a moment.";
         if (!IsAvailable || _camera is null) return;
@@ -635,7 +652,7 @@ public sealed class CameraStepViewModel : GuideStepViewModel
         _blur = _camera.BackgroundBlur;
         OnPropertyChanged(nameof(Mirror));
         OnPropertyChanged(nameof(Blur));
-        BlurAvailable = await Studio.IsBackgroundBlurAvailableAsync();
+        BlurAvailable = Main.UsesObs && await Studio.IsBackgroundBlurAvailableAsync();
         await LoadDevicesAsync();
         await ShowCameraSceneAsync();
     }
@@ -676,12 +693,15 @@ public sealed class CameraStepViewModel : GuideStepViewModel
         if (Studio.CurrentProgramScene != scene.ObsName)
         {
             _restoreScene ??= Studio.CurrentProgramScene;
-            await Studio.Api.SetCurrentProgramSceneAsync(scene.ObsName);
+            await Studio.PutOnAirAsync(scene);
         }
         _shownScene = scene.ObsName;
+        // The built-in engine's picture is shown live; OBS's comes as a screenshot every half second.
+        if (!Main.UsesObs) Preview = Main.Compositor.Preview;
+        var shows = Main.UsesObs ? "OBS shows" : "Students see";
         PreviewCaption = string.IsNullOrEmpty(_restoreScene) || _restoreScene == scene.ObsName
             ? $"Live: {scene.ObsName}."
-            : $"OBS shows {scene.ObsName} while this step is open, so the camera is on. {_restoreScene} comes back when you leave this step.";
+            : $"{shows} {scene.ObsName} while this step is open, so the camera is on. {_restoreScene} comes back when you leave this step.";
     }
 
     private async Task RestoreSceneAsync()
@@ -689,9 +709,9 @@ public sealed class CameraStepViewModel : GuideStepViewModel
         var restore = _restoreScene;
         var shown = _shownScene;
         _restoreScene = _shownScene = null;
-        if (string.IsNullOrEmpty(restore) || shown is null || restore == shown || !Studio.IsConnected) return;
+        if (string.IsNullOrEmpty(restore) || shown is null || restore == shown || !Studio.IsReady) return;
         // Only if the camera scene is still on air: a scene the user switched to meanwhile stays.
-        if (Studio.CurrentProgramScene == shown) await Studio.Api.SetCurrentProgramSceneAsync(restore);
+        if (Studio.CurrentProgramScene == shown && Studio.Config.FindScene(restore) is { } scene) await Studio.PutOnAirAsync(scene);
     }
 
     private async Task SelectAsync(CameraOptionViewModel option)
@@ -721,7 +741,7 @@ public sealed class CameraStepViewModel : GuideStepViewModel
     public override async Task TickAsync()
     {
         if (!IsAvailable || _camera is not { Enabled: true }) return;
-        Preview = SetupGuideViewModel.ToBitmap(await Studio.GetSourcePreviewAsync(_camera.Id, 640)) ?? Preview;
+        if (Main.UsesObs) Preview = SetupGuideViewModel.ToBitmap(await Studio.GetSourcePreviewAsync(_camera.Id, 640)) ?? Preview;
         var status = Studio.LastStatuses.FirstOrDefault(s => s.SourceId == _camera.Id);
         if (status is not null) StatusText = status.Detail;
     }
@@ -736,9 +756,11 @@ public sealed class CameraStepViewModel : GuideStepViewModel
 // ---------------------------------------------------------------------------------------------- 6 ready
 
 public sealed class ReadyStepViewModel(SetupGuideViewModel guide) : GuideStepViewModel(guide, "Ready", "You are ready to teach",
-    "Before each lecture: start OBS and Teaching Studio, open the student output, and share that window in Google Meet.")
+    guide.Main.UsesObs
+        ? "Before each lecture: start OBS and Teaching Studio, open the student output, and share that window in Google Meet."
+        : $"Before each lecture: start Teaching Studio, click Open student output, and in Google Meet share the window “{Views.StudentOutputWindow.WindowTitle}”.")
 {
-    public CheckItemViewModel ObsRow { get; } = new("OBS");
+    public CheckItemViewModel ObsRow { get; } = new(guide.Main.UsesObs ? "OBS" : "Engine");
     public CheckItemViewModel StudioRow { get; } = new("Studio");
     public CheckItemViewModel ScreenRow { get; } = new("Student output window");
     public CheckItemViewModel CameraRow { get; } = new("Camera");
@@ -767,18 +789,26 @@ public sealed class ReadyStepViewModel(SetupGuideViewModel guide) : GuideStepVie
     private void Refresh()
     {
         var config = Studio.Config;
-        ObsRow.Update(Main.IsConnected ? "Ready" : "Error", Main.IsConnected ? $"Connected: {Main.ConnectionText}." : "Not connected — see step 2.");
-        StudioRow.Update(Main.IsConnected && Studio.IsStudioCollectionActive ? "Ready" : "Error",
-            Main.IsConnected && Studio.IsStudioCollectionActive ? $"{config.Scenes.Count} scenes in “{config.SceneCollectionName}”." : "Not set up — see step 4.");
+        if (!Main.UsesObs)
+        {
+            ObsRow.Update("Ready", "Built-in: Teaching Studio builds the students' view itself. OBS is not needed.");
+            StudioRow.Update("Ready", $"{config.Scenes.Count} scenes, switched with the hotkeys below.");
+        }
+        else
+        {
+            ObsRow.Update(Main.IsConnected ? "Ready" : "Error", Main.IsConnected ? $"Connected: {Main.ConnectionText}." : "Not connected — see step 2.");
+            StudioRow.Update(Main.IsConnected && Studio.IsStudioCollectionActive ? "Ready" : "Error",
+                Main.IsConnected && Studio.IsStudioCollectionActive ? $"{config.Scenes.Count} scenes in “{config.SceneCollectionName}”." : "Not set up — see step 4.");
+        }
 
         var monitor = Studio.OutputMonitor;
         ScreenRow.Update(monitor is null ? "Pending" : monitor.Fits(config.Canvas.Width, config.Canvas.Height) ? "Ready" : "Warning",
-            monitor is null ? "Opens where the window was last; choose a screen in step 3." : $"{monitor.Name}, top-right corner.");
+            monitor is null ? "Opens where the window was last; choose a screen in the Screens step." : $"{monitor.Name}, top-right corner.");
 
         var camera = Studio.MainCamera;
         var status = camera is null ? null : Studio.LastStatuses.FirstOrDefault(s => s.SourceId == camera.Id);
         CameraRow.Update(
             camera is null || !camera.Enabled ? "Pending" : status?.State is SourceState.Live ? "Ready" : "Warning",
-            camera is null ? "None." : !camera.Enabled ? "No camera." : status?.Detail ?? camera.CameraDeviceHint ?? "Chosen in step 5.");
+            camera is null ? "None." : !camera.Enabled ? "No camera." : status?.Detail ?? camera.CameraDeviceHint ?? "Chosen in the camera step.");
     }
 }

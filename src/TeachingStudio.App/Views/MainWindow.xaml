@@ -121,7 +121,7 @@
                 <Image Source="{StaticResource Logo}" Width="42" Height="42" RenderOptions.BitmapScalingMode="HighQuality" />
                 <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
                     <TextBlock Text="Teaching Studio" FontSize="20" FontWeight="SemiBold" />
-                    <TextBlock Text="OBS control panel · students see only the 1920×1080 program output" Style="{StaticResource Muted}" FontSize="12" />
+                    <TextBlock Text="{Binding HeaderText}" Style="{StaticResource Muted}" FontSize="12" />
                 </StackPanel>
             </StackPanel>
 
@@ -143,13 +143,14 @@
 
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button Style="{StaticResource ToolButton}" Command="{Binding OpenSetupGuideCommand}"
-                        ToolTip="Step by step: connect OBS, choose the screen for the student output, build the studio, choose the camera">
+                        ToolTip="Step by step: choose the screen for the student output and the camera (with OBS also: connect OBS and build the studio)">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE7BE;" VerticalAlignment="Center" />
                         <TextBlock Text="Setup guide" Margin="8,0,0,0" />
                     </StackPanel>
                 </Button>
-                <Button Style="{StaticResource ToolButton}" Command="{Binding SetupStudioCommand}" ToolTip="Create or repair the Teaching Studio profile and scene collection in OBS (backs up first)">
+                <Button Style="{StaticResource ToolButton}" Command="{Binding SetupStudioCommand}" ToolTip="Create or repair the Teaching Studio profile and scene collection in OBS (backs up first)"
+                        Visibility="{Binding UsesObs, Converter={StaticResource BoolToVisibility}}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE90F;" VerticalAlignment="Center" />
                         <TextBlock Text="Set up studio" Margin="8,0,0,0" />
@@ -167,8 +168,7 @@
                         <TextBlock Text="Settings" Margin="8,0,0,0" />
                     </StackPanel>
                 </Button>
-                <Button Style="{StaticResource AccentToolButton}" Command="{Binding OpenProjectorCommand}"
-                        ToolTip="Open the OBS program output as a 1920×1080 window. Share this window in Google Meet (Present now → A window).">
+                <Button Style="{StaticResource AccentToolButton}" Command="{Binding OpenProjectorCommand}" ToolTip="{Binding OutputToolTip}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE7F4;" VerticalAlignment="Center" />
                         <TextBlock Text="Open student output" Margin="8,0,0,0" FontWeight="SemiBold" />
@@ -459,10 +459,11 @@
                                         <TextBlock Text="Launch demo browser" Margin="8,0,0,0" />
                                     </StackPanel>
                                 </Button>
-                                <Button Style="{StaticResource ToolButton}" Margin="0,0,6,6" Command="{Binding ConnectCommand}" Content="Reconnect" />
+                                <Button Style="{StaticResource ToolButton}" Margin="0,0,6,6" Command="{Binding ConnectCommand}" Content="Reconnect"
+                                        Visibility="{Binding UsesObs, Converter={StaticResource BoolToVisibility}}" />
                             </WrapPanel>
                             <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="0,2,0,0"
-                                       Text="In Google Meet: Present now → A window → “Windowed Projector (Program)”. Never share the entire screen." />
+                                       Text="{Binding ShareHint}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
                 </UniformGrid>
@@ -507,7 +508,7 @@
                 </Grid.RowDefinitions>
 
                 <StackPanel>
-                    <TextBlock Text="PROGRAM PREVIEW · WHAT STUDENTS SEE" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Text="PREVIEW · WHAT STUDENTS SEE" Style="{StaticResource SectionTitle}" />
                     <Border CornerRadius="12" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Background="Black" ClipToBounds="True" Margin="0,0,0,16">
                         <Grid Height="248">
                             <TextBlock Text="{Binding PreviewCaption}" Style="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -549,7 +550,7 @@
                                                     <Button Style="{StaticResource ToolButton}" Content="Fit"
                                                             Command="{Binding FitCommand}" CommandParameter="{Binding SourceId}"
                                                             Visibility="{Binding CanFit, Converter={StaticResource BoolToVisibility}}"
-                                                            ToolTip="Resize this window so OBS captures it 1:1 (sharpest text)" />
+                                                            ToolTip="Resize this window so it is captured 1:1 (sharpest text)" />
                                                     <Button Content="{Binding BlurText}"
                                                             Command="{Binding BlurCommand}" CommandParameter="{Binding SourceId}"
                                                             Visibility="{Binding CanBlur, Converter={StaticResource BoolToVisibility}}"
