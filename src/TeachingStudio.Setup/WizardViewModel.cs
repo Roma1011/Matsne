@@ -132,8 +132,8 @@ public sealed class WizardViewModel : ObservableObject
     public string Intro => Page switch
     {
         WizardPage.Welcome =>
-            "Switch your teaching scenes in OBS with one click or a hotkey, show your camera and draw on any window, " +
-            "while students see one clean 1920×1080 picture: never your desktop, notifications or other tabs.",
+            "Switch your teaching scenes with one click or a hotkey, show your camera and draw on any window, " +
+            "while students see one clean 1920×1080 picture: never your desktop, notifications or other tabs. No OBS needed.",
         WizardPage.Options => "Teaching Studio is installed for your Windows account only. No administrator rights are needed.",
         WizardPage.Progress => "This takes a few seconds.",
         WizardPage.Done => _doneText,
@@ -152,8 +152,8 @@ public sealed class WizardViewModel : ObservableObject
             if (_payload is null || !_payload.HasApp)
                 return "This copy of Setup contains no program files (it was built without them). Use the TeachingStudioSetup.exe made by build-setup.ps1.";
             if (_installed is null)
-                return $"Setup installs Teaching Studio {Product.Version}. It works with OBS Studio 28 or later (free): when Teaching Studio " +
-                       "first starts, its setup guide helps you install OBS, connect it, and choose your screen and camera.";
+                return $"Setup installs Teaching Studio {Product.Version}. It builds the students' picture itself, so nothing else is needed. " +
+                       "When it first starts, its setup guide helps you choose your screen and camera.";
             var where = $"in {_installed.Folder}";
             if (_installed.Version == Product.Version)
                 return $"Teaching Studio {Product.Version} is already installed {where}. Setup copies its files again (a repair).";
@@ -162,8 +162,8 @@ public sealed class WizardViewModel : ObservableObject
     }
 
     public string KeepText => _installed is null
-        ? "Nothing else on this computer is changed: OBS's own settings are changed only when you click Set up studio in Teaching Studio."
-        : "Your settings, hotkeys, windows and OBS scenes stay as they are. The current version is copied to a backup folder first.";
+        ? "Nothing else on this computer is changed."
+        : "Your settings, hotkeys and windows stay as they are, and OBS is not changed. The current version is copied to a backup folder first.";
 
     public bool CanInstall => _payload is { HasApp: true };
 
@@ -237,8 +237,9 @@ public sealed class WizardViewModel : ObservableObject
         };
 
     public string NextStepText => HasBackup
-        ? "Your settings are kept. To check OBS, your screens and your camera, open Setup guide at the top of the control panel."
-        : "When it first starts, its setup guide walks you through OBS, your screens and your camera.";
+        ? "Your settings are kept. Teaching Studio now builds the students' picture itself: OBS is not needed (Settings can switch back to OBS). " +
+          "Click Open student output and share the window “Teaching Studio — students' view” in Google Meet."
+        : "When it first starts, its setup guide walks you through your screens and your camera.";
 
     public bool IsLiveDrawRunning => SetupEngine.IsLiveDrawRunning();
 

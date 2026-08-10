@@ -252,14 +252,14 @@ public static class SetupEngine
             if (options.StartMenuShortcut)
             {
                 var link = Path.Combine(options.StartMenuFolder, Product.ShortcutName);
-                ShellLink.Create(link, exe, folder, "Teaching Studio for OBS: teaching scenes, camera and pen");
+                ShellLink.Create(link, exe, folder, "Teaching Studio: teaching scenes, camera and pen for Google Meet");
                 changed.Add(link);
                 log.Add($"Start menu: {link}");
             }
             if (options.DesktopShortcut)
             {
                 var link = Path.Combine(options.DesktopFolder, Product.ShortcutName);
-                ShellLink.Create(link, exe, folder, "Teaching Studio for OBS: teaching scenes, camera and pen");
+                ShellLink.Create(link, exe, folder, "Teaching Studio: teaching scenes, camera and pen for Google Meet");
                 changed.Add(link);
                 log.Add($"Desktop: {link}");
             }
