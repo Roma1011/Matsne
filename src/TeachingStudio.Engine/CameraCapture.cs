@@ -37,6 +37,7 @@ public sealed unsafe class CameraCapture : IDisposable
     private volatile bool _stop;
 
     private readonly string? _id;
+    private readonly Func<string, bool>? _substitute;
 
     /// <summary>Opens exactly this camera.</summary>
     public CameraCapture(CameraInfo camera, int maxHeight = 1080) : this(camera.Name, maxHeight)
@@ -46,11 +47,13 @@ public sealed unsafe class CameraCapture : IDisposable
 
     /// <summary>
     /// Opens the first camera whose name contains <paramref name="nameHint"/>, or with no hint the first camera that
-    /// is not a virtual one. A hint that matches no connected camera opens nothing: another camera is never shown instead.
+    /// is not a virtual one. When no connected camera matches the hint, the first real camera whose name
+    /// <paramref name="substitute"/> accepts is opened instead; without it, nothing is.
     /// </summary>
-    public CameraCapture(string? nameHint, int maxHeight = 1080)
+    public CameraCapture(string? nameHint, int maxHeight = 1080, Func<string, bool>? substitute = null)
     {
         NameHint = string.IsNullOrWhiteSpace(nameHint) ? null : nameHint.Trim();
+        _substitute = substitute ?? (NameHint is null ? _ => true : null);
         MaxHeight = maxHeight;
         _thread = new Thread(Run) { IsBackground = true, Name = "Camera capture" };
         _thread.SetApartmentState(ApartmentState.MTA);
@@ -61,6 +64,9 @@ public sealed unsafe class CameraCapture : IDisposable
 
     /// <summary>The camera that was opened; null until it is found.</summary>
     public CameraInfo? Camera { get; private set; }
+
+    /// <summary>The camera asked for is not connected; <see cref="Camera"/> is another one, opened in its place.</summary>
+    public bool IsSubstitute { get; private set; }
 
     /// <summary>The capture thread is still running (it ends when the camera fails or is unplugged).</summary>
     public bool IsRunning => _thread.IsAlive && Error is null;
@@ -146,17 +152,21 @@ public sealed unsafe class CameraCapture : IDisposable
         IntPtr activate = 0, source = 0, attributes = 0, reader = 0;
         try
         {
-            ForEachDevice((a, name, id) =>
+            void Find(Func<string, string, bool> match) => ForEachDevice((a, name, id) =>
             {
-                var match = _id is not null ? id == _id
-                    : NameHint is not null ? name.Contains(NameHint, StringComparison.OrdinalIgnoreCase)
-                    : !IsVirtual(name);
-                if (!match) return false;
+                if (!match(name, id)) return false;
                 activate = a;
                 Marshal.AddRef(a);
                 Camera = new CameraInfo(name, id);
                 return true;
             });
+            if (_id is not null) Find((_, id) => id == _id);
+            else if (NameHint is not null) Find((name, _) => name.Contains(NameHint, StringComparison.OrdinalIgnoreCase));
+            if (activate == 0 && _id is null && _substitute is not null)
+            {
+                Find((name, _) => !IsVirtual(name) && _substitute(name));
+                IsSubstitute = activate != 0 && NameHint is not null;
+            }
             if (activate == 0)
                 throw new InvalidOperationException(NameHint is null ? "No camera is connected." : $"“{NameHint}” is not connected.");
 

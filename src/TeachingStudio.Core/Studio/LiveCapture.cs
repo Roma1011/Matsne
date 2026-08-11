@@ -41,6 +41,8 @@ public sealed class CameraFeed
     public FrameSlot Frames => Capture.Frames;
     /// <summary>The camera that was opened; null while it is still being found.</summary>
     public string? CameraName => Capture.Camera?.Name;
+    /// <summary>The chosen camera is not connected, so another connected one is shown.</summary>
+    public bool IsSubstitute => Capture.IsSubstitute;
     /// <summary>The camera's own format, for example "1920×1080 NV12 30 fps".</summary>
     public string? Format => Capture.Format;
     public string? Error => Capture.Error;
@@ -73,6 +75,8 @@ public sealed class LiveCapture : IDisposable
     private readonly Dictionary<string, WindowFeed> _windows = new();
     private readonly Dictionary<string, CameraFeed> _cameras = new();
     private readonly Dictionary<string, DateTime> _cameraUnwantedSince = new();
+    /// <summary>The camera that has been giving pictures since the source was last switched on.</summary>
+    private readonly Dictionary<string, string> _cameraShown = new();
 
     /// <summary>A feed was started, replaced or stopped: what the students' view shows has to be looked up again.</summary>
     public event Action? FeedsChanged;
@@ -121,6 +125,11 @@ public sealed class LiveCapture : IDisposable
     /// Opens the camera of a camera source while it is <paramref name="wanted"/> (a live scene shows it), with the
     /// camera whose name contains <paramref name="nameHint"/>; releases it a few seconds after it is no longer wanted.
     /// A camera that failed is tried again every <see cref="RetryInterval"/>.
+    /// <para>
+    /// When the chosen camera is not connected as the camera is switched on, the first connected one is used, as OBS
+    /// does in Set up studio. But a camera that was showing and then stops (pulled out to be off screen, say) is never
+    /// replaced by another one: only the same camera, or the chosen one, comes back until it is switched on again.
+    /// </para>
     /// </summary>
     public void SetCamera(string sourceId, string? nameHint, bool wanted)
     {
@@ -128,6 +137,7 @@ public sealed class LiveCapture : IDisposable
         _cameras.TryGetValue(sourceId, out var feed);
         if (!wanted)
         {
+            _cameraShown.Remove(sourceId);
             if (feed is null) return;
             if (!_cameraUnwantedSince.TryGetValue(sourceId, out var since)) _cameraUnwantedSince[sourceId] = since = now;
             if (now - since >= CameraReleaseDelay || feed.Error is not null) StopCamera(sourceId);
@@ -140,9 +150,12 @@ public sealed class LiveCapture : IDisposable
         {
             var sameCamera = string.Equals(feed.Capture.NameHint, hint, StringComparison.OrdinalIgnoreCase);
             if (sameCamera && (feed.Capture.IsRunning || now - feed.Started < RetryInterval)) return;
+            if (!sameCamera) _cameraShown.Remove(sourceId);
+            else if (feed.Frames.Sequence > 0 && feed.CameraName is { } name) _cameraShown[sourceId] = name;
             StopCamera(sourceId);
         }
-        var capture = new CameraCapture(hint);
+        var shown = _cameraShown.GetValueOrDefault(sourceId);
+        var capture = new CameraCapture(hint, substitute: name => shown is null || name.Equals(shown, StringComparison.OrdinalIgnoreCase));
         _cameras[sourceId] = new CameraFeed(capture);
         capture.Start();
         FeedsChanged?.Invoke();

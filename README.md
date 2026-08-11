@@ -146,7 +146,7 @@ window handle, so restarting the app does not break the scene:
 | Database Tool | SQL Server Management Studio or Azure Data Studio. |
 | Demo Browser | Only the browser started with **Launch demo browser**. It uses its own clean profile, so your personal browser and the Meet tab can never appear. |
 | Full Screen App | Nothing until you pick a window (Sources → choose a window → **Use selected window**). |
-| Camera | The camera chosen in **Sources → Camera → Device**. Until you choose one: the first camera named "FaceCam", otherwise the first camera found. |
+| Camera | The camera chosen in **Sources → Camera → Device**. If it isn't connected when the camera is switched on, the first connected camera is used and the Camera row says so. |
 
 To point a source at a specific window: select the source, pick the window in **Window to capture**,
 and click **Use selected window**. Tick **Also require this exact window title** to lock it to one
@@ -355,7 +355,7 @@ What to keep in mind:
 | Personal browser tabs | The BROWSER DEMO scene follows only the dedicated demo browser (its own profile folder). It never falls back to another window and ignores Meet tabs. |
 | OBS panels or the control panel | OBS and Teaching Studio are excluded from window pickers. The control panel also hides itself from all screen capture (Settings → Quality and privacy); the students' view is the only Teaching Studio window Meet can share. |
 | Drawing layer | Only the ink lying over a window that is on air is shown, never the rest of the screen. The built-in engine draws exactly that part into the students' view; with OBS, the layer is parked off-canvas where no window is captured. The drawing tools belong to the control panel and are never captured. |
-| Recursive "hall of mirrors" | OBS, its projector, the students' view and video-call windows (Meet, Zoom, Teams) can't be chosen as sources. |
+| Recursive "hall of mirrors" | OBS, its projector, the students' view and video-call windows (Meet, Zoom, Teams) can't be chosen as sources. A browser window that was chosen for another page is dropped as soon as it shows the call. |
 | Wrong window after an app restart | Rules match the executable, the window class and optionally the title. "Exact title only" never switches to an unrelated window. |
 | Passwords | The built-in engine needs none. The OBS engine's password is not hard-coded and not in `studio.json`: it is read from OBS's own settings or stored DPAPI-encrypted, and authentication stays on. |
 
@@ -389,8 +389,9 @@ You can still use your normal webcam as your Meet camera.
   - Or don't use the camera scene, and let Meet show your face tile.
 - **New or different camera.** Plug it in, then **Sources → Camera → Refresh** and pick it under
   **Device** (with the OBS engine also `TeachingStudio.Cli camera` to list cameras and `camera "<name>"` to
-  switch). The picture switches at once, and Teaching Studio remembers the choice. If the chosen camera is unplugged, the Camera row says so
-  and names the cameras that are connected.
+  switch). The picture switches at once, and Teaching Studio remembers the choice. If the chosen camera is unplugged, the Camera row says so.
+  With the built-in engine, switching the camera on then uses the first connected camera instead. A camera that is
+  pulled out *while it shows* is never replaced by another one; switch the camera off and on to use another.
 - **A camera that is in use elsewhere.** If another app holds the camera (for example the Windows Camera app
   you opened to test it), students see no camera picture. The Camera row then turns amber, and Teaching Studio re-opens the
   camera every 10 seconds, so it appears as soon as you close the other app.

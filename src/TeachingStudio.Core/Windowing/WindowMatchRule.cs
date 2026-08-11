@@ -69,7 +69,14 @@ public sealed class WindowMatchRule
             .First();
     }
 
-    public bool Accepts(WindowInfo w, WindowEnumerator enumerator)
+    /// <summary>The window fits this rule. A video call never does, whatever the rule says.</summary>
+    public bool Accepts(WindowInfo w, WindowEnumerator enumerator) => !VideoCallWindows.IsCall(w) && Fits(w, enumerator);
+
+    /// <summary>A video call window is open that this rule would follow if calls were allowed (to explain why it is not shown).</summary>
+    public bool IsHeldBackByCall(IReadOnlyList<WindowInfo> windows, WindowEnumerator enumerator) =>
+        !IsEmpty && windows.Any(w => VideoCallWindows.IsCall(w) && Fits(w, enumerator));
+
+    private bool Fits(WindowInfo w, WindowEnumerator enumerator)
     {
         if (Executables.Count > 0 && ExecutableRank(w) == int.MaxValue) return false;
         if (Patterns.Count > 0 && PatternRank(w) == int.MaxValue) return false;

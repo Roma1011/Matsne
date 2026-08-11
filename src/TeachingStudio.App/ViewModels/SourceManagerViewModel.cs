@@ -114,22 +114,11 @@ public sealed class SourceManagerViewModel : ObservableObject
     {
         var keep = SelectedWindow?.Window.Handle;
         Windows.Clear();
-        foreach (var w in _studio.Windows.GetWindows().Where(w => w.ClientWidth > 0 && w.ClientHeight > 0 && !IsVideoCallWindow(w) &&
+        foreach (var w in _studio.Windows.GetWindows().Where(w => w.ClientWidth > 0 && w.ClientHeight > 0 && !VideoCallWindows.IsCall(w) &&
                                                               !_studio.Windows.IsOwnLayer(w.Handle)))
             Windows.Add(new WindowCandidateViewModel(w));
         SelectedWindow = Windows.FirstOrDefault(w => w.Window.Handle == keep);
     }
-
-    /// <summary>
-    /// The video call itself shows the student output, so capturing it would create a mirror-in-mirror loop.
-    /// </summary>
-    private static bool IsVideoCallWindow(WindowInfo w) =>
-        (BrowserExecutables.Contains(w.ExeName) &&
-         (w.Title.StartsWith("Meet - ", StringComparison.OrdinalIgnoreCase) || w.Title.Contains("Google Meet", StringComparison.OrdinalIgnoreCase) ||
-          // The browser's "meet.google.com is sharing a window." bar.
-          w.Title.Contains(" is sharing ", StringComparison.OrdinalIgnoreCase))) ||
-        w.ExeName.Equals("Zoom.exe", StringComparison.OrdinalIgnoreCase) ||
-        w.ExeName.Equals("ms-teams.exe", StringComparison.OrdinalIgnoreCase);
 
     private static string SuggestName(WindowInfo w)
     {

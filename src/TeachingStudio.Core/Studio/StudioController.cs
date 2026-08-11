@@ -612,7 +612,7 @@ public sealed class StudioController : IAsyncDisposable
             binding.Handle = IntPtr.Zero;
             binding.AppliedCrop = null;
             Live.StopWindow(source.Id);
-            return Status(source, SourceState.Missing, "Window not open: " + source.Match.Describe());
+            return Status(source, SourceState.Missing, MissingWindowText(source, snapshot));
         }
         binding.Handle = window.Handle;
 
@@ -633,6 +633,11 @@ public sealed class StudioController : IAsyncDisposable
             CapturedHeight = Math.Max(0, window.ClientHeight - crop.Top - crop.Bottom),
         };
     }
+
+    private string MissingWindowText(SourceDefinition source, IReadOnlyList<WindowInfo> snapshot) =>
+        source.Match.IsHeldBackByCall(snapshot, Windows)
+            ? "Not shown: that window is the video call now. Open the page in another window, or use Launch demo browser."
+            : "Window not open: " + source.Match.Describe();
 
     /// <summary>What is cut off a window: the source's own crop, plus PowerPoint's black bars around the slide.</summary>
     private (Crop Crop, string? Note) MeasureCrop(SourceDefinition source, WindowInfo window)
@@ -655,11 +660,11 @@ public sealed class StudioController : IAsyncDisposable
         if (feed.Error is { } error)
         {
             var retry = $" Teaching Studio tries again every {LiveCapture.RetryInterval.TotalSeconds:0} s.";
-            return error.Contains("not connected", StringComparison.OrdinalIgnoreCase)
+            return error.Contains("connected", StringComparison.OrdinalIgnoreCase)
                 ? Status(source, SourceState.Missing, $"{error} Choose another camera in Sources, or plug it back in.{retry}")
                 : Status(source, SourceState.Warning, error + retry);
         }
-        var name = feed.CameraName ?? chosen;
+        var name = feed.IsSubstitute ? $"{feed.CameraName} (“{chosen}” is not connected)" : feed.CameraName ?? chosen;
         var fps = feed.MeasureFps();
         var (width, height) = feed.Frames.Size;
         if (feed.Frames.Sequence == 0) return Status(source, SourceState.Live, $"{name} · starting…");
