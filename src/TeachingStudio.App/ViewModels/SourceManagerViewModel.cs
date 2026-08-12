@@ -188,8 +188,8 @@ public sealed class SourceManagerViewModel : ObservableObject
             }
             try
             {
-                editor.BlurNote = !_studio.UsesObs ? StudioController.BuiltInBlurUnavailable
-                    : await _studio.IsBackgroundBlurAvailableAsync() ? null : StudioProvisioner.BackgroundBlurUnavailable;
+                editor.BlurNote = await _studio.IsBackgroundBlurAvailableAsync() ? null
+                    : _studio.UsesObs ? StudioProvisioner.BackgroundBlurUnavailable : StudioController.BuiltInBlurUnavailable;
                 var devices = await _studio.GetCameraDevicesAsync(editor.Id);
                 var current = devices.FirstOrDefault(d => d.Selected);
                 editor.LoadCameraDevices(devices.Select(d => new CameraDeviceOption(d.Name, d.Connected, d.Selected)).ToList(),

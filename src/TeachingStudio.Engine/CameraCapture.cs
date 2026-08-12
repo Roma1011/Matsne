@@ -82,6 +82,27 @@ public sealed unsafe class CameraCapture : IDisposable
 
     public string? Error { get; private set; }
 
+    /// <summary>
+    /// Blur what is behind the person. While it is on, no picture is ever delivered without the blur: not while it
+    /// starts (a second or two), and not when it fails (see <see cref="BlurError"/>).
+    /// </summary>
+    public bool Blur
+    {
+        get => _blurWanted;
+        set
+        {
+            if (_blurWanted == value) return;
+            BlurError = null;
+            _blurWanted = value;
+        }
+    }
+
+    /// <summary>Why the blur cannot run; no pictures are delivered until <see cref="Blur"/> is switched off (or on again).</summary>
+    public string? BlurError { get; private set; }
+
+    private volatile bool _blurWanted;
+    private BackgroundBlur? _blur; // used on the capture thread only
+
     public void Start() => _thread.Start();
 
     public void Dispose()
@@ -257,11 +278,40 @@ public sealed unsafe class CameraCapture : IDisposable
         }
         finally
         {
+            _blur?.Dispose();
+            _blur = null;
             Com.Release(ref reader);
             Com.Release(ref attributes);
             Com.Release(ref source);
             if (activate != 0) ((delegate* unmanaged[Stdcall]<IntPtr, int>)Com.Vtbl(activate)[34])(activate); // ShutdownObject
             Com.Release(ref activate);
+        }
+    }
+
+    private void Deliver(byte* scan0, int pitch, int width, int height)
+    {
+        if (!_blurWanted)
+        {
+            if (_blur is not null)
+            {
+                _blur.Dispose();
+                _blur = null;
+            }
+            Frames.Write(scan0, pitch, width, height);
+            return;
+        }
+        if (BlurError is not null) return;
+        try
+        {
+            _blur ??= new BackgroundBlur();
+            _blur.Process(scan0, pitch, width, height, Frames);
+        }
+        catch (Exception e)
+        {
+            // The room behind the person stays private: no picture rather than one without the blur.
+            _blur?.Dispose();
+            _blur = null;
+            BlurError = e.Message;
         }
     }
 
@@ -283,7 +333,7 @@ public sealed unsafe class CameraCapture : IDisposable
                     {
                         try
                         {
-                            Frames.Write(scan0, pitch, width, height);
+                            Deliver(scan0, pitch, width, height);
                         }
                         finally
                         {
@@ -304,7 +354,7 @@ public sealed unsafe class CameraCapture : IDisposable
             try
             {
                 if (length >= (uint)(Math.Abs(stride) * height))
-                    Frames.Write(stride < 0 ? data + (long)-stride * (height - 1) : data, stride, width, height);
+                    Deliver(stride < 0 ? data + (long)-stride * (height - 1) : data, stride, width, height);
             }
             finally
             {

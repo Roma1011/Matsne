@@ -395,16 +395,18 @@ You can still use your normal webcam as your Meet camera.
 - **A camera that is in use elsewhere.** If another app holds the camera (for example the Windows Camera app
   you opened to test it), students see no camera picture. The Camera row then turns amber, and Teaching Studio re-opens the
   camera every 10 seconds, so it appears as soon as you close the other app.
-- **Background blur** (OBS engine only; with the built-in engine use Windows Studio Effects or your camera's own
-  software). Click **Blur: off/on** on the Camera row of the main window (or Sources → Camera →
-  *Blur the background behind me*, or `TeachingStudio.Cli blur on|off`). It uses OBS's NVIDIA Background Blur
-  filter, which runs on the RTX graphics card rather than the CPU. Teaching Studio remembers your choice.
-  One-time requirement: NVIDIA's free **Video Effects** runtime. Without it, OBS logs
-  *"[NVIDIA VIDEO FX]: FX disabled, redistributable not found"* and the panel explains what to install.
+- **Background blur.** Click **Blur: off/on** on the Camera row of the main window (or Sources → Camera →
+  *Blur the background behind me*; with the OBS engine also `TeachingStudio.Cli blur on|off`). It runs on the
+  NVIDIA RTX graphics card rather than the CPU, with NVIDIA's own component: directly in the built-in engine, or
+  through OBS's NVIDIA Background Blur filter. Teaching Studio remembers your choice.
+  With the built-in engine, no picture is ever shown without the blur while it is on: not while it starts (a second
+  or two) and not if it fails. The Camera row then says why; switch Blur off to show the camera without it.
+  One-time requirement: NVIDIA's free **Video Effects** runtime. Without it, the panel explains what to install (and
+  OBS logs *"[NVIDIA VIDEO FX]: FX disabled, redistributable not found"*).
   1. Open <https://www.nvidia.com/en-us/geforce/broadcasting/broadcast-sdk/resources/>.
   2. Under **Video Effects** (the block marked *Used in: OBS Studio*), download the installer for your card.
      For an RTX 3060: *For NVIDIA GeForce RTX 30 Series or NVIDIA RTX Ampere Generation GPUs*.
-  3. Run it, then restart OBS. Your NVIDIA driver must be 572.61 or newer.
+  3. Run it, then restart Teaching Studio (or OBS). Your NVIDIA driver must be 572.61 or newer.
 - **Mirror the camera.** In **Sources → Camera → Mirror (flip left-right)**, or `TeachingStudio.Cli mirror on`
   (`off` to undo). It takes effect immediately in every scene that shows the camera, and the camera stays
   in its box. Mirrored, your movements match what you see in a mirror. Anything you hold up to the camera
@@ -543,7 +545,7 @@ the camera corner and the pen are the same with both, and switching takes effect
 | What Meet shares | *Teaching Studio — students' view* | OBS's *Windowed Projector (Program)* |
 | Needs | Teaching Studio only | OBS Studio 28+ with its WebSocket server on |
 | Pen and shapes | drawn into the picture | captured from the ink layer by OBS |
-| Background blur | no (use Windows Studio Effects or the camera's own software) | NVIDIA RTX background blur |
+| Background blur | NVIDIA RTX, with NVIDIA's Video Effects runtime | the same, as an OBS filter |
 | Recording or streaming | no | yes, with OBS |
 | Command line | `windows` and `password` only | every command |
 
@@ -557,7 +559,8 @@ How the built-in engine works:
   windows cover it. A window that is on air is read every time it changes; the others at most once a second.
 - **Camera**: Media Foundation's source reader, which decodes the camera's own format (MJPG, NV12, YUY2). It picks
   the largest format up to 1080 lines at 25 fps or more, runs only while a live scene shows the camera, and is
-  released three seconds after. Virtual cameras (OBS's) are never chosen.
+  released three seconds after. Virtual cameras (OBS's) are never chosen. Background blur takes about 10 ms per
+  1080p picture on an RTX 3060.
 - **Picture**: a 1920×1080 WPF stage, drawn on the GPU with high-quality scaling. Items are placed as OBS places
   them ("scale to inner bounds", centred), so a window of exactly the item's size is drawn 1:1.
 - **Pen**: the ink over a window that is on air is drawn into the picture, scaled and cropped with that window.

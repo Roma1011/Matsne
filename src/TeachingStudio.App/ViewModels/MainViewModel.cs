@@ -66,7 +66,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         OpenProjectorCommand = new AsyncCommand(OpenProjectorAsync, OnError, () => IsStudioReady);
         SnapProjectorCommand = new AsyncCommand(SnapProjectorAsync, OnError, () => UsesObs ? IsConnected : IsStudentViewOpen);
         FitSourceCommand = new AsyncCommand(p => FitSourceAsync((string)p!), OnError, _ => IsStudioReady);
-        BlurSourceCommand = new AsyncCommand(p => ToggleBlurAsync((string)p!), OnError, _ => IsStudioReady && UsesObs);
+        BlurSourceCommand = new AsyncCommand(p => ToggleBlurAsync((string)p!), OnError, _ => IsStudioReady);
         SetVariantCommand = new AsyncCommand(p => SetVariantAsync((string)p!), OnError);
         ToggleSceneCameraCommand = new AsyncCommand(p => ToggleSceneCameraAsync((string)p!), OnError, _ => CanControlScenes);
         ToggleLiveCameraCommand = new AsyncCommand(ToggleLiveCameraAsync, OnError, () => CanControlScenes);

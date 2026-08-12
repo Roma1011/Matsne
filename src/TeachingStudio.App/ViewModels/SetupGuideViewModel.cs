@@ -652,7 +652,7 @@ public sealed class CameraStepViewModel : GuideStepViewModel
         _blur = _camera.BackgroundBlur;
         OnPropertyChanged(nameof(Mirror));
         OnPropertyChanged(nameof(Blur));
-        BlurAvailable = Main.UsesObs && await Studio.IsBackgroundBlurAvailableAsync();
+        BlurAvailable = await Studio.IsBackgroundBlurAvailableAsync();
         await LoadDevicesAsync();
         await ShowCameraSceneAsync();
     }

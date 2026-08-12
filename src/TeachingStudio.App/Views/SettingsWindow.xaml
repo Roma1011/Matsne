@@ -43,7 +43,7 @@
                             <StackPanel>
                                 <TextBlock Text="OBS Studio" FontWeight="SemiBold" />
                                 <TextBlock Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"
-                                           Text="Teaching Studio switches the scenes of its own OBS scene collection; students see OBS's program output. Needed for background blur (NVIDIA RTX) and for recording or streaming with OBS." />
+                                           Text="Teaching Studio switches the scenes of its own OBS scene collection; students see OBS's program output. Needed for recording or streaming with OBS." />
                             </StackPanel>
                         </RadioButton>
                         <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="0,10,0,0" TextWrapping="Wrap"

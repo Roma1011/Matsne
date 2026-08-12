@@ -46,6 +46,10 @@ public sealed class CameraFeed
     /// <summary>The camera's own format, for example "1920×1080 NV12 30 fps".</summary>
     public string? Format => Capture.Format;
     public string? Error => Capture.Error;
+    /// <summary>The background is blurred. No picture is shown without the blur while this is on.</summary>
+    public bool Blur => Capture.Blur;
+    /// <summary>Why the blur cannot run (and the camera shows nothing); null while it can.</summary>
+    public string? BlurError => Capture.BlurError;
 
     /// <summary>Pictures per second since the last call (cameras slow down in dim light).</summary>
     public double MeasureFps()
@@ -131,7 +135,7 @@ public sealed class LiveCapture : IDisposable
     /// replaced by another one: only the same camera, or the chosen one, comes back until it is switched on again.
     /// </para>
     /// </summary>
-    public void SetCamera(string sourceId, string? nameHint, bool wanted)
+    public void SetCamera(string sourceId, string? nameHint, bool wanted, bool blur = false)
     {
         var now = DateTime.UtcNow;
         _cameras.TryGetValue(sourceId, out var feed);
@@ -149,13 +153,20 @@ public sealed class LiveCapture : IDisposable
         if (feed is not null)
         {
             var sameCamera = string.Equals(feed.Capture.NameHint, hint, StringComparison.OrdinalIgnoreCase);
-            if (sameCamera && (feed.Capture.IsRunning || now - feed.Started < RetryInterval)) return;
+            if (sameCamera && (feed.Capture.IsRunning || now - feed.Started < RetryInterval))
+            {
+                feed.Capture.Blur = blur;
+                return;
+            }
             if (!sameCamera) _cameraShown.Remove(sourceId);
             else if (feed.Frames.Sequence > 0 && feed.CameraName is { } name) _cameraShown[sourceId] = name;
             StopCamera(sourceId);
         }
         var shown = _cameraShown.GetValueOrDefault(sourceId);
-        var capture = new CameraCapture(hint, substitute: name => shown is null || name.Equals(shown, StringComparison.OrdinalIgnoreCase));
+        var capture = new CameraCapture(hint, substitute: name => shown is null || name.Equals(shown, StringComparison.OrdinalIgnoreCase))
+        {
+            Blur = blur,
+        };
         _cameras[sourceId] = new CameraFeed(capture);
         capture.Start();
         FeedsChanged?.Invoke();

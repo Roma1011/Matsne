@@ -163,7 +163,7 @@ public sealed class StudioController : IAsyncDisposable
             : scene.Items.Where(scene.IsItemVisible).Select(i => i.SourceId).ToHashSet();
         Live.SetOnAir(onAir);
         foreach (var camera in Config.Sources.Where(s => s.Kind == SourceKind.Camera))
-            Live.SetCamera(camera.Id, camera.CameraDeviceHint, camera.Enabled && onAir.Contains(camera.Id));
+            Live.SetCamera(camera.Id, camera.CameraDeviceHint, camera.Enabled && onAir.Contains(camera.Id), camera.BackgroundBlur);
     }
 
     // ------------------------------------------------------------------ connection
@@ -665,10 +665,13 @@ public sealed class StudioController : IAsyncDisposable
                 : Status(source, SourceState.Warning, error + retry);
         }
         var name = feed.IsSubstitute ? $"{feed.CameraName} (“{chosen}” is not connected)" : feed.CameraName ?? chosen;
+        if (feed.BlurError is { } blurError)
+            return Status(source, SourceState.Warning,
+                $"{name} · not shown, because background blur can't run: {blurError}. Switch Blur off to show the camera without it.");
         var fps = feed.MeasureFps();
         var (width, height) = feed.Frames.Size;
         if (feed.Frames.Sequence == 0) return Status(source, SourceState.Live, $"{name} · starting…");
-        return Status(source, SourceState.Live, $"{name} · {width}x{height}{(fps >= 1 ? $" · {fps:0} fps" : "")}") with
+        return Status(source, SourceState.Live, $"{name} · {width}x{height}{(fps >= 1 ? $" · {fps:0} fps" : "")}{(feed.Blur ? " · background blurred" : "")}") with
         {
             CapturedWidth = width, CapturedHeight = height,
         };
@@ -946,17 +949,15 @@ public sealed class StudioController : IAsyncDisposable
         return $"{source.ObsName}: {camera.Name}" + (onAir ? " (live now; the camera needs a second to start)." : ". It turns on when a scene shows it.");
     }
 
-    /// <summary>
-    /// Background blur is an OBS filter (NVIDIA). With the built-in engine use the camera's own effects instead
-    /// (Windows Studio Effects, in the camera's settings), which apply in every app.
-    /// </summary>
+    /// <summary>Shown when the built-in engine cannot blur because NVIDIA's runtime is missing.</summary>
     public const string BuiltInBlurUnavailable =
-        "Background blur comes from OBS (NVIDIA RTX). With the built-in engine use your camera's own effects: Settings → Bluetooth & devices → Cameras → your camera (Windows Studio Effects), where the camera supports it.";
+        "Background blur needs an NVIDIA RTX card and NVIDIA's free Video Effects runtime, which is not installed. Get it from " +
+        "nvidia.com/broadcast-sdk-resources (the Video Effects installer for your card), then restart Teaching Studio.";
 
-    /// <summary>Whether this OBS has NVIDIA's background blur filter (RTX card plus NVIDIA Video Effects runtime).</summary>
+    /// <summary>Whether NVIDIA's background blur can be used: its runtime is installed (built-in engine), or OBS has the filter.</summary>
     public async Task<bool> IsBackgroundBlurAvailableAsync()
     {
-        if (!UsesObs) return false;
+        if (!UsesObs) return BackgroundBlur.IsInstalled;
         _filterKinds ??= await Api.GetSourceFilterKindListAsync();
         return _filterKinds.Contains(StudioProvisioner.BackgroundBlurFilterKind);
     }
@@ -965,7 +966,14 @@ public sealed class StudioController : IAsyncDisposable
     public Task<string> SetBackgroundBlurAsync(string sourceId, bool on) => RunLockedAsync(async () =>
     {
         var source = CameraSource(sourceId);
-        if (!UsesObs) throw new InvalidOperationException(BuiltInBlurUnavailable);
+        if (!UsesObs)
+        {
+            if (on && !BackgroundBlur.IsInstalled) throw new InvalidOperationException(BuiltInBlurUnavailable);
+            source.BackgroundBlur = on;
+            SaveConfig();
+            UpdateOnAir();
+            return $"{source.ObsName}: background blur {(on ? "on (it needs a second or two to start)" : "off")}.";
+        }
         EnsureStudioActive();
         if (on && !await IsBackgroundBlurAvailableAsync())
             throw new InvalidOperationException(StudioProvisioner.BackgroundBlurUnavailable);
