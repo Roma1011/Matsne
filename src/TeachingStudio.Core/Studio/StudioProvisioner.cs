@@ -296,7 +296,7 @@ public sealed class StudioProvisioner(ObsApi api, StudioConfig config, WindowEnu
                                                  d.Name.Contains(source.CameraDeviceHint, StringComparison.OrdinalIgnoreCase))
                      ?? devices.FirstOrDefault();
         if (device is null)
-            return "No camera found — the camera scene will show the background until one is connected.";
+            return "No camera found — scenes show no camera until one is connected.";
 
         await api.SetInputSettingsAsync(source.ObsName, new Dictionary<string, object>
         {

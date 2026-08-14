@@ -1,7 +1,7 @@
 # Teaching Studio
 
 A control panel for teaching C#/.NET live on Google Meet.
-You switch between seven teaching scenes with one click or a hotkey. Students only ever see one
+You switch between six teaching scenes with one click or a hotkey. Students only ever see one
 1920×1080 picture, the **students' view**: never your desktop, notifications, other browser tabs or private windows.
 
 Since version 1.2 Teaching Studio builds that picture itself, with its **built-in engine**: no OBS needed.
@@ -11,7 +11,7 @@ see [Built-in engine and OBS](#built-in-engine-and-obs)).
 ```
  PowerPoint ─┐
  Rider/VS ───┤  window capture   ┌──────── Teaching Studio ────────┐   Students' view       ┌─ Google Meet ─┐
- SSMS ───────┼─────────────────► │ 1920×1080 · 7 scenes · pen      │ ─────────────────────► │ Present now → │
+ SSMS ───────┼─────────────────► │ 1920×1080 · 6 scenes · pen      │ ─────────────────────► │ Present now → │
  Demo browser┤  (per window)     │ camera corner · hotkeys         │   exactly 1920×1080    │ A window      │
  Camera ─────┘                   └─────────────────────────────────┘                        └───────────────┘
 ```
@@ -23,7 +23,7 @@ With the OBS engine, OBS builds the same scenes, Teaching Studio switches them o
 
 1. [One-time setup](#one-time-setup)
 2. [Before every class](#before-every-class)
-3. [The seven scenes](#the-seven-scenes)
+3. [The six scenes](#the-six-scenes)
 4. [Hotkeys](#hotkeys)
 5. [Sharp, readable text](#sharp-readable-text)
 6. [Drawing](#drawing)
@@ -111,7 +111,7 @@ Windows DPAPI (`%APPDATA%\TeachingStudio\obs-websocket.secret`); only your Windo
 - **Backs up** OBS's configuration to `%APPDATA%\obs-studio-backups\<date>-before-teaching-studio-setup`.
 - **Creates the "Teaching Studio" profile.** It sets a 1920×1080 base (canvas) and output resolution,
   30 FPS, the Lanczos downscale filter, NV12, Rec.709 and partial range (standard-quality SDR).
-- **Creates the "Teaching Studio" scene collection** with the seven scenes, a background and the
+- **Creates the "Teaching Studio" scene collection** with the six scenes, a background and the
   capture sources. It locks every item so it can't be dragged by accident.
 - **Leaves your existing profiles and scene collections untouched.** Switch back any time from OBS's
   **Profile** and **Scene Collection** menus.
@@ -182,7 +182,7 @@ To end the class, stop presenting in Meet first, then close the output window.
 
 ---
 
-## The seven scenes
+## The six scenes
 
 | # | Scene | Hotkey | Layout on the 1920×1080 canvas |
 |---|---|---|---|
@@ -191,8 +191,12 @@ To end the class, stop presenting in Meet first, then close the output window.
 | 3 | DATABASE | Ctrl+Alt+F3 | SSMS / Azure Data Studio full frame. |
 | 4 | BROWSER DEMO | Ctrl+Alt+F4 | The demo browser only (Swagger, your web app…). |
 | 5 | SPLIT SCREEN | Ctrl+Alt+F5 | Slides left (960×1080 box), code right (960×1080 box). |
-| 6 | PRESENTATION + CAMERA | Ctrl+Alt+F6 | Slide 1600×900. The camera (304×171) sits in the free right-hand column, so it never covers the slide. |
-| 7 | FULL SCREEN DEMO | Ctrl+Alt+F7 | Any one application you pick. |
+| 6 | FULL SCREEN DEMO | Ctrl+Alt+F7 | Any one application you pick. |
+
+Ctrl+Alt+F6 is free. Until version 1.2.3 it belonged to a separate PRESENTATION + CAMERA scene; now PRESENTATION
+shows your camera with its own switch, like every other scene. Updating removes that scene from your studio and
+keeps a copy of the old settings (`studio.json.v8.bak`). With the OBS engine the old scene stays in OBS, unused;
+delete it there if you like.
 
 Every scene has a dark background behind it, so an area a window doesn't fill is never transparent or
 garbage. Sources keep their aspect ratio inside their box (OBS "scale to inner bounds") and are never
@@ -201,9 +205,8 @@ different application's window. The Sources list in the panel says *Window not o
 
 ### Camera in any scene
 
-Every scene except PRESENTATION + CAMERA has its own **Camera off / Camera on** switch at the bottom right
-of its tile. Turned on, the scene shows your camera at the top right, in the same place and size as
-PRESENTATION + CAMERA (304×171), above the window and the ink. In LIVE CODING with the
+Every scene has its own **Camera off / Camera on** switch at the bottom right of its tile. Turned on, the scene
+shows your camera at the top right (304×171), above the window and the ink. In LIVE CODING with the
 **Code + slides** layout, the camera moves down just below the slide thumbnail so it never covers it.
 Each scene remembers its own switch, so you can, for example, keep the camera on in BROWSER DEMO and
 DATABASE and off in LIVE CODING.
@@ -220,7 +223,7 @@ DATABASE and off in LIVE CODING.
 
 ## Hotkeys
 
-The defaults are **Ctrl+Alt+F1 … Ctrl+Alt+F7** for the scenes, **Ctrl+Alt+F8** for the camera of the
+The defaults are **Ctrl+Alt+F1 … Ctrl+Alt+F5** and **Ctrl+Alt+F7** for the scenes, **Ctrl+Alt+F8** for the camera of the
 live scene, **Ctrl+Alt+F9** for the pen and **Ctrl+Alt+F10** to clear the ink, rather than plain F-keys, on purpose. Windows delivers a
 global hotkey only to the application that registered it. If Teaching Studio took plain **F5**,
 PowerPoint would no longer start the slide show with F5, and Rider/Visual Studio would stop debugging
@@ -314,7 +317,7 @@ The pen draws on a transparent window that covers the whole monitor, called
 *Teaching Studio Ink*. Teaching Studio captures it as the **Annotations** source in OBS, keeping its
 transparency, and layers it directly above every large window in every scene:
 
-- PRESENTATION and PRESENTATION + CAMERA: over the slides.
+- PRESENTATION: over the slides.
 - LIVE CODING: over the editor.
 - DATABASE, BROWSER DEMO and FULL SCREEN DEMO: over that window.
 - SPLIT SCREEN: separately over each half.
@@ -382,11 +385,11 @@ You can still use your normal webcam as your Meet camera.
 ## Camera and other notes
 
 - **Camera conflicts.** On Windows, a camera usually serves one application at a time. If Meet uses
-  your FaceCam as its camera, Teaching Studio (or OBS) can't open it for the PRESENTATION + CAMERA scene (or a
-  scene whose camera switch is on), and the reverse. The camera is released whenever no live scene shows it.
+  your FaceCam as its camera, Teaching Studio (or OBS) can't open it for a scene
+  whose camera switch is on, and the reverse. The camera is released whenever no live scene shows it.
   Choose one:
-  - Give Meet a different camera (or none) while you use the camera scene.
-  - Or don't use the camera scene, and let Meet show your face tile.
+  - Give Meet a different camera (or none) while you use the camera in a scene.
+  - Or keep the camera switches off, and let Meet show your face tile.
 - **New or different camera.** Plug it in, then **Sources → Camera → Refresh** and pick it under
   **Device** (with the OBS engine also `TeachingStudio.Cli camera` to list cameras and `camera "<name>"` to
   switch). The picture switches at once, and Teaching Studio remembers the choice. If the chosen camera is unplugged, the Camera row says so.
@@ -449,7 +452,7 @@ read is kept as `studio.json.broken-<date>`, and defaults are used.
 status                 Connection, video settings, scenes and source status
 setup                  Create/repair the Teaching Studio profile and scene collection (backs up first)
 sync [--watch]         Bind window sources to their current windows and apply crops
-scene <key|name>       Switch scene: presentation, coding, database, browser, split, camera, fullscreen
+scene <key|name>       Switch scene: presentation, coding, database, browser, split, fullscreen
 layout coding "<name>" Live Coding layout: "Code only" or "Code + slides"
 fit <source> [scene]   Resize a source window for 1:1 capture (slides, code, database, browser, app)
 projector [snap]       Open the 1920x1080 student output window (or re-size the open one)
@@ -498,7 +501,7 @@ document it.
 | Slide has black bars | Click **Fit** next to *Slides*, or check the slide size (Design → Slide Size, 16:9). For 4:3 decks, set `SlideAspect` to `1.3333` in `studio.json`. |
 | Blurry text | Click **Fit**. The source row should read `1:1 · sharp`. |
 | Meet shows a black window | The output window is minimized. Restore it. |
-| Camera scene is black | The Camera row says why. *“…” is not connected*: choose the camera you plugged in under **Sources → Camera → Device**. *Gives no picture*: another app (Windows Camera, Meet, WhatsApp…) has the camera; close it there and the camera appears within 10 seconds. See [Camera conflicts](#camera-and-other-notes). |
+| The camera does not show | The Camera row says why. *“…” is not connected*: choose the camera you plugged in under **Sources → Camera → Device**. *Gives no picture*: another app (Windows Camera, Meet, WhatsApp…) has the camera; close it there and the camera appears within 10 seconds. See [Camera conflicts](#camera-and-other-notes). |
 | Ink doesn't appear for students | The *Annotations* row in Sources should be Live (*Teaching Studio pen*). Draw over a captured window (not the projector). Run **Set up studio** once if the source is listed as *Not in OBS*. Close LiveDraw if it still runs. |
 | The pen draws but you can't click your app | The pen is on. Press **Esc** or **Ctrl+Alt+F9**. |
 | After a crash, OBS offers **Safe Mode** | Choose **Run in Normal Mode**. Safe Mode turns the WebSocket server off, so Teaching Studio can't connect. |

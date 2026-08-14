@@ -265,7 +265,7 @@ public sealed class WelcomeStepViewModel(SetupGuideViewModel guide) : GuideStepV
         [
             new("\uE7F4", "OBS", "Teaching Studio drives OBS Studio, which builds the student picture."),
             new("\uE7F8", "Screens", "Choose the screen for the student output window that you share in Google Meet."),
-            new("\uE90F", "Studio", "Builds the seven teaching scenes in OBS, in their own profile and scene collection."),
+            new("\uE90F", "Studio", "Builds the six teaching scenes in OBS, in their own profile and scene collection."),
             new("\uE714", "Camera", "Pick your camera, look at yourself, mirror it if you like."),
             new("\uE930", "Ready", "How to share the student output, and the hotkeys."),
         ]
@@ -495,7 +495,7 @@ public sealed class StudioStepViewModel : GuideStepViewModel
     private string _stateText = "";
 
     public StudioStepViewModel(SetupGuideViewModel guide) : base(guide, "Studio", "Build the studio in OBS",
-        "Teaching Studio creates its own OBS profile (1920 × 1080, 30 FPS) and scene collection with the seven teaching scenes. " +
+        "Teaching Studio creates its own OBS profile (1920 × 1080, 30 FPS) and scene collection with the six teaching scenes. " +
         "Your own OBS profiles and scenes are not changed, and OBS's settings are backed up first.")
     {
         SetupCommand = new AsyncCommand(SetupAsync, Guide.OnError, () => Main.IsConnected && !_running);
@@ -576,6 +576,7 @@ public sealed class CameraStepViewModel : GuideStepViewModel
     private SourceDefinition? _camera;
     private string? _restoreScene;
     private string? _shownScene;
+    private string? _cameraSwitchedOn;
     private ImageSource? _preview;
     private string _previewCaption = "";
     private string _statusText = "";
@@ -678,16 +679,18 @@ public sealed class CameraStepViewModel : GuideStepViewModel
     }
 
     /// <summary>
-    /// A camera gives a picture only while a live scene shows it, so this step puts the scene that shows the camera
-    /// largest on air, and puts the previous scene back when the step is left.
+    /// A camera gives a picture only while a live scene shows it, so this step switches the live scene's camera corner
+    /// on (or puts the scene that always shows the camera on air), and puts it all back when the step is left.
     /// </summary>
     private async Task ShowCameraSceneAsync()
     {
         if (_camera is not { Enabled: true }) return;
         var scene = Studio.SceneShowingLargest(_camera.Id);
+        var corner = scene is null;
+        scene ??= Studio.SceneWithCorner(_camera.Id);
         if (scene is null)
         {
-            PreviewCaption = "No scene shows the camera large, so there is no picture to look at here.";
+            PreviewCaption = "No scene shows the camera, so there is no picture to look at here.";
             return;
         }
         if (Studio.CurrentProgramScene != scene.ObsName)
@@ -696,11 +699,19 @@ public sealed class CameraStepViewModel : GuideStepViewModel
             await Studio.PutOnAirAsync(scene);
         }
         _shownScene = scene.ObsName;
+        if (corner && !scene.CameraOn)
+        {
+            await Studio.SetSceneCameraAsync(scene.Key, true);
+            _cameraSwitchedOn = scene.Key;
+            Main.RefreshSceneCameras();
+        }
         // The built-in engine's picture is shown live; OBS's comes as a screenshot every half second.
         if (!Main.UsesObs) Preview = Main.Compositor.Preview;
         var shows = Main.UsesObs ? "OBS shows" : "Students see";
         PreviewCaption = string.IsNullOrEmpty(_restoreScene) || _restoreScene == scene.ObsName
-            ? $"Live: {scene.ObsName}."
+            ? _cameraSwitchedOn is null
+                ? $"Live: {scene.ObsName}."
+                : $"{shows} the camera at the top right of {scene.ObsName} while this step is open. It goes off again when you leave this step."
             : $"{shows} {scene.ObsName} while this step is open, so the camera is on. {_restoreScene} comes back when you leave this step.";
     }
 
@@ -709,6 +720,12 @@ public sealed class CameraStepViewModel : GuideStepViewModel
         var restore = _restoreScene;
         var shown = _shownScene;
         _restoreScene = _shownScene = null;
+        if (_cameraSwitchedOn is { } key)
+        {
+            _cameraSwitchedOn = null;
+            if (Studio.IsReady && Studio.Config.FindScene(key) is { CameraOn: true }) await Studio.SetSceneCameraAsync(key, false);
+            Main.RefreshSceneCameras();
+        }
         if (string.IsNullOrEmpty(restore) || shown is null || restore == shown || !Studio.IsReady) return;
         // Only if the camera scene is still on air: a scene the user switched to meanwhile stays.
         if (Studio.CurrentProgramScene == shown && Studio.Config.FindScene(restore) is { } scene) await Studio.PutOnAirAsync(scene);

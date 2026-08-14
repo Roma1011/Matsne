@@ -1177,8 +1177,8 @@ public sealed class StudioController : IAsyncDisposable
             : Config.Sources.FirstOrDefault(s => s.Kind == SourceKind.Camera);
 
     /// <summary>
-    /// The scene that shows a camera largest without a switch (Presentation + Camera), so it can be looked at
-    /// while it is chosen; null when no scene shows it.
+    /// The scene that shows a camera largest without a switch, so it can be looked at while it is chosen; null when
+    /// every scene shows it only in its switchable corner (the default).
     /// </summary>
     public SceneDefinition? SceneShowingLargest(string sourceId) =>
         Config.Scenes
@@ -1186,6 +1186,14 @@ public sealed class StudioController : IAsyncDisposable
             .OrderByDescending(u => u.i.Box.W * u.i.Box.H)
             .Select(u => u.s)
             .FirstOrDefault();
+
+    /// <summary>The scene whose camera corner shows a camera: the live scene if it has one, otherwise the first that does.</summary>
+    public SceneDefinition? SceneWithCorner(string sourceId)
+    {
+        bool HasCorner(SceneDefinition scene) => scene.Items.Any(i => i.CameraCorner && i.SourceId == sourceId);
+        var live = Config.Scenes.FirstOrDefault(s => s.ObsName == CurrentProgramScene);
+        return live is not null && HasCorner(live) ? live : Config.Scenes.FirstOrDefault(HasCorner);
+    }
 
     /// <summary>Starts the dedicated demo browser (own profile: no personal tabs, history or sign-ins).</summary>
     public string LaunchDemoBrowser()

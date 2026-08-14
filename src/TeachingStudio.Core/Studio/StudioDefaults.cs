@@ -4,7 +4,7 @@ using TeachingStudio.Core.Windowing;
 namespace TeachingStudio.Core.Studio;
 
 /// <summary>
-/// The default studio: seven teaching scenes on a 1920x1080 canvas, built from a small set of shared sources.
+/// The default studio: six teaching scenes on a 1920x1080 canvas, built from a small set of shared sources.
 /// All coordinates are canvas pixels.
 /// </summary>
 public static class StudioDefaults
@@ -21,11 +21,12 @@ public static class StudioDefaults
     /// <summary>
     /// Version 2 added the LiveDraw annotation layer; version 3 added VSCodium to the code editors; version 4 added a
     /// camera corner, switched on and off per scene, to every scene that has no camera of its own; version 5 moved
-    /// that corner up to where Presentation + Camera shows the camera, and mirrors the camera; version 6 replaced
+    /// that corner up to the top right, and mirrors the camera; version 6 replaced
     /// LiveDraw with Teaching Studio's own pen; version 7 added the setup guide, which studios made before it skip;
-    /// version 8 added the built-in engine, which builds the students' picture without OBS.
+    /// version 8 added the built-in engine, which builds the students' picture without OBS; version 9 removed the
+    /// separate Presentation + Camera scene, which the camera switch of Presentation replaces.
     /// </summary>
-    public const int CurrentVersion = 8;
+    public const int CurrentVersion = 9;
 
     /// <summary>Switches the camera corner of the live scene. Ctrl+Alt keeps F8 free for every other app.</summary>
     public const string CameraHotkey = "Ctrl+Alt+F8";
@@ -58,8 +59,8 @@ public static class StudioDefaults
         "Ink from Teaching Studio's pen (Drawing, under the scenes), layered over the slides, editor and other windows exactly where you draw on screen.";
 
     /// <summary>
-    /// Top right, the same place and size as the camera in Presentation + Camera. Where Live Coding shows its slide
-    /// thumbnail there, the corner moves down below it (<see cref="SceneDefinition.PlacementOf"/>).
+    /// Top right. Where Live Coding shows its slide thumbnail there, the corner moves down below it
+    /// (<see cref="SceneDefinition.PlacementOf"/>).
     /// </summary>
     public static readonly Box CameraCornerBox = new(1608, 90, 304, 171);
 
@@ -75,6 +76,10 @@ public static class StudioDefaults
 
     public const string VariantCodeOnly = "Code only";
     public const string VariantCodeAndSlides = "Code + slides";
+
+    /// <summary>Key of the Presentation + Camera scene that studios had before version 9.</summary>
+    private const string OldCameraSceneKey = "camera";
+    private const string PresentationKey = "presentation";
 
     private static readonly Box Full = new(0, 0, 1920, 1080);
 
@@ -152,7 +157,7 @@ public static class StudioDefaults
         ],
         Scenes =
         [
-            Scene("presentation", "PRESENTATION", "Presentation", "\uE786", "Ctrl+Alt+F1",
+            Scene(PresentationKey, "PRESENTATION", "Presentation", "\uE786", "Ctrl+Alt+F1",
                 "Slide show edge-to-edge", Item(Background), Item(Slides)),
             new SceneDefinition
             {
@@ -176,12 +181,7 @@ public static class StudioDefaults
                 Item(Background),
                 new SceneItemDefinition { SourceId = Slides, Box = new Box(0, 0, 960, 1080) },
                 new SceneItemDefinition { SourceId = Code, Box = new Box(960, 0, 960, 1080) }),
-            Scene("camera", "PRESENTATION + CAMERA", "Presentation + Camera", "\uE714", "Ctrl+Alt+F6",
-                "Slides with camera beside them",
-                Item(Background),
-                // Slide 1600x900 (centred vertically); the camera sits in the free column so it never covers the slide.
-                new SceneItemDefinition { SourceId = Slides, Box = new Box(0, 0, 1600, 1080) },
-                new SceneItemDefinition { SourceId = Camera, Box = new Box(1608, 90, 304, 171) }),
+            // Ctrl+Alt+F6 stays free: it belonged to Presentation + Camera (until version 9), and the scene after it keeps its key.
             Scene("fullscreen", "FULL SCREEN DEMO", "Full Screen Demo", "\uE740", "Ctrl+Alt+F7",
                 "One selected application", Item(Background), Item(App)),
         ],
@@ -229,7 +229,7 @@ public static class StudioDefaults
         scene.Items.Add(new SceneItemDefinition { SourceId = Camera, Box = box, CameraCorner = true });
     }
 
-    /// <summary>Where the camera mode (Presentation + Camera) shows the camera now, or the default corner.</summary>
+    /// <summary>Where an older studio's Presentation + Camera scene shows the camera, or the default corner.</summary>
     private static Box CameraModeBox(StudioConfig config) =>
         config.Scenes.SelectMany(s => s.Items).FirstOrDefault(i => i.SourceId == Camera && !i.CameraCorner)?.Box ?? CameraCornerBox;
 
@@ -289,8 +289,23 @@ public static class StudioDefaults
             config.Engine = OutputEngine.BuiltIn;
             if (config.FindSource(Camera) is { Description: ObsCameraDescription } webcam) webcam.Description = CameraDescription;
         }
+        if (config.Version < 9) RemoveCameraScene(config);
         config.Version = CurrentVersion;
         return true;
+    }
+
+    /// <summary>
+    /// Presentation + Camera is gone: Presentation shows the camera with its own switch. If that scene was on air,
+    /// Presentation takes over with its camera on, so students keep seeing the slides and the teacher. In OBS the
+    /// old scene is left as it is; nothing uses it.
+    /// </summary>
+    private static void RemoveCameraScene(StudioConfig config)
+    {
+        var presentation = config.Scenes.FirstOrDefault(s => s.Key == PresentationKey);
+        if (presentation is null || config.Scenes.RemoveAll(s => s.Key == OldCameraSceneKey) == 0) return;
+        if (config.LiveScene != OldCameraSceneKey) return;
+        config.LiveScene = presentation.Key;
+        presentation.CameraOn = presentation.HasCameraSwitch;
     }
 
     private static SceneDefinition Scene(string key, string obsName, string display, string icon, string hotkey,

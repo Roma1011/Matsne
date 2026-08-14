@@ -492,7 +492,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         {
             SetBanner("Set up the teaching studio in OBS",
                 $"OBS is using the scene collection “{_studio.CurrentSceneCollection}”. Set up studio creates a separate “{_studio.Config.ProfileName}” " +
-                "profile (1920×1080, 30 FPS, Lanczos) and scene collection with all seven scenes. Your existing profile and scenes are not changed, " +
+                "profile (1920×1080, 30 FPS, Lanczos) and scene collection with all six scenes. Your existing profile and scenes are not changed, " +
                 "and OBS's configuration is backed up first.",
                 "Set up studio", SetupStudioCommand);
         }
@@ -568,8 +568,14 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         }
         finally
         {
-            foreach (var tile in Scenes) tile.RefreshCamera();
+            RefreshSceneCameras();
         }
+    }
+
+    /// <summary>Shows each scene's camera switch as it is now on the tiles.</summary>
+    public void RefreshSceneCameras()
+    {
+        foreach (var tile in Scenes) tile.RefreshCamera();
     }
 
     private async Task ToggleLiveCameraAsync()
@@ -589,7 +595,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             $"Set up the teaching studio in OBS?\n\n" +
             $"• Backs up OBS's configuration first (folder: {ObsConfigFiles.BackupRoot}).\n" +
             $"• Creates/uses the profile “{_studio.Config.ProfileName}”: 1920×1080 canvas and output, 30 FPS, Lanczos, Rec.709 SDR.\n" +
-            $"• Creates/uses the scene collection “{_studio.Config.SceneCollectionName}” with the seven teaching scenes.\n" +
+            $"• Creates/uses the scene collection “{_studio.Config.SceneCollectionName}” with the six teaching scenes.\n" +
             "• Your other profiles and scene collections are not modified.\n\n" +
             "OBS must not be streaming or recording.",
             "Set up studio", MessageBoxButton.OKCancel, MessageBoxImage.Question);

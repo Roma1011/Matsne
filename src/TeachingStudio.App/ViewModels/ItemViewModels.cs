@@ -47,7 +47,7 @@ public sealed class SceneTileViewModel(SceneDefinition scene, ICommand switchCom
     }
 
     public string CameraToolTip =>
-        $"{(CameraOn ? "Students see your camera" : "Show your camera")} at the top right of {DisplayName}, where Presentation + Camera shows it. Click to switch it " +
+        $"{(CameraOn ? "Students see your camera" : "Show your camera")} at the top right of {DisplayName}. Click to switch it " +
         $"{(CameraOn ? "off" : "on")}." +
         (CameraHotkey.Length == 0 ? "" : $" {CameraHotkey} switches it in the live scene.") +
         " Move or resize the corner in Sources → Camera.";
