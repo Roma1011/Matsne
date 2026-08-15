@@ -121,11 +121,27 @@ public sealed class StudioController : IAsyncDisposable
     public void StartBuiltIn()
     {
         ResetTracking();
+        ResetLayouts();
         var scene = Config.FindScene(Config.LiveScene ?? "") ?? Config.Scenes.FirstOrDefault();
         CurrentProgramScene = scene?.ObsName ?? "";
         UpdateOnAir();
         StudioStateChanged?.Invoke();
         ProgramSceneChanged?.Invoke(CurrentProgramScene);
+    }
+
+    /// <summary>
+    /// Scenes with several layouts start with their first one (Live Coding: the editor alone). Only the command line
+    /// switches layouts, and only with OBS, so here another layout could not be left again.
+    /// </summary>
+    private void ResetLayouts()
+    {
+        var changed = false;
+        foreach (var scene in Config.Scenes.Where(s => s.Variants.Count > 0 && (s.ActiveVariant ?? s.Variants[0]) != s.Variants[0]))
+        {
+            scene.ActiveVariant = scene.Variants[0];
+            changed = true;
+        }
+        if (changed) SaveConfig();
     }
 
     /// <summary>Stops every capture of the built-in engine (switching to OBS, or closing).</summary>
@@ -636,7 +652,7 @@ public sealed class StudioController : IAsyncDisposable
 
     private string MissingWindowText(SourceDefinition source, IReadOnlyList<WindowInfo> snapshot) =>
         source.Match.IsHeldBackByCall(snapshot, Windows)
-            ? "Not shown: that window is the video call now. Open the page in another window, or use Launch demo browser."
+            ? "Not shown: that window is the video call now. Open the page in another window, or click Launch next to Demo Browser."
             : "Window not open: " + source.Match.Describe();
 
     /// <summary>What is cut off a window: the source's own crop, plus PowerPoint's black bars around the slide.</summary>

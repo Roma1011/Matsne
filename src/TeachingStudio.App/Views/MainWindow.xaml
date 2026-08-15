@@ -19,17 +19,6 @@
             </Style.Triggers>
         </Style>
 
-        <Style x:Key="VariantButton" TargetType="Button" BasedOn="{StaticResource ToolButton}">
-            <Setter Property="Margin" Value="0,0,6,0" />
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding IsActive}" Value="True">
-                    <Setter Property="Background" Value="{StaticResource AccentBrush}" />
-                    <Setter Property="Foreground" Value="White" />
-                    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
-
         <!-- Drawing card -->
         <Style x:Key="PenToggle" TargetType="Button" BasedOn="{StaticResource ToolButton}">
             <Setter Property="Margin" Value="0,0,6,6" />
@@ -42,9 +31,16 @@
             </Style.Triggers>
         </Style>
 
-        <Style x:Key="InkOptionButton" TargetType="Button" BasedOn="{StaticResource VariantButton}">
+        <Style x:Key="InkOptionButton" TargetType="Button" BasedOn="{StaticResource ToolButton}">
             <Setter Property="Margin" Value="0,0,4,6" />
             <Setter Property="Padding" Value="10,6" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsActive}" Value="True">
+                    <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+                    <Setter Property="Foreground" Value="White" />
+                    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
 
         <Style x:Key="InkActionButton" TargetType="Button" BasedOn="{StaticResource ToolButton}">
@@ -216,7 +212,6 @@
 
             <Grid Grid.Column="0">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
@@ -419,57 +414,8 @@
                     </Border>
                 </StackPanel>
 
-                <!-- Controls row -->
-                <UniformGrid Grid.Row="1" Columns="2" Margin="0,4,10,14">
-                    <Border Style="{StaticResource Card}" Margin="0,0,10,0">
-                        <StackPanel>
-                            <TextBlock Text="LIVE CODING LAYOUT" Style="{StaticResource SectionTitle}" />
-                            <ItemsControl ItemsSource="{Binding CodingVariants}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <StackPanel Orientation="Horizontal" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate DataType="{x:Type vm:VariantOptionViewModel}">
-                                        <Button Style="{StaticResource VariantButton}" Content="{Binding Name}"
-                                                Command="{Binding SelectCommand}" CommandParameter="{Binding Name}" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="0,8,0,0"
-                                       Text="“Code + slides” keeps a small slide thumbnail in the top-right corner of the code view." />
-                        </StackPanel>
-                    </Border>
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Text="OUTPUT &amp; TOOLS" Style="{StaticResource SectionTitle}" />
-                            <WrapPanel>
-                                <Button Style="{StaticResource ToolButton}" Margin="0,0,6,6" Command="{Binding SnapProjectorCommand}"
-                                        ToolTip="Resize the open student output window to exactly 1920×1080 again">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE9A6;" VerticalAlignment="Center" />
-                                        <TextBlock Text="Snap output to 1920×1080" Margin="8,0,0,0" />
-                                    </StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource ToolButton}" Margin="0,0,6,6" Command="{Binding LaunchBrowserCommand}"
-                                        ToolTip="Start Edge/Chrome with a separate clean profile for demos (no personal tabs, bookmarks or sign-ins)">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE774;" VerticalAlignment="Center" />
-                                        <TextBlock Text="Launch demo browser" Margin="8,0,0,0" />
-                                    </StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource ToolButton}" Margin="0,0,6,6" Command="{Binding ConnectCommand}" Content="Reconnect"
-                                        Visibility="{Binding UsesObs, Converter={StaticResource BoolToVisibility}}" />
-                            </WrapPanel>
-                            <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="0,2,0,0"
-                                       Text="{Binding ShareHint}" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </Border>
-                </UniformGrid>
-
                 <!-- Activity log -->
-                <Border Grid.Row="2" Style="{StaticResource Card}" Margin="0,0,10,0" Padding="16,12">
+                <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,4,10,0" Padding="16,12">
                     <DockPanel>
                         <DockPanel DockPanel.Dock="Top">
                             <TextBlock Text="{Binding BusyText}" DockPanel.Dock="Right" Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold" />
@@ -547,6 +493,9 @@
                                                                Visibility="{Binding QualityHint, Converter={StaticResource NullToCollapsed}}" />
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Button Style="{StaticResource ToolButton}" Content="Launch" Command="{Binding LaunchCommand}"
+                                                            Visibility="{Binding CanLaunch, Converter={StaticResource BoolToVisibility}}"
+                                                            ToolTip="Start Edge/Chrome with a separate clean profile for demos (no personal tabs, bookmarks or sign-ins)" />
                                                     <Button Style="{StaticResource ToolButton}" Content="Fit"
                                                             Command="{Binding FitCommand}" CommandParameter="{Binding SourceId}"
                                                             Visibility="{Binding CanFit, Converter={StaticResource BoolToVisibility}}"

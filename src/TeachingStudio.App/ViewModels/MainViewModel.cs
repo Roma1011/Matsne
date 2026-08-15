@@ -64,10 +64,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         SwitchSceneCommand = new AsyncCommand(p => SwitchSceneAsync((string)p!), OnError, _ => CanControlScenes);
         SetupStudioCommand = new AsyncCommand(SetupStudioAsync, OnError, () => UsesObs && IsConnected && !_busy);
         OpenProjectorCommand = new AsyncCommand(OpenProjectorAsync, OnError, () => IsStudioReady);
-        SnapProjectorCommand = new AsyncCommand(SnapProjectorAsync, OnError, () => UsesObs ? IsConnected : IsStudentViewOpen);
         FitSourceCommand = new AsyncCommand(p => FitSourceAsync((string)p!), OnError, _ => IsStudioReady);
         BlurSourceCommand = new AsyncCommand(p => ToggleBlurAsync((string)p!), OnError, _ => IsStudioReady);
-        SetVariantCommand = new AsyncCommand(p => SetVariantAsync((string)p!), OnError);
         ToggleSceneCameraCommand = new AsyncCommand(p => ToggleSceneCameraAsync((string)p!), OnError, _ => CanControlScenes);
         ToggleLiveCameraCommand = new AsyncCommand(ToggleLiveCameraAsync, OnError, () => CanControlScenes);
         ConnectCommand = new AsyncCommand(() => TryConnectAsync(userInitiated: true), OnError, () => UsesObs && !IsConnected);
@@ -104,7 +102,6 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public StudioController Studio => _studio;
     public ObservableCollection<SceneTileViewModel> Scenes { get; } = [];
     public ObservableCollection<SourceStatusViewModel> Sources { get; } = [];
-    public ObservableCollection<VariantOptionViewModel> CodingVariants { get; } = [];
     public ObservableCollection<LogEntry> LogEntries { get; } = [];
     /// <summary>The Drawing card: Teaching Studio's own pen.</summary>
     public InkToolbarViewModel Ink { get; }
@@ -121,12 +118,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public string HeaderText => UsesObs
         ? "OBS control panel · students see only the 1920×1080 program output"
         : "Built-in engine · students see only the 1920×1080 students' view";
-    public string ShareHint => UsesObs
-        ? "In Google Meet: Present now → A window → “Windowed Projector (Program)”. Never share the entire screen."
-        : $"In Google Meet: Present now → A window → “{StudentOutputWindow.WindowTitle}”. Never share the entire screen.";
     public string OutputToolTip => UsesObs
-        ? "Open the OBS program output as a 1920×1080 window. Share this window in Google Meet (Present now → A window)."
-        : "Open the students' view: a 1920×1080 window with exactly what students see. Share this window in Google Meet (Present now → A window).";
+        ? "Open the OBS program output as a 1920×1080 window, or bring the open one back to that size. Share this window in Google Meet (Present now → A window), never the entire screen."
+        : "Open the students' view: a 1920×1080 window with exactly what students see. If it is open, this brings it back to that size. Share this window in Google Meet (Present now → A window), never the entire screen.";
     private bool CanControlScenes => IsStudioReady;
 
     public string ConnectionState { get => _connectionState; private set => Set(ref _connectionState, value); }
@@ -143,15 +137,12 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public bool HasError => ErrorText is not null;
     public string BusyText { get => _busyText; private set { if (Set(ref _busyText, value)) OnPropertyChanged(nameof(IsBusy)); } }
     public bool IsBusy => _busy;
-    public bool HasCodingVariants => CodingVariants.Count > 1;
 
     public ICommand SwitchSceneCommand { get; }
     public ICommand SetupStudioCommand { get; }
     public ICommand OpenProjectorCommand { get; }
-    public ICommand SnapProjectorCommand { get; }
     public ICommand FitSourceCommand { get; }
     public ICommand BlurSourceCommand { get; }
-    public ICommand SetVariantCommand { get; }
     /// <summary>Camera switch of one scene tile (parameter: scene key).</summary>
     public ICommand ToggleSceneCameraCommand { get; }
     /// <summary>Camera switch of whichever scene is live (global hotkey).</summary>
@@ -268,7 +259,6 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     {
         OnPropertyChanged(nameof(UsesObs));
         OnPropertyChanged(nameof(HeaderText));
-        OnPropertyChanged(nameof(ShareHint));
         OnPropertyChanged(nameof(OutputToolTip));
         OnPropertyChanged(nameof(IsStudioReady));
         OnPropertyChanged(nameof(IsConnected));
@@ -483,6 +473,10 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
                     "the connection is local (127.0.0.1) and works without a firewall rule.",
                     "Retry now", ConnectCommand);
             }
+            else if (!_studio.Config.Connection.AutoConnect)
+            {
+                SetBanner("Not connected to OBS", "“Connect automatically” is off in Settings.", "Connect", ConnectCommand);
+            }
             else
             {
                 SetBanner(null, null, null, null);
@@ -526,18 +520,6 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         Scenes.Clear();
         foreach (var scene in _studio.Config.Scenes)
             Scenes.Add(new SceneTileViewModel(scene, SwitchSceneCommand, ToggleSceneCameraCommand) { CameraHotkey = _studio.Config.CameraHotkey ?? "" });
-
-        CodingVariants.Clear();
-        var coding = _studio.Config.Scenes.FirstOrDefault(s => s.Variants.Count > 1);
-        if (coding is not null)
-        {
-            foreach (var variant in coding.Variants)
-                CodingVariants.Add(new VariantOptionViewModel(variant, SetVariantCommand)
-                {
-                    IsActive = variant == (coding.ActiveVariant ?? coding.Variants[0]),
-                });
-        }
-        OnPropertyChanged(nameof(HasCodingVariants));
         UpdateLiveScene();
     }
 
@@ -548,15 +530,6 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         var scene = _studio.Config.FindScene(key);
         await _studio.SwitchSceneAsync(key);
         if (scene is not null) Log($"Live: {scene.ObsName}");
-    }
-
-    private async Task SetVariantAsync(string variant)
-    {
-        var coding = _studio.Config.Scenes.FirstOrDefault(s => s.Variants.Contains(variant));
-        if (coding is null) return;
-        await _studio.SetVariantAsync(coding.Key, variant);
-        foreach (var option in CodingVariants) option.IsActive = option.Name == variant;
-        Log($"{coding.ObsName} layout: {variant}");
     }
 
     private async Task ToggleSceneCameraAsync(string key)
@@ -629,22 +602,12 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     {
         if (UsesObs)
         {
-            Log(await _studio.OpenProjectorAsync(), LogLevel.Success);
+            // An open projector is brought back to its size instead of opening a second one.
+            var isOpen = _studio.FindProjectorWindows().Count > 0;
+            Log(isOpen ? await _studio.SnapProjectorAsync() : await _studio.OpenProjectorAsync(), LogLevel.Success);
             return;
         }
         await OpenStudentViewAsync();
-    }
-
-    private async Task SnapProjectorAsync()
-    {
-        if (UsesObs)
-        {
-            Log(await _studio.SnapProjectorAsync(), LogLevel.Success);
-            return;
-        }
-        if (_output is not { IsLoaded: true } output) throw new InvalidOperationException("The students' view is not open. Use Open student output first.");
-        if (output.IsMinimized) output.WindowState = WindowState.Normal;
-        Log(await _studio.PlaceStudentWindowAsync(output.Handle, StudentOutputWindow.WindowTitle), LogLevel.Success);
     }
 
     /// <summary>
@@ -687,9 +650,10 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         {
             if (_studio.FindProjectorWindows().Count > 0) Log(await _studio.SnapProjectorAsync(), LogLevel.Success);
         }
-        else if (IsStudentViewOpen)
+        else if (_output is { IsLoaded: true } output)
         {
-            await SnapProjectorAsync();
+            if (output.IsMinimized) output.WindowState = WindowState.Normal;
+            Log(await _studio.PlaceStudentWindowAsync(output.Handle, StudentOutputWindow.WindowTitle), LogLevel.Success);
         }
     }
 
@@ -746,7 +710,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
                 var row = Sources.FirstOrDefault(s => s.SourceId == status.SourceId);
                 if (row is null)
                 {
-                    row = new SourceStatusViewModel(status.SourceId, FitSourceCommand, BlurSourceCommand);
+                    row = new SourceStatusViewModel(status.SourceId, FitSourceCommand, BlurSourceCommand, LaunchBrowserCommand);
                     Sources.Insert(Math.Min(i, Sources.Count), row);
                 }
                 else if (Sources.IndexOf(row) != i && i < Sources.Count)

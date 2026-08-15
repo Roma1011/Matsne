@@ -62,7 +62,7 @@ public sealed class SceneTileViewModel(SceneDefinition scene, ICommand switchCom
 }
 
 /// <summary>One row of the live source list (state dot, name, detail, quality hint).</summary>
-public sealed class SourceStatusViewModel(string sourceId, ICommand fitCommand, ICommand blurCommand) : ObservableObject
+public sealed class SourceStatusViewModel(string sourceId, ICommand fitCommand, ICommand blurCommand, ICommand launchCommand) : ObservableObject
 {
     private string _name = "";
     private string _state = "Inactive";
@@ -71,6 +71,7 @@ public sealed class SourceStatusViewModel(string sourceId, ICommand fitCommand, 
     private string? _qualityHint;
     private bool _canFit;
     private bool _canBlur;
+    private bool _canLaunch;
     private bool _blurOn;
 
     public string SourceId { get; } = sourceId;
@@ -78,6 +79,9 @@ public sealed class SourceStatusViewModel(string sourceId, ICommand fitCommand, 
     /// <summary>Camera rows: switches background blur on/off.</summary>
     public ICommand BlurCommand { get; } = blurCommand;
     public bool CanBlur { get => _canBlur; set => Set(ref _canBlur, value); }
+    /// <summary>The Demo Browser row, while it has no window: starts the demo browser.</summary>
+    public ICommand LaunchCommand { get; } = launchCommand;
+    public bool CanLaunch { get => _canLaunch; set => Set(ref _canLaunch, value); }
     public bool BlurOn
     {
         get => _blurOn;
@@ -108,6 +112,7 @@ public sealed class SourceStatusViewModel(string sourceId, ICommand fitCommand, 
         QualityHint = source is null ? null : ScaleHint(status, source, config, currentProgramScene);
         CanBlur = status.Kind == SourceKind.Camera && status.State is SourceState.Live or SourceState.Warning;
         BlurOn = source?.BackgroundBlur == true;
+        CanLaunch = status.SourceId == StudioDefaults.Browser && status.Window is null && source?.Enabled == true;
     }
 
     /// <summary>
@@ -130,14 +135,6 @@ public sealed class SourceStatusViewModel(string sourceId, ICommand fitCommand, 
             ? $"Enlarged to {scale:P0} · text soft — click Fit"
             : $"Shrunk to {scale:P0} · click Fit for 1:1 text";
     }
-}
-
-public sealed class VariantOptionViewModel(string name, ICommand selectCommand) : ObservableObject
-{
-    private bool _isActive;
-    public string Name { get; } = name;
-    public ICommand SelectCommand { get; } = selectCommand;
-    public bool IsActive { get => _isActive; set => Set(ref _isActive, value); }
 }
 
 public static class BoxText

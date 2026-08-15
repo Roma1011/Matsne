@@ -144,7 +144,7 @@ window handle, so restarting the app does not break the scene:
 | Slides (PowerPoint) | The PowerPoint **Slide Show** window, full-screen or windowed. Never the editor. |
 | Code Editor | Rider, VS Code, VSCodium or Visual Studio: the most recently used one. |
 | Database Tool | SQL Server Management Studio or Azure Data Studio. |
-| Demo Browser | Only the browser started with **Launch demo browser**. It uses its own clean profile, so your personal browser and the Meet tab can never appear. |
+| Demo Browser | Only the browser started with **Launch** next to *Demo Browser* in the Sources list. It uses its own clean profile, so your personal browser and the Meet tab can never appear. |
 | Full Screen App | Nothing until you pick a window (Sources → choose a window → **Use selected window**). |
 | Camera | The camera chosen in **Sources → Camera → Device**. If it isn't connected when the camera is switched on, the first connected camera is used and the Camera row says so. |
 
@@ -165,7 +165,8 @@ each source per scene, and remove it (after a confirmation).
 
 1. **Start Teaching Studio.** With the OBS engine, start OBS first; the panel connects by itself and
    reconnects if OBS restarts.
-2. **Start the slide show** (windowed) and open your editor, SSMS and, if needed, **Launch demo browser**.
+2. **Start the slide show** (windowed) and open your editor, SSMS and, if needed, the demo browser
+   (**Launch** next to *Demo Browser* in the Sources list; the button is there while the browser is closed).
 3. **Click Fit** next to *Slides* and *Code Editor* in the Sources list. The windows resize so they are
    captured 1:1.
 4. **Click Open student output.** The window *Teaching Studio — students' view* opens, its content area
@@ -187,7 +188,7 @@ To end the class, stop presenting in Meet first, then close the output window.
 | # | Scene | Hotkey | Layout on the 1920×1080 canvas |
 |---|---|---|---|
 | 1 | PRESENTATION | Ctrl+Alt+F1 | Slide edge-to-edge, aspect preserved, slide area only. |
-| 2 | LIVE CODING | Ctrl+Alt+F2 | Editor full frame. The **Code + slides** layout adds a 416×234 slide thumbnail in the top-right corner. |
+| 2 | LIVE CODING | Ctrl+Alt+F2 | Editor full frame. |
 | 3 | DATABASE | Ctrl+Alt+F3 | SSMS / Azure Data Studio full frame. |
 | 4 | BROWSER DEMO | Ctrl+Alt+F4 | The demo browser only (Swagger, your web app…). |
 | 5 | SPLIT SCREEN | Ctrl+Alt+F5 | Slides left (960×1080 box), code right (960×1080 box). |
@@ -206,8 +207,7 @@ different application's window. The Sources list in the panel says *Window not o
 ### Camera in any scene
 
 Every scene has its own **Camera off / Camera on** switch at the bottom right of its tile. Turned on, the scene
-shows your camera at the top right (304×171), above the window and the ink. In LIVE CODING with the
-**Code + slides** layout, the camera moves down just below the slide thumbnail so it never covers it.
+shows your camera at the top right (304×171), above the window and the ink.
 Each scene remembers its own switch, so you can, for example, keep the camera on in BROWSER DEMO and
 DATABASE and off in LIVE CODING.
 
@@ -251,8 +251,8 @@ Text stays crisp when OBS doesn't have to scale it. Teaching Studio sets this up
 - **Pixel-perfect scene switching** (Settings, off by default). It resizes windows to the box of the
   scene you switch to. Use it when you change often between LIVE CODING (code 1920×1080) and SPLIT
   SCREEN (code 960×1080).
-- **The projector is exactly 1920×1080 client pixels**, so Meet receives the canvas 1:1. **Snap output
-  to 1920×1080** restores that if the window was resized.
+- **The projector is exactly 1920×1080 client pixels**, so Meet receives the canvas 1:1. If the window
+  was resized, click **Open student output** again: it brings the open window back to that size.
 
 Recommended editor setup for students on laptops:
 
@@ -340,7 +340,6 @@ What to keep in mind:
   show and the editor side by side.
 - **The ink stays where you drew it on screen.** If you scroll the editor or move a window, clear the
   ink (Clear, or Ctrl+Alt+F10).
-- **The small slide thumbnail** in "Code + slides" has no ink layer. Draw on the editor instead.
 - **PowerPoint's own pen** (**Ctrl+P**, and **E** to erase) also works. Its ink is part of the
   slide-show window.
 - **LiveDraw is no longer needed.** Studios set up before this version switch the *Annotations* source
@@ -374,7 +373,8 @@ Teaching Studio shows the students' view in a window (with OBS, the windowed pro
 
 Two things are needed for that:
 
-- **The window must be exactly 1920×1080.** That is what Open student output and Snap do.
+- **The window must be exactly 1920×1080.** That is what Open student output does, also for a
+  window that is already open.
 - **The window must never be minimized.** Windows cannot capture a minimized window. Covered by other
   windows is fine.
 
@@ -453,7 +453,7 @@ status                 Connection, video settings, scenes and source status
 setup                  Create/repair the Teaching Studio profile and scene collection (backs up first)
 sync [--watch]         Bind window sources to their current windows and apply crops
 scene <key|name>       Switch scene: presentation, coding, database, browser, split, fullscreen
-layout coding "<name>" Live Coding layout: "Code only" or "Code + slides"
+layout coding "<name>" Live Coding layout: "Code only", or "Code + slides" (adds a small slide, top right)
 fit <source> [scene]   Resize a source window for 1:1 capture (slides, code, database, browser, app)
 projector [snap]       Open the 1920x1080 student output window (or re-size the open one)
 browser                Start the dedicated demo browser (clean profile)

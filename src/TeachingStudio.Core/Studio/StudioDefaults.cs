@@ -24,9 +24,10 @@ public static class StudioDefaults
     /// that corner up to the top right, and mirrors the camera; version 6 replaced
     /// LiveDraw with Teaching Studio's own pen; version 7 added the setup guide, which studios made before it skip;
     /// version 8 added the built-in engine, which builds the students' picture without OBS; version 9 removed the
-    /// separate Presentation + Camera scene, which the camera switch of Presentation replaces.
+    /// separate Presentation + Camera scene, which the camera switch of Presentation replaces;
+    /// version 10 follows the panel, which no longer switches Live Coding's layout.
     /// </summary>
-    public const int CurrentVersion = 9;
+    public const int CurrentVersion = 10;
 
     /// <summary>Switches the camera corner of the live scene. Ctrl+Alt keeps F8 free for every other app.</summary>
     public const string CameraHotkey = "Ctrl+Alt+F8";
@@ -77,6 +78,8 @@ public static class StudioDefaults
     public const string VariantCodeOnly = "Code only";
     public const string VariantCodeAndSlides = "Code + slides";
 
+    private const string CodingDescription = "Editor full screen";
+    private const string OldCodingDescription = "Editor full screen, optional slide inset";
     /// <summary>Key of the Presentation + Camera scene that studios had before version 9.</summary>
     private const string OldCameraSceneKey = "camera";
     private const string PresentationKey = "presentation";
@@ -162,7 +165,7 @@ public static class StudioDefaults
             new SceneDefinition
             {
                 Key = "coding", ObsName = "LIVE CODING", DisplayName = "Live Coding", Icon = "\uE943", Hotkey = "Ctrl+Alt+F2",
-                Description = "Editor full screen, optional slide inset",
+                Description = CodingDescription,
                 Variants = [VariantCodeOnly, VariantCodeAndSlides], ActiveVariant = VariantCodeOnly,
                 Items =
                 [
@@ -290,6 +293,8 @@ public static class StudioDefaults
             if (config.FindSource(Camera) is { Description: ObsCameraDescription } webcam) webcam.Description = CameraDescription;
         }
         if (config.Version < 9) RemoveCameraScene(config);
+        if (config.Version < 10 && config.Scenes.FirstOrDefault(s => s.Description == OldCodingDescription) is { } coding)
+            coding.Description = CodingDescription;
         config.Version = CurrentVersion;
         return true;
     }
