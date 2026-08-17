@@ -164,6 +164,35 @@ public static class WindowGeometry
         Native.SetWindowPos(hWnd, IntPtr.Zero, x, y, r.Width, r.Height, Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
     }
 
+    /// <summary>
+    /// Puts a window behind all others instead of minimizing it, and hands the keyboard to the window that was right
+    /// behind it, as minimizing does. Windows stops drawing a minimized window, so whoever captures it keeps its last
+    /// picture; a covered window is still drawn and captured live. A minimized window is restored first.
+    /// </summary>
+    public static void PutBehindOthers(IntPtr hWnd)
+    {
+        var wasActive = Native.GetForegroundWindow() == hWnd;
+        var next = wasActive ? NextAppWindow(hWnd) : IntPtr.Zero;
+        if (Native.IsIconic(hWnd)) Native.ShowWindow(hWnd, Native.SW_SHOWNOACTIVATE);
+        Native.SetWindowPos(hWnd, Native.HWND_BOTTOM, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
+        if (next != IntPtr.Zero) Native.SetForegroundWindow(next);
+    }
+
+    /// <summary>The first window below this one that a person can work in (not minimized, hidden, or a tool window).</summary>
+    internal static IntPtr NextAppWindow(IntPtr hWnd)
+    {
+        for (var w = Native.GetWindow(hWnd, Native.GW_HWNDNEXT); w != IntPtr.Zero; w = Native.GetWindow(w, Native.GW_HWNDNEXT))
+        {
+            if (!Native.IsWindowVisible(w) || Native.IsIconic(w)) continue;
+            var ex = (long)Native.GetWindowLongPtr(w, Native.GWL_EXSTYLE);
+            if ((ex & (Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE)) != 0) continue;
+            if (Native.DwmGetWindowAttribute(w, Native.DWMWA_CLOAKED, out var cloaked, sizeof(int)) == 0 && cloaked != 0) continue;
+            if (!Native.GetWindowRect(w, out var r) || r.Width <= 0 || r.Height <= 0) continue;
+            return w;
+        }
+        return IntPtr.Zero;
+    }
+
     /// <summary>The window's outer rectangle on screen, in physical pixels.</summary>
     public static ScreenRect GetWindowRect(IntPtr hWnd)
     {

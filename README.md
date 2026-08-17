@@ -171,7 +171,8 @@ each source per scene, and remove it (after a confirmation).
    captured 1:1.
 4. **Click Open student output.** The window *Teaching Studio — students' view* opens, its content area
    exactly 1920×1080, in the top-right corner of the chosen monitor (with the OBS engine: OBS's windowed
-   projector). Leave it there; other windows may cover it, but **do not minimize it**.
+   projector). Other windows may cover it. Minimizing it puts it behind your other windows and it stays live in
+   Meet (with the OBS engine, **do not minimize** the projector).
 5. **Turn on Windows Do Not Disturb** (click the clock → bell). It isn't strictly needed, since only the
    output window is shared, but it keeps your own screen quiet.
 6. **Share the output in Google Meet:** **Present now → A window →** *Teaching Studio — students' view*
@@ -375,8 +376,10 @@ Two things are needed for that:
 
 - **The window must be exactly 1920×1080.** That is what Open student output does, also for a
   window that is already open.
-- **The window must never be minimized.** Windows cannot capture a minimized window. Covered by other
-  windows is fine.
+- **The window must not be minimized.** Windows does not draw a minimized window, so Meet keeps its last picture.
+  The students' view therefore never stays minimized: the minimize button puts it behind your other windows, where
+  it stays live, and its taskbar button brings it back. OBS's projector has no such protection: cover it with
+  another window instead.
 
 You can still use your normal webcam as your Meet camera.
 
@@ -495,7 +498,7 @@ document it.
 | *Authentication failed* | The password changed in OBS. Settings → **Use password from OBS settings**, or type the new one. |
 | *Port mismatch* | Settings → Port must match OBS (Tools → WebSocket Server Settings). |
 | Scene tiles are greyed out | OBS engine: OBS isn't connected, or it's on another scene collection. Click **Set up studio**. |
-| Meet shows a frozen picture | The students' view (or OBS's projector) is minimized. Restore it; covering it with other windows is fine. |
+| Meet shows a frozen picture | With the OBS engine: the projector is minimized. Restore it; covering it with other windows is fine. With the built-in engine: the slides' or editor's own window is minimized (the students' view itself stays live since 1.2.5). |
 | A source says *Window minimized* | A window updates only while it is on a screen. Restore it; it may stay behind other windows. |
 | Slides show the PowerPoint editor | That can't happen with the default rule. If the source shows *Window not open*, start the slide show. |
 | Slide has black bars | Click **Fit** next to *Slides*, or check the slide size (Design → Slide Size, 16:9). For 4:3 decks, set `SlideAspect` to `1.3333` in `studio.json`. |

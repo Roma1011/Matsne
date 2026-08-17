@@ -629,6 +629,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
                 _warnedMinimized = false;
                 UpdateBuiltInStatus();
             };
+            output.PutBehind += () => Log("Students' view put behind your other windows instead of minimized: Meet keeps showing it live. Its taskbar button brings it back.");
             output.Closed += (_, _) =>
             {
                 if (ReferenceEquals(_output, output)) _output = null;

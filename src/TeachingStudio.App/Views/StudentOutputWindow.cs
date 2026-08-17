@@ -3,6 +3,8 @@ using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using TeachingStudio.Core.Windowing;
 
 namespace TeachingStudio.App.Views;
 
@@ -11,10 +13,18 @@ namespace TeachingStudio.App.Views;
 /// 1920×1080 screen pixels, which Teaching Studio sets up). Google Meet shares this window (Present now → A window).
 /// Unlike the control panel it is never hidden from screen capture, since being shared is its purpose. It holds
 /// nothing else: no desktop, no other window, no notifications.
+/// <para>
+/// It never stays minimized. Windows does not draw a minimized window, so Meet would keep showing the last picture
+/// while the teacher turns slides and draws. Minimizing puts it behind the other windows instead: out of the way, and
+/// still live in Meet. Its taskbar button brings it back to the front.
+/// </para>
 /// </summary>
 public sealed class StudentOutputWindow : Window
 {
     public const string WindowTitle = "Teaching Studio — students' view";
+
+    private const int WM_SYSCOMMAND = 0x0112;
+    private const long SC_MINIMIZE = 0xF020;
 
     private readonly Viewbox _host;
 
@@ -39,4 +49,36 @@ public sealed class StudentOutputWindow : Window
 
     /// <summary>Meet shows a minimized window as a frozen picture.</summary>
     public bool IsMinimized => WindowState == WindowState.Minimized;
+
+    /// <summary>The teacher minimized the window: it went behind the other windows and stays live.</summary>
+    public event Action? PutBehind;
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        HwndSource.FromHwnd(Handle)?.AddHook(OnMessage);
+    }
+
+    /// <summary>The minimize button, the taskbar button and the window menu all ask for it with this message.</summary>
+    private IntPtr OnMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        // The low four bits are used by Windows itself.
+        if (message != WM_SYSCOMMAND || ((long)wParam & 0xFFF0) != SC_MINIMIZE) return IntPtr.Zero;
+        handled = true;
+        StepBehind();
+        return IntPtr.Zero;
+    }
+
+    /// <summary>Show desktop (Win+D) and Win+M minimize windows without asking them: undo it right away.</summary>
+    protected override void OnStateChanged(EventArgs e)
+    {
+        base.OnStateChanged(e);
+        if (IsMinimized) Dispatcher.BeginInvoke(DispatcherPriority.Send, () => { if (IsMinimized) StepBehind(); });
+    }
+
+    private void StepBehind()
+    {
+        WindowGeometry.PutBehindOthers(Handle);
+        PutBehind?.Invoke();
+    }
 }

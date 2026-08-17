@@ -42,10 +42,11 @@ internal static partial class Native
     public const long WS_EX_NOACTIVATE = 0x08000000L;
     public const long WS_CHILD = 0x40000000L;
     public const long WS_MAXIMIZE = 0x01000000L;
-    public const uint GW_OWNER = 4;
+    public const uint GW_HWNDNEXT = 2, GW_OWNER = 4;
     public const int DWMWA_CLOAKED = 14;
-    public const int SW_RESTORE = 9;
-    public const uint SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010;
+    public const int SW_SHOWNOACTIVATE = 4, SW_RESTORE = 9;
+    public const uint SWP_NOSIZE = 0x0001, SWP_NOMOVE = 0x0002, SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010;
+    public static readonly IntPtr HWND_BOTTOM = 1;
     public const uint MONITOR_DEFAULTTONEAREST = 2;
     public const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
     public const uint WDA_NONE = 0, WDA_EXCLUDEFROMCAPTURE = 0x11;
@@ -81,6 +82,9 @@ internal static partial class Native
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool IsIconic(IntPtr hWnd);
+
+    [LibraryImport("user32.dll")]
+    public static partial IntPtr GetForegroundWindow();
 
     [LibraryImport("user32.dll")]
     public static partial IntPtr GetWindow(IntPtr hWnd, uint cmd);
