@@ -21,7 +21,8 @@ namespace TeachingStudio.App.Views;
 /// <para>
 /// It never takes the keyboard focus, so PowerPoint, the editor and a presentation clicker keep working while you
 /// draw. While the pen is off every click passes through it; while the pen is on, clicks on Teaching Studio's own
-/// windows and on the taskbar still pass through, so the drawing tools stay usable.
+/// windows and on the taskbar still pass through, so the drawing tools stay usable. The mouse wheel always goes to the
+/// window under the mouse: it turns slides and scrolls pages while the pen is on.
 /// Unlike the control panel it is not hidden from screen capture: OBS has to see it.
 /// </para>
 /// </summary>
@@ -344,8 +345,14 @@ public sealed class InkOverlayWindow : Window
         if (_handle != IntPtr.Zero) SetWindowPos(_handle, HwndTopmost, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
 
-    private static IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
+        if (msg is WM_MOUSEWHEEL or WM_MOUSEHWHEEL)
+        {
+            handled = true;
+            PassWheelOn(msg, (short)((long)wParam >> 16));
+            return IntPtr.Zero;
+        }
         if (msg == WM_MOUSEACTIVATE)
         {
             // Drawing never takes the focus from PowerPoint or the editor.
@@ -755,6 +762,27 @@ public sealed class InkOverlayWindow : Window
         SetPassThrough(under != IntPtr.Zero && (OwnedByThisApp(under) || ShellClasses.Contains(ClassOf(under))));
     }
 
+    /// <summary>
+    /// The wheel turned over the layer while the pen is on: lets the mouse through for a moment and turns the wheel
+    /// again, so Windows itself hands it to the window underneath. (Sending that window the message directly is not
+    /// enough: Chrome ignores a wheel message while another window lies under the mouse.) The next tick of
+    /// <see cref="UpdatePassThrough"/>, 40 ms later, catches the mouse again. Not during a stroke, which it would cut.
+    /// </summary>
+    private void PassWheelOn(int msg, int delta)
+    {
+        if (!_drawing || delta == 0 || GetMessageExtraInfo() == WheelMark) return;
+        if (IsDown(VK_LBUTTON) || IsDown(VK_RBUTTON) || IsDown(VK_MBUTTON)) return;
+        _hitTimer.Stop();
+        SetPassThrough(true);
+        var input = new INPUT
+        {
+            Type = INPUT_MOUSE,
+            Mouse = new MOUSEINPUT { Data = delta, Flags = msg == WM_MOUSEWHEEL ? MOUSEEVENTF_WHEEL : MOUSEEVENTF_HWHEEL, ExtraInfo = WheelMark },
+        };
+        SendInput(1, [input], Marshal.SizeOf<INPUT>());
+        _hitTimer.Start();
+    }
+
     private void SetPassThrough(bool pass)
     {
         if (_handle == IntPtr.Zero || pass == _passThrough) return;
@@ -805,6 +833,10 @@ public sealed class InkOverlayWindow : Window
     private const int GWL_EXSTYLE = -20;
     private const long WS_EX_TRANSPARENT = 0x20, WS_EX_TOOLWINDOW = 0x80, WS_EX_APPWINDOW = 0x40000, WS_EX_NOACTIVATE = 0x08000000;
     private const int WM_MOUSEACTIVATE = 0x0021, MA_NOACTIVATE = 3;
+    private const int WM_MOUSEWHEEL = 0x020A, WM_MOUSEHWHEEL = 0x020E;
+    private const uint INPUT_MOUSE = 0, MOUSEEVENTF_WHEEL = 0x0800, MOUSEEVENTF_HWHEEL = 0x1000;
+    /// <summary>Marks the wheel turns this layer passes on, so one that comes back is not passed on again.</summary>
+    private static readonly IntPtr WheelMark = 0x54535748;
     private const int SM_XVIRTUALSCREEN = 76, SM_YVIRTUALSCREEN = 77, SM_CXVIRTUALSCREEN = 78, SM_CYVIRTUALSCREEN = 79;
     private const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOACTIVATE = 0x10;
     private const int VK_LBUTTON = 0x01, VK_RBUTTON = 0x02, VK_MBUTTON = 0x04, VK_SHIFT = 0x10;
@@ -817,6 +849,13 @@ public sealed class InkOverlayWindow : Window
     [StructLayout(LayoutKind.Sequential)]
     private struct RECT { public int Left, Top, Right, Bottom; }
 
+    /// <summary>INPUT with its largest member (the mouse), so the size is right on 64-bit and 32-bit Windows.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private struct INPUT { public uint Type; public MOUSEINPUT Mouse; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MOUSEINPUT { public int X, Y, Data; public uint Flags, Time; public IntPtr ExtraInfo; }
+
     private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
 
     [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr lParam);
@@ -828,6 +867,8 @@ public sealed class InkOverlayWindow : Window
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out int processId);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr hWnd, StringBuilder name, int max);
     [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
+    [DllImport("user32.dll")] private static extern IntPtr GetMessageExtraInfo();
+    [DllImport("user32.dll", SetLastError = true)] private static extern uint SendInput(uint count, INPUT[] inputs, int size);
     [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int index);
     [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int index, IntPtr value);
     [DllImport("user32.dll", SetLastError = true)]
