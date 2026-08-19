@@ -57,6 +57,9 @@ public sealed class InkOverlayWindow : Window
     private readonly Stack<InkChange> _undo = new();
     private readonly Stack<InkChange> _redo = new();
     private readonly int _processId = Environment.ProcessId;
+    /// <summary>Kept in a field: Windows calls it for as long as the hook is set.</summary>
+    private readonly MouseHookProc _onMouse;
+    private IntPtr _pressHook;
 
     private IntPtr _handle;
     private bool _drawing;
@@ -86,6 +89,7 @@ public sealed class InkOverlayWindow : Window
     public InkOverlayWindow(WindowEnumerator windows)
     {
         _windows = windows;
+        _onMouse = OnMouse;
         Title = StudioDefaults.InkWindowTitle;
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
@@ -195,6 +199,7 @@ public sealed class InkOverlayWindow : Window
             else
             {
                 _hitTimer.Stop();
+                WatchPresses(false);
                 SetPassThrough(true);
             }
         }
@@ -323,6 +328,7 @@ public sealed class InkOverlayWindow : Window
     {
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         _hitTimer.Stop();
+        WatchPresses(false);
         if (_handle != IntPtr.Zero) _windows.ForgetOwnLayer(_handle);
         base.OnClosed(e);
     }
@@ -755,8 +761,14 @@ public sealed class InkOverlayWindow : Window
     /// </summary>
     private void UpdatePassThrough()
     {
+        WatchPresses(false);
         if (!_drawing || _handle == IntPtr.Zero) return;
         if (IsDown(VK_LBUTTON) || IsDown(VK_RBUTTON) || IsDown(VK_MBUTTON)) return;
+        CatchOrPass();
+    }
+
+    private void CatchOrPass()
+    {
         if (!GetCursorPos(out var p)) return;
         var under = WindowUnder(p);
         SetPassThrough(under != IntPtr.Zero && (OwnedByThisApp(under) || ShellClasses.Contains(ClassOf(under))));
@@ -770,17 +782,60 @@ public sealed class InkOverlayWindow : Window
     /// </summary>
     private void PassWheelOn(int msg, int delta)
     {
-        if (!_drawing || delta == 0 || GetMessageExtraInfo() == WheelMark) return;
+        if (!_drawing || delta == 0 || GetMessageExtraInfo() == OwnInput) return;
         if (IsDown(VK_LBUTTON) || IsDown(VK_RBUTTON) || IsDown(VK_MBUTTON)) return;
         _hitTimer.Stop();
+        WatchPresses(true);
         SetPassThrough(true);
-        var input = new INPUT
-        {
-            Type = INPUT_MOUSE,
-            Mouse = new MOUSEINPUT { Data = delta, Flags = msg == WM_MOUSEWHEEL ? MOUSEEVENTF_WHEEL : MOUSEEVENTF_HWHEEL, ExtraInfo = WheelMark },
-        };
-        SendInput(1, [input], Marshal.SizeOf<INPUT>());
+        // Setting the cursor where it is tells that window that the mouse is over it. WPF windows (Visual Studio, for
+        // example) ignore the wheel until they know. It helps only partly: measured after a stroke, a WPF window took
+        // one of two slow notches. A posted WM_MOUSEMOVE instead of this helped not at all.
+        if (GetCursorPos(out var p)) SetCursorPos(p.X, p.Y);
+        SendMouse(msg == WM_MOUSEWHEEL ? MOUSEEVENTF_WHEEL : MOUSEEVENTF_HWHEEL, delta);
         _hitTimer.Start();
+    }
+
+    /// <summary>A mouse action of this layer's own, marked so it is told apart from the teacher's.</summary>
+    private static void SendMouse(uint action, int data = 0)
+    {
+        var input = new INPUT { Type = INPUT_MOUSE, Mouse = new MOUSEINPUT { Data = data, Flags = action, ExtraInfo = OwnInput } };
+        SendInput(1, [input], Marshal.SizeOf<INPUT>());
+    }
+
+    /// <summary>
+    /// Only while the layer is open for the wheel: a mouse press in that moment is held back, the layer closes, and
+    /// the press is made again, now on the layer. Otherwise a press right after (or during) scrolling would reach
+    /// PowerPoint and turn the slide instead of drawing.
+    /// </summary>
+    private void WatchPresses(bool watch)
+    {
+        if (watch == (_pressHook != IntPtr.Zero)) return;
+        if (watch) _pressHook = SetWindowsHookEx(WH_MOUSE_LL, _onMouse, GetModuleHandle(null), 0);
+        else
+        {
+            UnhookWindowsHookEx(_pressHook);
+            _pressHook = IntPtr.Zero;
+        }
+    }
+
+    private IntPtr OnMouse(int code, IntPtr message, IntPtr data)
+    {
+        var press = (int)message switch
+        {
+            WM_LBUTTONDOWN => MOUSEEVENTF_LEFTDOWN,
+            WM_RBUTTONDOWN => MOUSEEVENTF_RIGHTDOWN,
+            WM_MBUTTONDOWN => MOUSEEVENTF_MIDDLEDOWN,
+            _ => 0u,
+        };
+        if (code < 0 || press == 0 || !_drawing || Marshal.PtrToStructure<MSLLHOOKSTRUCT>(data).ExtraInfo == OwnInput)
+            return CallNextHookEx(IntPtr.Zero, code, message, data);
+        Dispatcher.BeginInvoke(DispatcherPriority.Send, () =>
+        {
+            WatchPresses(false);
+            CatchOrPass();
+            SendMouse(press);
+        });
+        return 1;
     }
 
     private void SetPassThrough(bool pass)
@@ -835,8 +890,10 @@ public sealed class InkOverlayWindow : Window
     private const int WM_MOUSEACTIVATE = 0x0021, MA_NOACTIVATE = 3;
     private const int WM_MOUSEWHEEL = 0x020A, WM_MOUSEHWHEEL = 0x020E;
     private const uint INPUT_MOUSE = 0, MOUSEEVENTF_WHEEL = 0x0800, MOUSEEVENTF_HWHEEL = 0x1000;
-    /// <summary>Marks the wheel turns this layer passes on, so one that comes back is not passed on again.</summary>
-    private static readonly IntPtr WheelMark = 0x54535748;
+    private const int WH_MOUSE_LL = 14, WM_LBUTTONDOWN = 0x0201, WM_RBUTTONDOWN = 0x0204, WM_MBUTTONDOWN = 0x0207;
+    private const uint MOUSEEVENTF_LEFTDOWN = 0x0002, MOUSEEVENTF_RIGHTDOWN = 0x0008, MOUSEEVENTF_MIDDLEDOWN = 0x0020;
+    /// <summary>Marks what this layer sends itself, so a wheel turn that comes back is not passed on again.</summary>
+    private static readonly IntPtr OwnInput = 0x54535748;
     private const int SM_XVIRTUALSCREEN = 76, SM_YVIRTUALSCREEN = 77, SM_CXVIRTUALSCREEN = 78, SM_CYVIRTUALSCREEN = 79;
     private const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOACTIVATE = 0x10;
     private const int VK_LBUTTON = 0x01, VK_RBUTTON = 0x02, VK_MBUTTON = 0x04, VK_SHIFT = 0x10;
@@ -856,18 +913,27 @@ public sealed class InkOverlayWindow : Window
     [StructLayout(LayoutKind.Sequential)]
     private struct MOUSEINPUT { public int X, Y, Data; public uint Flags, Time; public IntPtr ExtraInfo; }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MSLLHOOKSTRUCT { public POINT At; public uint Data, Flags, Time; public IntPtr ExtraInfo; }
+
     private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+    private delegate IntPtr MouseHookProc(int code, IntPtr message, IntPtr data);
 
     [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr lParam);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hWnd);
     [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hWnd);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT point);
+    [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out int processId);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr hWnd, StringBuilder name, int max);
     [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
     [DllImport("user32.dll")] private static extern IntPtr GetMessageExtraInfo();
+    [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SetWindowsHookEx(int hook, MouseHookProc callback, IntPtr module, uint thread);
+    [DllImport("user32.dll")] private static extern bool UnhookWindowsHookEx(IntPtr hook);
+    [DllImport("user32.dll")] private static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr message, IntPtr data);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr GetModuleHandle(string? name);
     [DllImport("user32.dll", SetLastError = true)] private static extern uint SendInput(uint count, INPUT[] inputs, int size);
     [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int index);
     [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int index, IntPtr value);
