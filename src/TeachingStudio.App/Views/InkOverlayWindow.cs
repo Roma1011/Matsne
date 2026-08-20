@@ -54,12 +54,16 @@ public sealed class InkOverlayWindow : Window
     /// <summary>Strokes drawn with a shape tool and what they are; a stroke keeps its entry through undo and redo.</summary>
     private readonly Dictionary<Stroke, ShapeState> _shapes = [];
     private readonly DispatcherTimer _hitTimer;
+    /// <summary>Runs while the layer is open for the wheel: first until the window below is ready, then until it closes.</summary>
+    private readonly DispatcherTimer _wheelTimer;
+    /// <summary>Wheel turns that wait until the window below is ready for them.</summary>
+    private readonly List<(uint Action, int Delta)> _wheelWaiting = [];
     private readonly Stack<InkChange> _undo = new();
     private readonly Stack<InkChange> _redo = new();
     private readonly int _processId = Environment.ProcessId;
     /// <summary>Kept in a field: Windows calls it for as long as the hook is set.</summary>
     private readonly MouseHookProc _onMouse;
-    private IntPtr _pressHook;
+    private IntPtr _mouseHook;
 
     private IntPtr _handle;
     private bool _drawing;
@@ -138,6 +142,8 @@ public sealed class InkOverlayWindow : Window
 
         _hitTimer = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(40) };
         _hitTimer.Tick += (_, _) => UpdatePassThrough();
+        _wheelTimer = new DispatcherTimer(DispatcherPriority.Input);
+        _wheelTimer.Tick += (_, _) => OnWheelTimer();
 
         SourceInitialized += OnSourceInitialized;
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
@@ -199,7 +205,7 @@ public sealed class InkOverlayWindow : Window
             else
             {
                 _hitTimer.Stop();
-                WatchPresses(false);
+                StopWheel();
                 SetPassThrough(true);
             }
         }
@@ -328,7 +334,7 @@ public sealed class InkOverlayWindow : Window
     {
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         _hitTimer.Stop();
-        WatchPresses(false);
+        StopWheel();
         if (_handle != IntPtr.Zero) _windows.ForgetOwnLayer(_handle);
         base.OnClosed(e);
     }
@@ -761,7 +767,6 @@ public sealed class InkOverlayWindow : Window
     /// </summary>
     private void UpdatePassThrough()
     {
-        WatchPresses(false);
         if (!_drawing || _handle == IntPtr.Zero) return;
         if (IsDown(VK_LBUTTON) || IsDown(VK_RBUTTON) || IsDown(VK_MBUTTON)) return;
         CatchOrPass();
@@ -775,24 +780,59 @@ public sealed class InkOverlayWindow : Window
     }
 
     /// <summary>
-    /// The wheel turned over the layer while the pen is on: lets the mouse through for a moment and turns the wheel
-    /// again, so Windows itself hands it to the window underneath. (Sending that window the message directly is not
-    /// enough: Chrome ignores a wheel message while another window lies under the mouse.) The next tick of
-    /// <see cref="UpdatePassThrough"/>, 40 ms later, catches the mouse again. Not during a stroke, which it would cut.
+    /// The wheel turned over the layer while the pen is on: opens the layer, waits until the window underneath knows
+    /// that the mouse is over it, and turns the wheel again, so Windows itself hands it over. The layer then stays
+    /// open until the wheel rests, and further turns go to that window without passing here.
+    /// <para>Why not simpler: Chrome ignores a wheel message sent to it while another window lies under the mouse, and
+    /// WPF windows (Visual Studio, for example) ignore the wheel until a mouse move has told them that the mouse is
+    /// over them, which Windows delivers only after a wheel turn sent at the same moment.</para>
+    /// Not during a stroke, which it would cut.
     /// </summary>
     private void PassWheelOn(int msg, int delta)
     {
         if (!_drawing || delta == 0 || GetMessageExtraInfo() == OwnInput) return;
         if (IsDown(VK_LBUTTON) || IsDown(VK_RBUTTON) || IsDown(VK_MBUTTON)) return;
+        _wheelWaiting.Add((msg == WM_MOUSEWHEEL ? MOUSEEVENTF_WHEEL : MOUSEEVENTF_HWHEEL, delta));
+        if (_mouseHook != IntPtr.Zero)
+        {
+            // Already open (a touchpad keeps sending one gesture to the window where it began).
+            if (_wheelTimer.Interval == WheelRest) OnWheelTimer();
+            return;
+        }
         _hitTimer.Stop();
-        WatchPresses(true);
+        WatchMouse(true);
         SetPassThrough(true);
-        // Setting the cursor where it is tells that window that the mouse is over it. WPF windows (Visual Studio, for
-        // example) ignore the wheel until they know. It helps only partly: measured after a stroke, a WPF window took
-        // one of two slow notches. A posted WM_MOUSEMOVE instead of this helped not at all.
+        // Where it already is: this is the mouse move the window underneath waits for.
         if (GetCursorPos(out var p)) SetCursorPos(p.X, p.Y);
-        SendMouse(msg == WM_MOUSEWHEEL ? MOUSEEVENTF_WHEEL : MOUSEEVENTF_HWHEEL, delta);
-        _hitTimer.Start();
+        RestartWheelTimer(WheelReady);
+    }
+
+    private void OnWheelTimer()
+    {
+        if (_wheelWaiting.Count == 0)
+        {
+            StopWheel();
+            UpdatePassThrough();
+            _hitTimer.Start();
+            return;
+        }
+        foreach (var (action, delta) in _wheelWaiting) SendMouse(action, delta);
+        _wheelWaiting.Clear();
+        RestartWheelTimer(WheelRest);
+    }
+
+    private void RestartWheelTimer(TimeSpan interval)
+    {
+        _wheelTimer.Stop();
+        _wheelTimer.Interval = interval;
+        _wheelTimer.Start();
+    }
+
+    private void StopWheel()
+    {
+        _wheelTimer.Stop();
+        _wheelWaiting.Clear();
+        WatchMouse(false);
     }
 
     /// <summary>A mouse action of this layer's own, marked so it is told apart from the teacher's.</summary>
@@ -803,18 +843,18 @@ public sealed class InkOverlayWindow : Window
     }
 
     /// <summary>
-    /// Only while the layer is open for the wheel: a mouse press in that moment is held back, the layer closes, and
-    /// the press is made again, now on the layer. Otherwise a press right after (or during) scrolling would reach
-    /// PowerPoint and turn the slide instead of drawing.
+    /// Only while the layer is open for the wheel. A further turn keeps it open. A mouse press is held back, the layer
+    /// closes, and the press is made again, now on the layer; otherwise a press right after (or during) scrolling
+    /// would reach PowerPoint and turn the slide instead of drawing.
     /// </summary>
-    private void WatchPresses(bool watch)
+    private void WatchMouse(bool watch)
     {
-        if (watch == (_pressHook != IntPtr.Zero)) return;
-        if (watch) _pressHook = SetWindowsHookEx(WH_MOUSE_LL, _onMouse, GetModuleHandle(null), 0);
+        if (watch == (_mouseHook != IntPtr.Zero)) return;
+        if (watch) _mouseHook = SetWindowsHookEx(WH_MOUSE_LL, _onMouse, GetModuleHandle(null), 0);
         else
         {
-            UnhookWindowsHookEx(_pressHook);
-            _pressHook = IntPtr.Zero;
+            UnhookWindowsHookEx(_mouseHook);
+            _mouseHook = IntPtr.Zero;
         }
     }
 
@@ -827,13 +867,15 @@ public sealed class InkOverlayWindow : Window
             WM_MBUTTONDOWN => MOUSEEVENTF_MIDDLEDOWN,
             _ => 0u,
         };
+        if (code >= 0 && (int)message is WM_MOUSEWHEEL or WM_MOUSEHWHEEL && _wheelWaiting.Count == 0) RestartWheelTimer(WheelRest);
         if (code < 0 || press == 0 || !_drawing || Marshal.PtrToStructure<MSLLHOOKSTRUCT>(data).ExtraInfo == OwnInput)
             return CallNextHookEx(IntPtr.Zero, code, message, data);
         Dispatcher.BeginInvoke(DispatcherPriority.Send, () =>
         {
-            WatchPresses(false);
+            StopWheel();
             CatchOrPass();
             SendMouse(press);
+            if (_drawing) _hitTimer.Start();
         });
         return 1;
     }
@@ -892,6 +934,8 @@ public sealed class InkOverlayWindow : Window
     private const uint INPUT_MOUSE = 0, MOUSEEVENTF_WHEEL = 0x0800, MOUSEEVENTF_HWHEEL = 0x1000;
     private const int WH_MOUSE_LL = 14, WM_LBUTTONDOWN = 0x0201, WM_RBUTTONDOWN = 0x0204, WM_MBUTTONDOWN = 0x0207;
     private const uint MOUSEEVENTF_LEFTDOWN = 0x0002, MOUSEEVENTF_RIGHTDOWN = 0x0008, MOUSEEVENTF_MIDDLEDOWN = 0x0020;
+    /// <summary>How long the window underneath gets to notice the mouse, and how long after the last turn the layer closes.</summary>
+    private static readonly TimeSpan WheelReady = TimeSpan.FromMilliseconds(20), WheelRest = TimeSpan.FromMilliseconds(300);
     /// <summary>Marks what this layer sends itself, so a wheel turn that comes back is not passed on again.</summary>
     private static readonly IntPtr OwnInput = 0x54535748;
     private const int SM_XVIRTUALSCREEN = 76, SM_YVIRTUALSCREEN = 77, SM_CXVIRTUALSCREEN = 78, SM_CYVIRTUALSCREEN = 79;

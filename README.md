@@ -286,7 +286,7 @@ on the same spot of the slide or code.
 While the pen is on:
 
 - **The mouse wheel keeps scrolling.** With the pen on, the wheel goes to the window under the mouse: it turns
-  slides and scrolls a web page. Visual Studio may skip some turns right after you have drawn. The ink stays where you drew it on the screen; it does not scroll along.
+  slides and scrolls a web page, code or a list. The ink stays where you drew it on the screen; it does not scroll along.
 - **The keyboard and the clicker keep going to PowerPoint.** The pen never takes the focus, so the next
   slide is one key away. A mouse click on the slide draws; it does not advance the slide.
 - **Esc turns the pen off.** It does not end the slide show; a second Esc does. While a shape is
