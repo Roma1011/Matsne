@@ -47,7 +47,6 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     private string _connectionState = "Disconnected";
     private string _connectionText = "Not connected";
-    private string _liveSceneText = "—";
     private string? _bannerTitle;
     private string? _bannerText;
     private string? _bannerAction;
@@ -123,9 +122,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         : "Open the students' view: a 1920×1080 window with exactly what students see. If it is open, this brings it back to that size. Share this window in Google Meet (Present now → A window), never the entire screen.";
     private bool CanControlScenes => IsStudioReady;
 
+    /// <summary>The connection to OBS, shown only with the OBS engine.</summary>
     public string ConnectionState { get => _connectionState; private set => Set(ref _connectionState, value); }
     public string ConnectionText { get => _connectionText; private set => Set(ref _connectionText, value); }
-    public string LiveSceneText { get => _liveSceneText; private set => Set(ref _liveSceneText, value); }
     public string? BannerTitle { get => _bannerTitle; private set => Set(ref _bannerTitle, value); }
     public string? BannerText { get => _bannerText; private set => Set(ref _bannerText, value); }
     public string? BannerAction { get => _bannerAction; private set => Set(ref _bannerAction, value); }
@@ -270,16 +269,10 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         CommandManager.InvalidateRequerySuggested();
     }
 
-    /// <summary>The status line of the built-in engine: whether the students' view is open for Meet.</summary>
+    /// <summary>The built-in engine started, or its students' view was opened, changed or closed.</summary>
     private void UpdateBuiltInStatus()
     {
         if (UsesObs) return;
-        ConnectionState = "Connected";
-        ConnectionText = IsStudentViewOpen
-            ? _output!.IsMinimized
-                ? "Built-in engine · the students' view is minimized: Meet shows a frozen picture until you restore it"
-                : "Built-in engine · students' view open"
-            : "Built-in engine · open the students' view to share it in Meet";
         OnPropertyChanged(nameof(IsStudentViewOpen));
         CommandManager.InvalidateRequerySuggested();
     }
@@ -426,7 +419,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     {
         if (!UsesObs)
         {
-            // OBS was left when switching to the built-in engine; the status line belongs to the engine now.
+            // OBS was left when switching to the built-in engine; the panel shows no connection then.
             if (!connected) Log($"OBS connection closed ({text}).");
             return;
         }
@@ -510,7 +503,6 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     {
         var live = _studio.IsReady ? _studio.CurrentProgramScene : "";
         foreach (var tile in Scenes) tile.IsLive = !string.IsNullOrEmpty(live) && tile.ObsName == live;
-        LiveSceneText = string.IsNullOrEmpty(live) ? "—" : live;
         if (!UsesObs && _studio.Config.PreviewEnabled)
             PreviewCaption = string.IsNullOrEmpty(live) ? "No scene is live" : $"What students see · {live}";
     }
