@@ -174,7 +174,7 @@ public sealed class DemoBrowserSettings
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
-public enum InkTool { Pen, Highlighter, Eraser, Rectangle, Ellipse, Line, Arrow }
+public enum InkTool { Pen, Highlighter, Eraser, Rectangle, Ellipse, Line, Arrow, Text }
 
 /// <summary>Colour, size and tool of Teaching Studio's pen, remembered between runs.</summary>
 public sealed class InkSettings
@@ -183,6 +183,30 @@ public sealed class InkSettings
     /// <summary>Pen width in device-independent pixels; the highlighter is several times wider.</summary>
     public double Width { get; set; } = 5;
     public InkTool Tool { get; set; } = InkTool.Pen;
+    /// <summary>What is drawn over a window disappears by itself a few seconds after the last stroke.</summary>
+    public bool Fade { get; set; }
+}
+
+/// <summary>
+/// The teaching tools of the built-in engine, remembered between runs. They change only the students' picture.
+/// Zoom, spotlight, whiteboard and break always start off.
+/// </summary>
+public sealed class TeachingToolsSettings
+{
+    /// <summary>How much Zoom enlarges the students' picture.</summary>
+    public double ZoomLevel { get; set; } = 2;
+    /// <summary>Students see a circle around the mouse, and a ring for every click.</summary>
+    public bool ShowPointer { get; set; }
+    /// <summary>Students see the key combinations pressed in the windows they see.</summary>
+    public bool ShowKeys { get; set; }
+    /// <summary>The whiteboard is dark instead of white.</summary>
+    public bool DarkWhiteboard { get; set; }
+    public int BreakMinutes { get; set; } = 10;
+    public string BreakTitle { get; set; } = "შესვენება";
+    /// <summary>Under the countdown; {time} is the time the break ends, for example 19:45.</summary>
+    public string BreakNote { get; set; } = "დავბრუნდებით {time}-ზე";
+    /// <summary>Replaces the note when the time is up, until the teacher ends the break.</summary>
+    public string BreakOver { get; set; } = "ახლავე ვიწყებთ";
 }
 
 public sealed class StudioConfig
@@ -215,8 +239,14 @@ public sealed class StudioConfig
     public string DrawHotkey { get; set; } = StudioDefaults.DrawHotkey;
     /// <summary>Global hotkey that removes all ink.</summary>
     public string ClearInkHotkey { get; set; } = StudioDefaults.ClearInkHotkey;
+    /// <summary>Global hotkeys of the teaching tools (built-in engine only).</summary>
+    public string ZoomHotkey { get; set; } = StudioDefaults.ZoomHotkey;
+    public string SpotlightHotkey { get; set; } = StudioDefaults.SpotlightHotkey;
+    public string WhiteboardHotkey { get; set; } = StudioDefaults.WhiteboardHotkey;
+    public string BreakHotkey { get; set; } = StudioDefaults.BreakHotkey;
     /// <summary>The pen as last used.</summary>
     public InkSettings Ink { get; set; } = new();
+    public TeachingToolsSettings Tools { get; set; } = new();
     public DemoBrowserSettings DemoBrowser { get; set; } = new();
     public List<SourceDefinition> Sources { get; set; } = [];
     public List<SceneDefinition> Scenes { get; set; } = [];

@@ -25,9 +25,10 @@ public static class StudioDefaults
     /// LiveDraw with Teaching Studio's own pen; version 7 added the setup guide, which studios made before it skip;
     /// version 8 added the built-in engine, which builds the students' picture without OBS; version 9 removed the
     /// separate Presentation + Camera scene, which the camera switch of Presentation replaces;
-    /// version 10 follows the panel, which no longer switches Live Coding's layout.
+    /// version 10 follows the panel, which no longer switches Live Coding's layout; version 11 added the teaching
+    /// tools (zoom, spotlight, whiteboard, break) and their hotkeys.
     /// </summary>
-    public const int CurrentVersion = 10;
+    public const int CurrentVersion = 11;
 
     /// <summary>Switches the camera corner of the live scene. Ctrl+Alt keeps F8 free for every other app.</summary>
     public const string CameraHotkey = "Ctrl+Alt+F8";
@@ -37,6 +38,18 @@ public static class StudioDefaults
 
     /// <summary>Removes all ink.</summary>
     public const string ClearInkHotkey = "Ctrl+Alt+F10";
+
+    /// <summary>Enlarges the students' picture around the mouse.</summary>
+    public const string ZoomHotkey = "Ctrl+Alt+F11";
+
+    /// <summary>Darkens everything but the place around the mouse.</summary>
+    public const string SpotlightHotkey = "Ctrl+Alt+F12";
+
+    /// <summary>The whiteboard: the pen's key with Shift.</summary>
+    public const string WhiteboardHotkey = "Ctrl+Alt+Shift+F9";
+
+    /// <summary>The break screen. The key belonged to Presentation + Camera until version 9.</summary>
+    public const string BreakHotkey = "Ctrl+Alt+F6";
 
     /// <summary>Title of Teaching Studio's drawing layer window, which OBS's annotation source captures.</summary>
     public const string InkWindowTitle = "Teaching Studio Ink";
@@ -184,7 +197,7 @@ public static class StudioDefaults
                 Item(Background),
                 new SceneItemDefinition { SourceId = Slides, Box = new Box(0, 0, 960, 1080) },
                 new SceneItemDefinition { SourceId = Code, Box = new Box(960, 0, 960, 1080) }),
-            // Ctrl+Alt+F6 stays free: it belonged to Presentation + Camera (until version 9), and the scene after it keeps its key.
+            // Ctrl+Alt+F6 is the break screen. It belonged to Presentation + Camera until version 9; the scene after it kept its key.
             Scene("fullscreen", "FULL SCREEN DEMO", "Full Screen Demo", "\uE740", "Ctrl+Alt+F7",
                 "One selected application", Item(Background), Item(App)),
         ],
@@ -295,8 +308,22 @@ public static class StudioDefaults
         if (config.Version < 9) RemoveCameraScene(config);
         if (config.Version < 10 && config.Scenes.FirstOrDefault(s => s.Description == OldCodingDescription) is { } coding)
             coding.Description = CodingDescription;
+        if (config.Version < 11) DropTakenHotkeys(config);
         config.Version = CurrentVersion;
         return true;
+    }
+
+    /// <summary>A hotkey the user already gave to something else stays there; the new tool starts without one.</summary>
+    private static void DropTakenHotkeys(StudioConfig config)
+    {
+        var taken = config.Scenes.Select(s => s.Hotkey)
+            .Concat([config.CameraHotkey, config.DrawHotkey, config.ClearInkHotkey])
+            .Where(h => !string.IsNullOrWhiteSpace(h))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (taken.Contains(config.ZoomHotkey)) config.ZoomHotkey = "";
+        if (taken.Contains(config.SpotlightHotkey)) config.SpotlightHotkey = "";
+        if (taken.Contains(config.WhiteboardHotkey)) config.WhiteboardHotkey = "";
+        if (taken.Contains(config.BreakHotkey)) config.BreakHotkey = "";
     }
 
     /// <summary>

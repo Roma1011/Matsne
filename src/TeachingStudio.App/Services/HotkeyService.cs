@@ -59,6 +59,7 @@ public sealed class HotkeyService : IDisposable
 
     private readonly HwndSource _source;
     private readonly Dictionary<int, Action> _handlers = new();
+    private readonly HashSet<HotkeyGesture> _gestures = [];
     private int _nextId = 0x5100;
 
     public HotkeyService()
@@ -83,13 +84,18 @@ public sealed class HotkeyService : IDisposable
         if (!RegisterHotKey(_source.Handle, id, modifiers, vk))
             return $"{gesture} is already used by another application.";
         _handlers[id] = handler;
+        _gestures.Add(gesture);
         return null;
     }
+
+    /// <summary>The combination is one of Teaching Studio's own now.</summary>
+    public bool IsRegistered(HotkeyGesture gesture) => _gestures.Contains(gesture);
 
     public void UnregisterAll()
     {
         foreach (var id in _handlers.Keys) UnregisterHotKey(_source.Handle, id);
         _handlers.Clear();
+        _gestures.Clear();
     }
 
     public void Dispose()
