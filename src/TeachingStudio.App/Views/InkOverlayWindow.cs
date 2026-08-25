@@ -14,6 +14,9 @@ using ShapePath = System.Windows.Shapes.Path;
 
 namespace TeachingStudio.App.Views;
 
+/// <summary>Pages of ink: over the windows of the screen, or on the whiteboard.</summary>
+public enum InkPage { Screen, Whiteboard }
+
 /// <summary>
 /// Teaching Studio's drawing layer: one transparent window over the whole desktop, always on top. OBS captures it as
 /// the annotation source and lays the part that covers each window over that window in every scene, so ink drawn on
@@ -24,6 +27,9 @@ namespace TeachingStudio.App.Views;
 /// windows and on the taskbar still pass through, so the drawing tools stay usable. The mouse wheel always goes to the
 /// window under the mouse: it turns slides and scrolls pages while the pen is on.
 /// Unlike the control panel it is not hidden from screen capture: OBS has to see it.
+/// </para>
+/// <para>
+/// Only while text is being typed does the layer take the keyboard; it gives it back to the window that had it.
 /// </para>
 /// </summary>
 public sealed class InkOverlayWindow : Window
@@ -58,8 +64,25 @@ public sealed class InkOverlayWindow : Window
     private readonly DispatcherTimer _wheelTimer;
     /// <summary>Wheel turns that wait until the window below is ready for them.</summary>
     private readonly List<(uint Action, int Delta)> _wheelWaiting = [];
-    private readonly Stack<InkChange> _undo = new();
-    private readonly Stack<InkChange> _redo = new();
+    /// <summary>What can be undone and redone on the page that is shown.</summary>
+    private Stack<InkChange> _undo = new();
+    private Stack<InkChange> _redo = new();
+    private InkPage _page = InkPage.Screen;
+    private readonly Dictionary<InkPage, (StrokeCollection Strokes, Stack<InkChange> Undo, Stack<InkChange> Redo)> _otherPages = [];
+    /// <summary>The box text is typed in, on a canvas of its own above the ink.</summary>
+    private readonly TextBox _editor;
+    private TextStroke? _editedText;
+    private IntPtr _keyboardBefore;
+    /// <summary>The text being dragged to another place, and where it was.</summary>
+    private TextStroke? _movedText;
+    private Point _movedFrom;
+    /// <summary>Strokes that wait for the pause after which they disappear, and those that are disappearing now.</summary>
+    private readonly List<Stroke> _fadeWaiting = [];
+    /// <summary>Strokes drawn with disappearing ink: they go away again when undo or redo brings them back.</summary>
+    private readonly HashSet<Stroke> _temporary = [];
+    private readonly List<(Stroke Stroke, Color Color, DateTime Start)> _fadingAway = [];
+    private readonly DispatcherTimer _fadeTimer;
+    private DateTime _lastStroke;
     private readonly int _processId = Environment.ProcessId;
     /// <summary>Kept in a field: Windows calls it for as long as the hook is set.</summary>
     private readonly MouseHookProc _onMouse;
@@ -137,8 +160,23 @@ public sealed class InkOverlayWindow : Window
         };
         // Above the ink (InkCanvas draws its strokes over its own children), never in the way of the mouse.
         var overlay = new Canvas { IsHitTestVisible = false, Children = { _preview, _selectionFrame, _selectionHandles } };
-        Content = new Grid { Children = { _canvas, overlay } };
+        _editor = new TextBox
+        {
+            Visibility = Visibility.Collapsed, AcceptsReturn = true, Background = CatchMouse, Padding = new Thickness(0), MinWidth = 12,
+            FontFamily = TextStroke.Family, FontWeight = TextStroke.Weight, Template = BareTextBox(),
+            ContextMenu = null, // it would take the keyboard, and that finishes the text
+        };
+        _editor.LostKeyboardFocus += (_, _) => Dispatcher.BeginInvoke(() => { if (!_editor.IsKeyboardFocused) EndText(); });
+        _editor.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Escape) return;
+            e.Handled = true;
+            EndText();
+        };
+        Content = new Grid { Children = { _canvas, overlay, new Canvas { Children = { _editor } } } };
         ApplyTool();
+        _fadeTimer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(33) };
+        _fadeTimer.Tick += (_, _) => StepFade();
 
         _hitTimer = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(40) };
         _hitTimer.Tick += (_, _) => UpdatePassThrough();
@@ -190,6 +228,7 @@ public sealed class InkOverlayWindow : Window
             _drawing = value;
             if (!value)
             {
+                EndText();
                 EndDrag();
                 Deselect();
             }
@@ -224,6 +263,7 @@ public sealed class InkOverlayWindow : Window
     /// </summary>
     public void SetPen(InkTool tool, Color color, double width)
     {
+        EndText();
         var toolChanged = tool != _tool;
         _tool = tool;
         _color = color;
@@ -268,6 +308,7 @@ public sealed class InkOverlayWindow : Window
 
     public void Undo()
     {
+        EndText();
         if (_undo.Count == 0) return;
         EndDrag();
         var change = _undo.Pop();
@@ -279,6 +320,7 @@ public sealed class InkOverlayWindow : Window
 
     public void Redo()
     {
+        EndText();
         if (_redo.Count == 0) return;
         EndDrag();
         var change = _redo.Pop();
@@ -291,9 +333,77 @@ public sealed class InkOverlayWindow : Window
     /// <summary>Removes all ink; one undo brings it back.</summary>
     public void Clear()
     {
+        EndText(keep: false);
         EndDrag();
         if (_canvas.Strokes.Count > 0) _canvas.Strokes.Clear();
     }
+
+    /// <summary>
+    /// Shows another page of ink: the whiteboard has one of its own, with its own undo. The page that was shown is
+    /// kept as it is.
+    /// </summary>
+    public InkPage Page
+    {
+        get => _page;
+        set
+        {
+            if (_page == value) return;
+            EndText();
+            EndDrag();
+            Deselect();
+            FinishFading();
+            _otherPages[_page] = (_canvas.Strokes, _undo, _redo);
+            _page = value;
+            if (!_otherPages.Remove(value, out var next)) next = ([], new(), new());
+            _canvas.Strokes.StrokesChanged -= OnStrokesChanged;
+            _canvas.Strokes = next.Strokes;
+            _canvas.Strokes.StrokesChanged += OnStrokesChanged;
+            (_undo, _redo) = (next.Undo, next.Redo);
+            InkChanged?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// Takes the page's ink along when what it was drawn on moved from one place of the layer to another (the
+    /// whiteboard's window was dragged or resized). Undo and redo keep working at the new place.
+    /// </summary>
+    public void MoveInk(Rect from, Rect to)
+    {
+        if (from.Width <= 0 || to.Width <= 0) return;
+        EndText();
+        EndDrag();
+        var scale = to.Width / from.Width;
+        var matrix = new Matrix(scale, 0, 0, scale, to.X - from.X * scale, to.Y - from.Y * scale);
+        if (matrix.IsIdentity) return;
+
+        var changes = _undo.Concat(_redo).ToList();
+        var strokes = _canvas.Strokes.Concat(changes.SelectMany(c => c.Added.Concat(c.Removed))).ToHashSet();
+        foreach (var stroke in strokes)
+        {
+            if (_shapes.TryGetValue(stroke, out var shape)) ApplyShape(stroke, Moved(shape)!);
+            else stroke.Transform(matrix, applyToStylusTip: scale != 1);
+        }
+        _undo = MovedStack(_undo);
+        _redo = MovedStack(_redo);
+
+        ShapeState? Moved(ShapeState? s) => s is null ? null : s with { A = matrix.Transform(s.A), B = matrix.Transform(s.B), Width = s.Width * scale };
+        Stack<InkChange> MovedStack(Stack<InkChange> stack) => new(stack.Reverse().Select(c => c with { Before = Moved(c.Before), After = Moved(c.After) }));
+    }
+
+    /// <summary>What is drawn over a window disappears by itself after a pause. Text and the whiteboard stay.</summary>
+    public bool Fades { get; set; }
+
+    /// <summary>How long the pause is.</summary>
+    public TimeSpan FadeAfter { get; set; } = TimeSpan.FromSeconds(3);
+
+    /// <summary>
+    /// A window of Teaching Studio that is drawn on (the whiteboard's board) instead of clicked through: asked with
+    /// the window and the screen point.
+    /// </summary>
+    public Func<IntPtr, int, int, bool>? IsDrawnOn { get; set; }
+
+    /// <summary>The front-most window at a screen point, not counting this layer.</summary>
+    public IntPtr WindowAt(int x, int y) => WindowUnder(new POINT { X = x, Y = y });
 
     // ------------------------------------------------------------------ window
 
@@ -334,6 +444,7 @@ public sealed class InkOverlayWindow : Window
     {
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         _hitTimer.Stop();
+        _fadeTimer.Stop();
         StopWheel();
         if (_handle != IntPtr.Zero) _windows.ForgetOwnLayer(_handle);
         base.OnClosed(e);
@@ -391,10 +502,11 @@ public sealed class InkOverlayWindow : Window
         };
         _canvas.EditingMode = !_drawing ? InkCanvasEditingMode.None
             : _tool == InkTool.Eraser ? InkCanvasEditingMode.EraseByStroke
-            : IsShapeTool(_tool) ? InkCanvasEditingMode.None
+            : IsShapeTool(_tool) || _tool == InkTool.Text ? InkCanvasEditingMode.None
             : InkCanvasEditingMode.Ink;
         // Shapes show a crosshair, and resize or move arrows over the handles and the selected shape.
-        _canvas.UseCustomCursor = _drawing && IsShapeTool(_tool);
+        _canvas.UseCustomCursor = _drawing && (IsShapeTool(_tool) || _tool == InkTool.Text);
+        if (_tool == InkTool.Text) _canvas.Cursor = Cursors.IBeam;
     }
 
     private void OnStrokesChanged(object? sender, StrokeCollectionChangedEventArgs e)
@@ -403,7 +515,240 @@ public sealed class InkOverlayWindow : Window
         if (_replaying) return;
         _undo.Push(new InkChange(new StrokeCollection(e.Added), new StrokeCollection(e.Removed)));
         _redo.Clear();
+        if (Fades && _page == InkPage.Screen) LetFade(e.Added.Where(s => s is not TextStroke).ToList());
         InkChanged?.Invoke();
+    }
+
+    // ------------------------------------------------------------------ ink that disappears by itself
+
+    private static readonly TimeSpan FadeTime = TimeSpan.FromMilliseconds(600);
+
+    private void LetFade(List<Stroke> strokes)
+    {
+        if (strokes.Count == 0) return;
+        _temporary.UnionWith(strokes);
+        _fadeWaiting.AddRange(strokes.Except(_fadeWaiting));
+        _lastStroke = DateTime.UtcNow;
+        _fadeTimer.Start();
+    }
+
+    /// <summary>
+    /// All strokes disappear together, once nothing has been drawn for a while: the first letters of a word stay
+    /// until the last one is written.
+    /// </summary>
+    private void StepFade()
+    {
+        var now = DateTime.UtcNow;
+        if (_canvas.IsMouseCaptureWithin || _canvas.IsStylusCaptureWithin || _drag != ShapeDrag.None || _selected is not null) _lastStroke = now;
+        if (_fadeWaiting.Count > 0 && now - _lastStroke >= FadeAfter)
+        {
+            _fadingAway.AddRange(_fadeWaiting.Where(_canvas.Strokes.Contains).Select(s => (s, s.DrawingAttributes.Color, now)));
+            _fadeWaiting.Clear();
+        }
+        if (_fadingAway.Count > 0)
+        {
+            foreach (var (stroke, color, start) in _fadingAway)
+            {
+                var left = Math.Clamp(1 - (now - start) / FadeTime, 0, 1);
+                stroke.DrawingAttributes.Color = Color.FromArgb((byte)(color.A * left), color.R, color.G, color.B);
+            }
+            var gone = _fadingAway.Where(f => now - f.Start >= FadeTime).ToList();
+            if (gone.Count > 0)
+            {
+                _fadingAway.RemoveAll(gone.Contains);
+                Forget(gone.Select(g => g.Stroke));
+            }
+        }
+        if (_fadeWaiting.Count == 0 && _fadingAway.Count == 0) _fadeTimer.Stop();
+    }
+
+    /// <summary>Lets what is waiting or disappearing go at once (the page changes).</summary>
+    private void FinishFading()
+    {
+        Forget(_fadeWaiting.Concat(_fadingAway.Select(f => f.Stroke)).ToList());
+        _fadeWaiting.Clear();
+        _fadingAway.Clear();
+        _fadeTimer.Stop();
+    }
+
+    /// <summary>Removes strokes for good: Ctrl+Z does not bring back what was meant to disappear.</summary>
+    private void Forget(IEnumerable<Stroke> strokes)
+    {
+        var gone = strokes.ToHashSet();
+        if (gone.Count == 0) return;
+        Replay(add: [], remove: new StrokeCollection(gone));
+        foreach (var stroke in gone) _shapes.Remove(stroke);
+        _temporary.ExceptWith(gone);
+        _undo = Without(_undo, gone);
+        _redo = Without(_redo, gone);
+        InkChanged?.Invoke();
+    }
+
+    private static Stack<InkChange> Without(Stack<InkChange> changes, HashSet<Stroke> gone)
+    {
+        var kept = new Stack<InkChange>();
+        foreach (var change in changes.Reverse())
+        {
+            if (change.Edited is { } edited)
+            {
+                if (!gone.Contains(edited)) kept.Push(change);
+                continue;
+            }
+            var added = new StrokeCollection(change.Added.Where(s => !gone.Contains(s)));
+            var removed = new StrokeCollection(change.Removed.Where(s => !gone.Contains(s)));
+            if (added.Count + removed.Count > 0) kept.Push(new InkChange(added, removed));
+        }
+        return kept;
+    }
+
+    // ------------------------------------------------------------------ text
+
+    /// <summary>Text is being typed (Esc ends it; Ctrl+Z and Ctrl+Y belong to the text meanwhile).</summary>
+    public bool IsTyping => _editor.Visibility == Visibility.Visible;
+
+    /// <summary>Raised when typing starts or ends.</summary>
+    public event Action? TypingChanged;
+
+    /// <summary>The text box, for tests.</summary>
+    public TextBox TextEditor => _editor;
+
+    /// <summary>
+    /// Starts typing at a point of the layer, or on the text that is already there. The layer takes the keyboard
+    /// until the text is finished: Esc, a click elsewhere, another tool or another window.
+    /// </summary>
+    public void BeginText(Point at)
+    {
+        EndText();
+        var existing = TextAt(at);
+        _editedText = existing;
+        var size = existing?.FontSize ?? TextStroke.SizeFor(_width);
+        var color = existing?.DrawingAttributes.Color ?? _color;
+        var top = existing?.At ?? new Point(at.X, at.Y - size * 0.66);
+        _editor.FontSize = size;
+        _editor.Foreground = _editor.CaretBrush = Frozen(new SolidColorBrush(color));
+        _editor.Text = existing?.Text ?? "";
+        _editor.IsUndoEnabled = false; // what the box held before is not undone into this text
+        _editor.IsUndoEnabled = true;
+        _editor.CaretIndex = _editor.Text.Length;
+        Canvas.SetLeft(_editor, top.X);
+        Canvas.SetTop(_editor, top.Y);
+        _editor.Visibility = Visibility.Visible;
+        if (existing is not null) existing.DrawingAttributes.Color = Colors.Transparent; // the box shows it meanwhile
+        TakeKeyboard();
+        TypingChanged?.Invoke();
+    }
+
+    /// <summary>Puts the typed text on the layer (or drops it) and gives the keyboard back.</summary>
+    public void EndText(bool keep = true)
+    {
+        if (!IsTyping) return;
+        var text = _editor.Text.TrimEnd();
+        var at = new Point(Canvas.GetLeft(_editor), Canvas.GetTop(_editor));
+        if (_editor.IsLoaded && _editor.GetRectFromCharacterIndex(0) is { IsEmpty: false } first && !double.IsInfinity(first.X))
+            at += new Vector(first.X, first.Y); // where the first letter really is inside the box
+        var color = ((SolidColorBrush)_editor.Foreground).Color;
+        var edited = _editedText;
+        _editedText = null;
+        _editor.Visibility = Visibility.Collapsed;
+        if (edited is not null)
+        {
+            edited.DrawingAttributes.Color = color;
+            at = edited.At;
+        }
+        if (keep && text != edited?.Text)
+        {
+            var stroke = text.Length == 0 ? null : TextStroke.Create(text, at, _editor.FontSize, color, VisualTreeHelper.GetDpi(_canvas).PixelsPerDip);
+            if (edited is not null && _canvas.Strokes.Contains(edited))
+            {
+                if (stroke is null) _canvas.Strokes.Remove(edited);
+                else _canvas.Strokes.Replace(edited, [stroke]);
+            }
+            else if (stroke is not null) _canvas.Strokes.Add(stroke);
+        }
+        GiveKeyboardBack();
+        TypingChanged?.Invoke();
+    }
+
+    private TextStroke? TextAt(Point at) => _canvas.Strokes.OfType<TextStroke>().LastOrDefault(t =>
+    {
+        var bounds = t.GetBounds();
+        bounds.Inflate(6, 2);
+        return bounds.Contains(at);
+    });
+
+    /// <summary>A press on a text: dragging moves it, a click alone opens it for typing. Elsewhere: new text.</summary>
+    private void OnTextMouseDown(Point at)
+    {
+        var wasTyping = IsTyping;
+        EndText();
+        if (TextAt(at) is { } text)
+        {
+            _movedText = text;
+            _movedFrom = text.At;
+            _dragFrom = at;
+            _canvas.CaptureMouse();
+        }
+        else if (!wasTyping) BeginText(at); // the click that finishes one text does not start the next
+    }
+
+    private void MoveText(Point at)
+    {
+        if (_movedText is not { } text) return;
+        var by = _movedFrom + (at - _dragFrom) - text.At;
+        var move = Matrix.Identity;
+        move.Translate(by.X, by.Y);
+        text.Transform(move, applyToStylusTip: false);
+    }
+
+    private void EndMoveText(Point? at)
+    {
+        if (_movedText is not { } text) return;
+        _movedText = null;
+        if (_canvas.IsMouseCaptured) _canvas.ReleaseMouseCapture();
+        var to = text.At;
+        var clicked = (to - _movedFrom).Length < 4;
+        // Back first: the move is remembered as one change, so one Ctrl+Z undoes it.
+        var back = Matrix.Identity;
+        back.Translate(_movedFrom.X - to.X, _movedFrom.Y - to.Y);
+        text.Transform(back, applyToStylusTip: false);
+        if (!_canvas.Strokes.Contains(text)) return;
+        if (!clicked) _canvas.Strokes.Replace(text, [text.MovedTo(to)]);
+        else if (at is { } point) BeginText(point);
+    }
+
+    private void TakeKeyboard()
+    {
+        if (_handle == IntPtr.Zero) return;
+        _keyboardBefore = GetForegroundWindow();
+        var ex = (long)GetWindowLongPtr(_handle, GWL_EXSTYLE);
+        SetWindowLongPtr(_handle, GWL_EXSTYLE, (IntPtr)(ex & ~WS_EX_NOACTIVATE));
+        Activate();
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            if (!IsTyping) return;
+            _editor.Focus();
+            Keyboard.Focus(_editor);
+        });
+    }
+
+    private void GiveKeyboardBack()
+    {
+        if (_handle == IntPtr.Zero) return;
+        var ex = (long)GetWindowLongPtr(_handle, GWL_EXSTYLE);
+        SetWindowLongPtr(_handle, GWL_EXSTYLE, (IntPtr)(ex | WS_EX_NOACTIVATE));
+        // Not when the teacher has gone to another window already.
+        if (GetForegroundWindow() == _handle && _keyboardBefore != IntPtr.Zero && _keyboardBefore != _handle) SetForegroundWindow(_keyboardBefore);
+        _keyboardBefore = IntPtr.Zero;
+    }
+
+    /// <summary>A text box that is nothing but its text: no frame, no background of the theme.</summary>
+    private static ControlTemplate BareTextBox()
+    {
+        var host = new FrameworkElementFactory(typeof(ScrollViewer), "PART_ContentHost");
+        host.SetValue(ScrollViewer.HorizontalScrollBarVisibilityProperty, ScrollBarVisibility.Hidden);
+        host.SetValue(ScrollViewer.VerticalScrollBarVisibilityProperty, ScrollBarVisibility.Hidden);
+        host.SetBinding(BackgroundProperty, new System.Windows.Data.Binding(nameof(Background)) { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
+        return new ControlTemplate(typeof(TextBox)) { VisualTree = host };
     }
 
     private void Replay(StrokeCollection add, StrokeCollection remove)
@@ -415,6 +760,7 @@ public sealed class InkOverlayWindow : Window
             if (gone.Count > 0) _canvas.Strokes.Remove(gone);
             var back = new StrokeCollection(add.Where(s => !_canvas.Strokes.Contains(s)));
             if (back.Count > 0) _canvas.Strokes.Add(back);
+            LetFade(back.Where(_temporary.Contains).ToList());
         }
         finally
         {
@@ -430,6 +776,12 @@ public sealed class InkOverlayWindow : Window
 
     private void OnShapeMouseDown(object sender, MouseButtonEventArgs e)
     {
+        if (_drawing && _tool == InkTool.Text)
+        {
+            e.Handled = true;
+            OnTextMouseDown(e.GetPosition(_canvas));
+            return;
+        }
         if (!_drawing || !IsShapeTool(_tool) || _drag != ShapeDrag.None) return;
         e.Handled = true;
         var at = e.GetPosition(_canvas);
@@ -470,6 +822,13 @@ public sealed class InkOverlayWindow : Window
 
     private void OnShapeMouseMove(object sender, MouseEventArgs e)
     {
+        if (_drawing && _tool == InkTool.Text)
+        {
+            var over = e.GetPosition(_canvas);
+            if (_movedText is not null) MoveText(over);
+            else _canvas.Cursor = TextAt(over) is null ? Cursors.IBeam : Cursors.SizeAll;
+            return;
+        }
         if (!_drawing || !IsShapeTool(_tool)) return;
         var at = e.GetPosition(_canvas);
         if (_drag == ShapeDrag.None)
@@ -483,6 +842,12 @@ public sealed class InkOverlayWindow : Window
 
     private void OnShapeMouseUp(object sender, MouseButtonEventArgs e)
     {
+        if (_movedText is not null)
+        {
+            e.Handled = true;
+            EndMoveText(e.GetPosition(_canvas));
+            return;
+        }
         if (_drag == ShapeDrag.None) return;
         e.Handled = true;
         EndDrag(e.GetPosition(_canvas));
@@ -521,6 +886,7 @@ public sealed class InkOverlayWindow : Window
     /// </summary>
     private void EndDrag(Point? at = null)
     {
+        EndMoveText(null);
         if (_drag == ShapeDrag.None) return;
         if (at is { } point) DragTo(point);
         var (drag, stroke, before) = (_drag, _dragStroke, _dragBefore);
@@ -544,7 +910,8 @@ public sealed class InkOverlayWindow : Window
             });
             _shapes[shape] = state;
             _canvas.Strokes.Add(shape);
-            Select(shape);
+            // A shape that is about to disappear is not moved or resized: no frame around it.
+            if (!Fades || _page != InkPage.Screen) Select(shape);
             return;
         }
         if (stroke is not null && before is not null && _shapes.TryGetValue(stroke, out var after) && after != before)
@@ -776,7 +1143,8 @@ public sealed class InkOverlayWindow : Window
     {
         if (!GetCursorPos(out var p)) return;
         var under = WindowUnder(p);
-        SetPassThrough(under != IntPtr.Zero && (OwnedByThisApp(under) || ShellClasses.Contains(ClassOf(under))));
+        var clickable = under != IntPtr.Zero && (OwnedByThisApp(under) || ShellClasses.Contains(ClassOf(under)));
+        SetPassThrough(clickable && IsDrawnOn?.Invoke(under, p.X, p.Y) != true);
     }
 
     /// <summary>
@@ -885,7 +1253,7 @@ public sealed class InkOverlayWindow : Window
         if (_handle == IntPtr.Zero || pass == _passThrough) return;
         var ex = (long)GetWindowLongPtr(_handle, GWL_EXSTYLE);
         ex = pass ? ex | WS_EX_TRANSPARENT : ex & ~WS_EX_TRANSPARENT;
-        SetWindowLongPtr(_handle, GWL_EXSTYLE, (IntPtr)(ex | WS_EX_NOACTIVATE));
+        SetWindowLongPtr(_handle, GWL_EXSTYLE, (IntPtr)(IsTyping ? ex : ex | WS_EX_NOACTIVATE));
         _passThrough = pass;
     }
 
@@ -967,6 +1335,8 @@ public sealed class InkOverlayWindow : Window
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hWnd);
     [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hWnd);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hWnd);
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT point);
     [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);

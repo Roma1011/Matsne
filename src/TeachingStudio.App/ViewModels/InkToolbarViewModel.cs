@@ -25,6 +25,11 @@ public sealed class InkToolbarViewModel : ObservableObject
     private readonly StudioController _studio;
     private readonly InkOverlayWindow _layer;
     private readonly Action<bool> _drawingChanged;
+    /// <summary>
+    /// The text tool is on. It is not remembered: over the windows it is for one text, then the tool before it
+    /// returns. Otherwise a later click, into a password box for example, would open a new text that students read.
+    /// </summary>
+    private bool _text;
     private string _drawHotkey = "";
     private string _clearHotkey = "";
 
@@ -41,6 +46,7 @@ public sealed class InkToolbarViewModel : ObservableObject
         foreach (var (name, tool, icon) in new[]
                  {
                      ("Pen", InkTool.Pen, "\uE76D"), ("Highlighter", InkTool.Highlighter, "\uE7E6"), ("Eraser", InkTool.Eraser, "\uE75C"),
+                     ("Text — click where it should stand and type; Esc or a click elsewhere finishes it, and the tool before comes back. Click a text to change it, drag it to move it.", InkTool.Text, "\uE8D2"),
                  })
             Tools.Add(new InkToolOption(name, tool, icon, new RelayCommand(() => SelectTool(tool))));
         // Shapes are drawn by dragging (Shift: square, circle, straight angles) and stay selected for moving and resizing.
@@ -70,6 +76,18 @@ public sealed class InkToolbarViewModel : ObservableObject
 
         _layer.InkChanged += () => CommandManager.InvalidateRequerySuggested();
         _layer.ShapeSelectionChanged += () => ShapeSelectionChanged?.Invoke();
+        _layer.TypingChanged += () =>
+        {
+            OnPropertyChanged(nameof(StatusText));
+            TypingChanged?.Invoke();
+            // Afterwards: the text may be ending because another tool is being chosen right now.
+            if (!_layer.IsTyping) System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(() =>
+            {
+                if (!_layer.IsTyping && _layer.Page == InkPage.Screen) LeaveText();
+            });
+        };
+        ToggleFadeCommand = new RelayCommand(() => Fades = !Fades);
+        _layer.Fades = ink.Fade;
         Apply(save: false);
     }
 
@@ -83,6 +101,36 @@ public sealed class InkToolbarViewModel : ObservableObject
     public ICommand RedoCommand { get; }
     public ICommand ClearCommand { get; }
     public ICommand ToggleInkVisibleCommand { get; }
+    public ICommand ToggleFadeCommand { get; }
+
+    /// <summary>Ink over a window disappears by itself.</summary>
+    public bool Fades
+    {
+        get => _layer.Fades;
+        set
+        {
+            if (_layer.Fades == value) return;
+            _layer.Fades = value;
+            _studio.Config.Ink.Fade = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(StatusText));
+            Save();
+        }
+    }
+
+    /// <summary>The tool in use now.</summary>
+    private InkTool Tool => _text ? InkTool.Text : _studio.Config.Ink.Tool;
+
+    /// <summary>From text back to the tool before it.</summary>
+    public void LeaveText()
+    {
+        if (!_text) return;
+        _text = false;
+        Apply(save: false);
+    }
+
+    public string FadeToolTip =>
+        "Disappearing ink: what you draw goes away by itself 3 seconds after the last stroke. Text, and everything on the whiteboard, stays.";
 
     public bool IsDrawing
     {
@@ -91,6 +139,7 @@ public sealed class InkToolbarViewModel : ObservableObject
         {
             if (_layer.IsDrawing == value) return;
             _layer.IsDrawing = value;
+            if (!value) LeaveText();
             OnPropertyChanged();
             OnPropertyChanged(nameof(IsInkVisible));
             OnPropertyChanged(nameof(DrawText));
@@ -141,7 +190,13 @@ public sealed class InkToolbarViewModel : ObservableObject
     public string ClearToolTip => "Remove all ink (Undo brings it back)." + (ClearHotkey.Length == 0 ? "" : $" Hotkey: {ClearHotkey}.");
 
     public string StatusText =>
-        IsDrawing && InkOverlayWindow.IsShapeTool(_studio.Config.Ink.Tool)
+        _layer.IsTyping
+            ? "Type your text. Esc or a click elsewhere finishes it; Enter starts a new line."
+            : IsDrawing && Tool == InkTool.Text
+            ? "Text on — click where the text should stand and type. Click a text to change it, drag it to move it · Esc: pen off."
+            : IsDrawing && Fades && Tool != InkTool.Eraser
+            ? "Pen on, disappearing ink — what you draw goes away 3 seconds after the last stroke. Esc: pen off."
+            : IsDrawing && InkOverlayWindow.IsShapeTool(_studio.Config.Ink.Tool)
             ? "Shapes on — drag to draw (Shift: square, circle, 45°). Drag a selected shape to move it, its handles to resize it. Delete removes it · Esc lets go, then turns the pen off · Ctrl+Z: undo."
             : IsDrawing
             ? "Pen on — draw anywhere on screen. Esc: pen off · Ctrl+Z: undo · Ctrl+Y: redo. Teaching Studio and the taskbar stay clickable."
@@ -154,10 +209,16 @@ public sealed class InkToolbarViewModel : ObservableObject
 
     public bool HasSelectedShape => _layer.HasSelectedShape;
 
-    /// <summary>Esc: lets go of the selected shape first; otherwise turns the pen off.</summary>
+    /// <summary>Raised when typing on the screen starts or ends (Ctrl+Z belongs to the text meanwhile).</summary>
+    public event Action? TypingChanged;
+
+    public bool IsTyping => _layer.IsTyping;
+
+    /// <summary>Esc: finishes the text or lets go of the selected shape first; otherwise turns the pen off.</summary>
     public void Escape()
     {
-        if (_layer.HasSelectedShape) _layer.ClearSelection();
+        if (_layer.IsTyping) _layer.EndText();
+        else if (_layer.HasSelectedShape) _layer.ClearSelection();
         else IsDrawing = false;
     }
 
@@ -169,7 +230,9 @@ public sealed class InkToolbarViewModel : ObservableObject
 
     private void SelectTool(InkTool tool)
     {
-        _studio.Config.Ink.Tool = tool;
+        _text = tool == InkTool.Text;
+        if (!_text) _studio.Config.Ink.Tool = tool;
+        else if (_studio.Config.Ink.Tool is InkTool.Eraser or InkTool.Text) _studio.Config.Ink.Tool = InkTool.Pen; // what follows the text
         Apply(save: true);
         IsDrawing = true;
     }
@@ -178,7 +241,7 @@ public sealed class InkToolbarViewModel : ObservableObject
     {
         var ink = _studio.Config.Ink;
         ink.Color = hex;
-        if (ink.Tool == InkTool.Eraser) ink.Tool = InkTool.Pen;
+        if (Tool == InkTool.Eraser) ink.Tool = InkTool.Pen;
         Apply(save: true);
         IsDrawing = true;
     }
@@ -186,7 +249,7 @@ public sealed class InkToolbarViewModel : ObservableObject
     private void SelectSize(double width)
     {
         _studio.Config.Ink.Width = width;
-        if (_studio.Config.Ink.Tool == InkTool.Eraser) _studio.Config.Ink.Tool = InkTool.Pen;
+        if (Tool == InkTool.Eraser) _studio.Config.Ink.Tool = InkTool.Pen;
         Apply(save: true);
         IsDrawing = true;
     }
@@ -194,12 +257,16 @@ public sealed class InkToolbarViewModel : ObservableObject
     private void Apply(bool save)
     {
         var ink = _studio.Config.Ink;
-        _layer.SetPen(ink.Tool, (Color)ColorConverter.ConvertFromString(ink.Color), ink.Width);
-        foreach (var t in Tools.Concat(Shapes)) t.IsActive = t.Tool == ink.Tool;
+        _layer.SetPen(Tool, (Color)ColorConverter.ConvertFromString(ink.Color), ink.Width);
+        foreach (var t in Tools.Concat(Shapes)) t.IsActive = t.Tool == Tool;
         OnPropertyChanged(nameof(StatusText));
         foreach (var c in Colors) c.IsActive = c.Hex.Equals(ink.Color, StringComparison.OrdinalIgnoreCase);
         foreach (var s in SizeOptions) s.IsActive = s.Width == ink.Width;
-        if (!save) return;
+        if (save) Save();
+    }
+
+    private void Save()
+    {
         try { _studio.SaveConfig(); } catch (IOException) { /* remembered next time something is saved */ }
     }
 }
