@@ -133,15 +133,17 @@ public sealed class LiveCapture : IDisposable
     /// When the chosen camera is not connected as the camera is switched on, the first connected one is used, as OBS
     /// does in Set up studio. But a camera that was showing and then stops (pulled out to be off screen, say) is never
     /// replaced by another one: only the same camera, or the chosen one, comes back until it is switched on again.
+    /// The same holds for a camera that is only <paramref name="paused"/> (a break): it was not switched off.
     /// </para>
     /// </summary>
-    public void SetCamera(string sourceId, string? nameHint, bool wanted, bool blur = false)
+    public void SetCamera(string sourceId, string? nameHint, bool wanted, bool blur = false, bool paused = false)
     {
         var now = DateTime.UtcNow;
         _cameras.TryGetValue(sourceId, out var feed);
         if (!wanted)
         {
-            _cameraShown.Remove(sourceId);
+            if (!paused) _cameraShown.Remove(sourceId);
+            else if (feed is { CameraName: { } showing } && feed.Frames.Sequence > 0) _cameraShown[sourceId] = showing;
             if (feed is null) return;
             if (!_cameraUnwantedSince.TryGetValue(sourceId, out var since)) _cameraUnwantedSince[sourceId] = since = now;
             if (now - since >= CameraReleaseDelay || feed.Error is not null) StopCamera(sourceId);

@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
@@ -20,13 +22,36 @@ namespace TeachingStudio.App.Services;
 /// Items are placed the way OBS places them: a window is scaled to fit its box and centred in it (so a window of
 /// the box's size lands 1:1), a camera fills its box, and the list order is the stacking order.
 /// </para>
+/// <para>
+/// The teaching tools work on this picture only, never on the teacher's screen. From back to front: the scene or the
+/// whiteboard (enlarged by Zoom), the spotlight and the circle around the mouse, the camera corner (never enlarged),
+/// the pressed keys, and the break screen over everything.
+/// </para>
 /// </summary>
 public sealed class StageCompositor
 {
     private readonly StudioController _studio;
     private readonly InkOverlayWindow _ink;
     private readonly Canvas _stage;
+    /// <summary>The scene and the whiteboard, enlarged together by Zoom.</summary>
+    private readonly Canvas _world = new();
+    private readonly Canvas _scene = new();
+    private readonly Canvas _board = new() { Visibility = Visibility.Collapsed };
+    /// <summary>Camera corners: they keep their place and size while the scene is enlarged.</summary>
+    private readonly Canvas _corners = new() { IsHitTestVisible = false };
+    private readonly ScaleTransform _worldScale = new();
+    private readonly TranslateTransform _worldMove = new();
+    private readonly ZoomCamera _zoom = new();
+    private readonly PointerLayer _pointer = new();
+    private readonly KeysLayer _keys = new();
+    private readonly BreakLayer _break = new();
     private readonly List<ItemView> _views = [];
+    private readonly List<ItemView> _boardViews = [];
+    private long _lastFrame;
+    private StageCover _cover;
+    private IntPtr _underMouse;
+    private long _underMouseAt;
+    private bool _leftDown, _rightDown;
     private readonly VisualBrush _previewBrush;
     private readonly RectangleGeometry _previewArea;
     private string _signature = "";
@@ -44,6 +69,10 @@ public sealed class StageCompositor
             SnapsToDevicePixels = true,
         };
         RenderOptions.SetBitmapScalingMode(_stage, BitmapScalingMode.HighQuality);
+        _world.RenderTransform = new TransformGroup { Children = { _worldScale, _worldMove } };
+        _world.Children.Add(_scene);
+        _world.Children.Add(_board);
+        foreach (var layer in new[] { _world, _pointer.Element, _corners, _keys.Element, _break.Element }) _stage.Children.Add(layer);
         // The whole stage, exactly: not the bounds of whatever it shows at the moment.
         _previewBrush = new VisualBrush(_stage) { Stretch = Stretch.Fill, ViewboxUnits = BrushMappingMode.Absolute };
         _previewArea = new RectangleGeometry();
@@ -66,6 +95,191 @@ public sealed class StageCompositor
 
     public bool IsRunning => _running;
 
+    // ------------------------------------------------------------------ teaching tools
+
+    /// <summary>Students see a circle around the mouse and a ring for every click.</summary>
+    public bool ShowPointer { get; set; }
+
+    /// <summary>Everything but the place around the mouse is darkened for the students.</summary>
+    public bool Spotlight { get; set; }
+
+    /// <summary>How much the students' picture is enlarged around the mouse; 1 is off.</summary>
+    public double Zoom
+    {
+        get => _zoom.Target;
+        set => _zoom.ZoomTo(value, MouseOnCanvas(), CanvasSize);
+    }
+
+    /// <summary>The enlargement and the part of the canvas students see right now, for tests.</summary>
+    public (double Scale, Point Origin) ZoomState => (_zoom.Scale, _zoom.Origin);
+
+    /// <summary>What students see instead of the live scene.</summary>
+    public StageCover Cover
+    {
+        get => _cover;
+        set
+        {
+            if (_cover == value) return;
+            _cover = value;
+            _break.IsShown = value == StageCover.Break;
+            var board = value == StageCover.Whiteboard;
+            _board.Visibility = board ? Visibility.Visible : Visibility.Collapsed;
+            _scene.Visibility = board ? Visibility.Hidden : Visibility.Visible;
+            _keys.Clear();
+            if (_running) Refresh();
+        }
+    }
+
+    /// <summary>Texts of the break screen (the countdown as mm:ss).</summary>
+    public void SetBreak(string title, string time, string note) => _break.Show(title, time, note);
+
+    /// <summary>The whiteboard whose ink is drawn while it covers the scene, and the colour of its paper.</summary>
+    public void SetWhiteboard(IWhiteboard board, Color paper)
+    {
+        _board.Children.Clear();
+        _boardViews.Clear();
+        var view = new BoardView(board, new Box(0, 0, _stage.Width, _stage.Height), paper);
+        _boardViews.Add(view);
+        _boardViews.Add(new InkView(view, _ink));
+        foreach (var item in _boardViews) _board.Children.Add(item.Element);
+    }
+
+    /// <summary>Shows a key combination to the students for a moment.</summary>
+    public void ShowKeys(IReadOnlyList<string> keys) => _keys.Show(keys, DateTime.UtcNow);
+
+    public IEnumerable<string> KeysShown => _keys.Texts;
+
+    /// <summary>Students see this window now, so the key combinations pressed in it may be shown.</summary>
+    public bool IsShown(IntPtr window) =>
+        _cover == StageCover.None && _views.OfType<WindowView>().Any(v => !v.Drawn.IsEmpty && BelongsTo(v.Window, window));
+
+    /// <summary>Switches every tool off (the engine stops, or OBS takes over).</summary>
+    public void ResetTools()
+    {
+        ShowPointer = false;
+        ResetView();
+        _keys.Clear();
+        Cover = StageCover.None;
+    }
+
+    /// <summary>The whole picture, fully lit, at once (students see something else now).</summary>
+    public void ResetView()
+    {
+        Spotlight = false;
+        _zoom.Reset();
+        ApplyZoom();
+    }
+
+    /// <summary>Where the mouse is on the screen, whether its buttons are down, and the window under it; replaced in tests.</summary>
+    public Func<(int X, int Y)?> MouseAt { get; set; } = () => GetCursorPos(out var p) ? (p.X, p.Y) : null;
+    public Func<(bool Left, bool Right)> MouseButtons { get; set; } = () => (IsDown(VK_LBUTTON), IsDown(VK_RBUTTON));
+    public Func<int, int, IntPtr>? WindowAt { get; set; }
+
+    private Size CanvasSize => new(_stage.Width, _stage.Height);
+
+    private void UpdateTools()
+    {
+        var ticks = Stopwatch.GetTimestamp();
+        var seconds = _lastFrame == 0 ? 0 : (ticks - _lastFrame) / (double)Stopwatch.Frequency;
+        _lastFrame = ticks;
+        var now = DateTime.UtcNow;
+        _keys.Update(now);
+
+        Point? mouse = null;
+        if (ShowPointer || Spotlight || _zoom.Target > 1) mouse = MouseOnCanvas();
+        if (_zoom.Step(mouse, CanvasSize, seconds)) ApplyZoom();
+
+        Point? seen = null;
+        if (mouse is { } m)
+        {
+            var at = new Point(m.X * _worldScale.ScaleX + _worldMove.X, m.Y * _worldScale.ScaleY + _worldMove.Y);
+            if (at.X >= 0 && at.Y >= 0 && at.X <= _stage.Width && at.Y <= _stage.Height) seen = at;
+        }
+        if (ShowPointer)
+        {
+            var (left, right) = MouseButtons();
+            // Not while the pen is on: every stroke begins with a press.
+            if (seen is { } at && !_ink.IsDrawing)
+            {
+                if (left && !_leftDown) _pointer.Click(at, right: false, now);
+                if (right && !_rightDown) _pointer.Click(at, right: true, now);
+            }
+            (_leftDown, _rightDown) = (left, right);
+        }
+        _pointer.Update(seen, ShowPointer, Spotlight, now);
+    }
+
+    private void ApplyZoom()
+    {
+        var (scale, origin) = (_zoom.Scale, _zoom.Origin);
+        _worldScale.ScaleX = _worldScale.ScaleY = scale;
+        // Whole pixels, so text stays as sharp as it can be.
+        _worldMove.X = Math.Round(-origin.X * scale);
+        _worldMove.Y = Math.Round(-origin.Y * scale);
+    }
+
+    /// <summary>
+    /// The mouse in canvas coordinates, or null while it is not over something students see. Another program's window
+    /// may lie over a captured one: the mouse on that window is none of the students' business.
+    /// </summary>
+    private Point? MouseOnCanvas()
+    {
+        if (_cover == StageCover.Break || MouseAt() is not { } p) return null;
+        foreach (var surface in (_cover == StageCover.Whiteboard ? _boardViews : _views).OfType<ISurface>().Reverse())
+        {
+            if (surface.Drawn.IsEmpty || surface.OnScreen() is not { } shown || shown.Width <= 0 || shown.Height <= 0) continue;
+            if (p.X < shown.X || p.Y < shown.Y || p.X >= shown.Right || p.Y >= shown.Bottom) continue;
+            var under = WindowUnderMouse(p.X, p.Y);
+            // The whiteboard is a window of Teaching Studio; its other windows may lie over it.
+            if (surface is BoardView ? under != surface.Window : !BelongsTo(surface.Window, under)) continue;
+            return new Point(
+                surface.Box.X + surface.Drawn.X + (p.X - shown.X) / (double)shown.Width * surface.Drawn.Width,
+                surface.Box.Y + surface.Drawn.Y + (p.Y - shown.Y) / (double)shown.Height * surface.Drawn.Height);
+        }
+        return null;
+    }
+
+    /// <summary>Looked up at most 30 times a second: it goes through all open windows.</summary>
+    private IntPtr WindowUnderMouse(int x, int y)
+    {
+        if (WindowAt is not null) return WindowAt(x, y);
+        var now = Environment.TickCount64;
+        if (now - _underMouseAt < 33) return _underMouse;
+        _underMouseAt = now;
+        return _underMouse = _ink.WindowAt(x, y);
+    }
+
+    /// <summary>
+    /// The window itself, or a menu, list or dialog of it (windows of their own that it owns). Not another window of
+    /// the same program: the browser that shows a page to the students may have Meet in its other window.
+    /// </summary>
+    private static bool BelongsTo(IntPtr window, IntPtr other)
+    {
+        if (window == IntPtr.Zero || other == IntPtr.Zero) return false;
+        for (var w = other; w != IntPtr.Zero; w = GetWindow(w, GW_OWNER))
+            if (w == window) return true;
+        // Windows' own menus have no owner: the same thread is as close as it gets.
+        var name = new StringBuilder(16);
+        return GetClassName(other, name, name.Capacity) > 0 && name.ToString() == "#32768" &&
+               GetWindowThreadProcessId(window, out _) == GetWindowThreadProcessId(other, out _);
+    }
+
+    private static bool IsDown(int key) => (GetAsyncKeyState(key) & 0x8000) != 0;
+
+    private const int VK_LBUTTON = 0x01, VK_RBUTTON = 0x02;
+    private const uint GW_OWNER = 4;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct POINT { public int X, Y; }
+
+    [DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT point);
+    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out int processId);
+    [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr hWnd, uint command);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr hWnd, StringBuilder name, int max);
+
+    // ------------------------------------------------------------------ running
+
     public void Start()
     {
         if (_running) return;
@@ -80,8 +294,9 @@ public sealed class StageCompositor
         if (!_running) return;
         _running = false;
         CompositionTarget.Rendering -= OnRendering;
-        _stage.Children.Clear();
-        _views.Clear();
+        ResetTools();
+        ClearScene();
+        _lastFrame = 0;
         _signature = "";
     }
 
@@ -90,6 +305,8 @@ public sealed class StageCompositor
     {
         var changed = false;
         foreach (var view in _views) changed |= view.Update();
+        if (_cover == StageCover.Whiteboard) foreach (var view in _boardViews) view.Update();
+        UpdateTools();
         if (changed) PicturesDrawn++;
         if (_stage.Parent is null)
         {
@@ -113,6 +330,14 @@ public sealed class StageCompositor
         var canvas = _studio.Config.Canvas;
         _stage.Width = Math.Max(16, canvas.Width);
         _stage.Height = Math.Max(16, canvas.Height);
+        foreach (var layer in new[] { _world, _scene, _board, _corners })
+        {
+            layer.Width = _stage.Width;
+            layer.Height = _stage.Height;
+        }
+        _pointer.Size(_stage.Width, _stage.Height);
+        _keys.Size(_stage.Width, _stage.Height);
+        _break.Size(_stage.Width, _stage.Height);
         var area = new Rect(0, 0, _stage.Width, _stage.Height);
         if (_previewBrush.Viewbox != area) _previewBrush.Viewbox = area;
         if (_previewArea.Rect != area) _previewArea.Rect = area;
@@ -132,13 +357,12 @@ public sealed class StageCompositor
 
         var signature = new StringBuilder(FormattableString.Invariant($"{config.Canvas.Width}x{config.Canvas.Height}|{scene?.Key}"));
         foreach (var (item, source, box) in items)
-            signature.Append(FormattableString.Invariant($"|{source!.Id}:{source.Kind}:{source.Adapter}:{item.OverlayOf}:{box.X},{box.Y},{box.W},{box.H}:{source.Mirror}:{source.Color}"));
+            signature.Append(FormattableString.Invariant($"|{source!.Id}:{source.Kind}:{source.Adapter}:{item.OverlayOf}:{box.X},{box.Y},{box.W},{box.H}:{source.Mirror}:{source.Color}:{item.CameraCorner}"));
         if (signature.ToString() == _signature) return;
         _signature = signature.ToString();
 
         SizeStage();
-        _stage.Children.Clear();
-        _views.Clear();
+        ClearScene();
         var windows = new Dictionary<string, WindowView>();
         foreach (var (item, source, box) in items)
         {
@@ -156,9 +380,16 @@ public sealed class StageCompositor
             if (view is null) continue;
             if (view is WindowView w) windows[source.Id] = w;
             _views.Add(view);
-            _stage.Children.Add(view.Element);
+            (item.CameraCorner ? _corners : _scene).Children.Add(view.Element);
         }
         Rebind();
+    }
+
+    private void ClearScene()
+    {
+        _scene.Children.Clear();
+        _corners.Children.Clear();
+        _views.Clear();
     }
 
     /// <summary>Points every item at its current capture (a window or camera was started, replaced or stopped).</summary>
@@ -178,6 +409,17 @@ public sealed class StageCompositor
         public virtual void Bind(LiveCapture live) { }
         /// <summary>Copies a newer picture in; true when it changed.</summary>
         public virtual bool Update() => false;
+    }
+
+    /// <summary>Something on the teacher's screen that is drawn in the students' picture, and that ink can lie on.</summary>
+    private interface ISurface
+    {
+        IntPtr Window { get; }
+        Box Box { get; }
+        /// <summary>Where it is drawn inside its box; empty while there is nothing to draw.</summary>
+        Rect Drawn { get; }
+        /// <summary>The part of the screen that is drawn there (physical pixels).</summary>
+        ScreenRect? OnScreen();
     }
 
     /// <summary>Copies the newest frame of a capture into a bitmap (Bgr32: windows that leave alpha at 0 stay opaque).</summary>
@@ -231,7 +473,7 @@ public sealed class StageCompositor
     }
 
     /// <summary>A window, scaled to fit its box and centred in it; 1:1 when the picture has the box's size.</summary>
-    private sealed class WindowView : ItemView
+    private sealed class WindowView : ItemView, ISurface
     {
         private readonly string _sourceId;
         private readonly Box _box;
@@ -250,8 +492,18 @@ public sealed class StageCompositor
         }
 
         public override UIElement Element => _clip;
-        public Canvas Container => _clip;
+        public Box Box => _box;
+        public IntPtr Window => Feed?.Window ?? IntPtr.Zero;
         public WindowFeed? Feed { get; private set; }
+
+        /// <summary>On screen, exactly what the window's picture shows: its client area minus the crop.</summary>
+        public ScreenRect? OnScreen()
+        {
+            if (Feed is null || WindowGeometry.GetClientScreenRect(Feed.Window) is not { } c) return null;
+            var crop = Feed.Crop;
+            return new ScreenRect(c.X + crop.Left, c.Y + crop.Top, c.Width - crop.Left - crop.Right, c.Height - crop.Top - crop.Bottom);
+        }
+
         /// <summary>Where the picture is drawn inside the box (box coordinates); empty until there is a picture.</summary>
         public Rect Drawn { get; private set; } = Rect.Empty;
 
@@ -293,6 +545,16 @@ public sealed class StageCompositor
             }
             _image.Visibility = Visibility.Visible;
         }
+    }
+
+    /// <summary>The whiteboard: paper over the whole picture. The ink on it is taken from the whiteboard's window.</summary>
+    private sealed class BoardView(IWhiteboard board, Box box, Color paper) : ItemView, ISurface
+    {
+        public override UIElement Element { get; } = new Rectangle { Width = box.W, Height = box.H, Fill = new SolidColorBrush(paper) };
+        public IntPtr Window => board.Handle;
+        public Box Box => box;
+        public Rect Drawn => new(0, 0, box.W, box.H);
+        public ScreenRect? OnScreen() => board.BoardOnScreen;
     }
 
     /// <summary>The camera, filling its box (rounded corners when it is a corner), mirrored if set.</summary>
@@ -346,7 +608,7 @@ public sealed class StageCompositor
     /// </summary>
     private sealed class InkView : ItemView
     {
-        private readonly WindowView _target;
+        private readonly ISurface _target;
         private readonly InkOverlayWindow _ink;
         private readonly Rectangle _rectangle = new() { Visibility = Visibility.Hidden, IsHitTestVisible = false };
         private readonly VisualBrush _brush;
@@ -354,16 +616,16 @@ public sealed class StageCompositor
         private Rect _placed = Rect.Empty;
         private Rect _viewbox = Rect.Empty;
 
-        public InkView(WindowView target, InkOverlayWindow ink)
+        public InkView(ISurface target, InkOverlayWindow ink)
         {
             _target = target;
             _ink = ink;
             _brush = new VisualBrush { ViewboxUnits = BrushMappingMode.Absolute, Stretch = Stretch.Fill, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top };
             _rectangle.Fill = _brush;
-            var box = target.Container;
-            _clip = new Canvas { Width = box.Width, Height = box.Height, ClipToBounds = true, IsHitTestVisible = false, Children = { _rectangle } };
-            Canvas.SetLeft(_clip, Canvas.GetLeft(box));
-            Canvas.SetTop(_clip, Canvas.GetTop(box));
+            var box = target.Box;
+            _clip = new Canvas { Width = box.W, Height = box.H, ClipToBounds = true, IsHitTestVisible = false, Children = { _rectangle } };
+            Canvas.SetLeft(_clip, box.X);
+            Canvas.SetTop(_clip, box.Y);
         }
 
         public override UIElement Element => _clip;
@@ -371,18 +633,9 @@ public sealed class StageCompositor
         public override bool Update()
         {
             var drawn = _target.Drawn;
-            var feed = _target.Feed;
-            var client = feed is null || drawn.IsEmpty ? null : WindowGeometry.GetClientScreenRect(feed.Window);
             var visual = _ink.InkVisual;
-            if (client is not { } c || visual is null)
-            {
-                _rectangle.Visibility = Visibility.Hidden;
-                return false;
-            }
-            // On screen, exactly what the window's picture shows: its client area minus the crop.
-            var crop = feed!.Crop;
-            var shown = new ScreenRect(c.X + crop.Left, c.Y + crop.Top, c.Width - crop.Left - crop.Right, c.Height - crop.Top - crop.Bottom);
-            if (shown.Width <= 0 || shown.Height <= 0 || _ink.ScreenToInk(shown) is not { } viewbox)
+            if (drawn.IsEmpty || visual is null || _target.OnScreen() is not { } shown ||
+                shown.Width <= 0 || shown.Height <= 0 || _ink.ScreenToInk(shown) is not { } viewbox)
             {
                 _rectangle.Visibility = Visibility.Hidden;
                 return false;

@@ -36,6 +36,13 @@ public sealed class SettingsViewModel : ObservableObject
         Hotkeys.Add(new HotkeyBindingViewModel(CameraHotkeyKey, "Camera on/off (live scene)", c.CameraHotkey ?? ""));
         Hotkeys.Add(new HotkeyBindingViewModel(DrawHotkeyKey, "Pen on/off", c.DrawHotkey ?? ""));
         Hotkeys.Add(new HotkeyBindingViewModel(ClearInkHotkeyKey, "Clear all ink", c.ClearInkHotkey ?? ""));
+        Hotkeys.Add(new HotkeyBindingViewModel(ZoomHotkeyKey, "Zoom on/off", c.ZoomHotkey ?? ""));
+        Hotkeys.Add(new HotkeyBindingViewModel(SpotlightHotkeyKey, "Spotlight on/off", c.SpotlightHotkey ?? ""));
+        Hotkeys.Add(new HotkeyBindingViewModel(WhiteboardHotkeyKey, "Whiteboard on/off", c.WhiteboardHotkey ?? ""));
+        Hotkeys.Add(new HotkeyBindingViewModel(BreakHotkeyKey, "Break on/off", c.BreakHotkey ?? ""));
+        BreakTitle = c.Tools.BreakTitle;
+        BreakNote = c.Tools.BreakNote;
+        BreakOver = c.Tools.BreakOver;
 
         var ws = ObsConfigFiles.ReadWebSocketConfig();
         ObsServerText = ws is null
@@ -57,6 +64,10 @@ public sealed class SettingsViewModel : ObservableObject
                     CameraHotkeyKey => StudioDefaults.CameraHotkey,
                     DrawHotkeyKey => StudioDefaults.DrawHotkey,
                     ClearInkHotkeyKey => StudioDefaults.ClearInkHotkey,
+                    ZoomHotkeyKey => StudioDefaults.ZoomHotkey,
+                    SpotlightHotkeyKey => StudioDefaults.SpotlightHotkey,
+                    WhiteboardHotkeyKey => StudioDefaults.WhiteboardHotkey,
+                    BreakHotkeyKey => StudioDefaults.BreakHotkey,
                     _ => defaults.FirstOrDefault(d => d.Key == h.Key)?.Hotkey ?? "",
                 };
         });
@@ -66,6 +77,10 @@ public sealed class SettingsViewModel : ObservableObject
     private const string CameraHotkeyKey = "#camera-switch";
     private const string DrawHotkeyKey = "#pen";
     private const string ClearInkHotkeyKey = "#clear-ink";
+    private const string ZoomHotkeyKey = "#zoom";
+    private const string SpotlightHotkeyKey = "#spotlight";
+    private const string WhiteboardHotkeyKey = "#whiteboard";
+    private const string BreakHotkeyKey = "#break";
 
     /// <summary>Teaching Studio builds the students' picture itself (otherwise OBS does).</summary>
     public bool UseBuiltInEngine { get; set; }
@@ -85,6 +100,10 @@ public sealed class SettingsViewModel : ObservableObject
     public string BrowserPath { get; set; }
     public string StartUrl { get; set; }
     public bool AppMode { get; set; }
+    /// <summary>Texts of the break screen, as students read them.</summary>
+    public string BreakTitle { get; set; }
+    public string BreakNote { get; set; }
+    public string BreakOver { get; set; }
     public string ObsServerText { get; }
     public string PasswordStatus { get => _passwordStatus; private set => Set(ref _passwordStatus, value); }
     public ObservableCollection<HotkeyBindingViewModel> Hotkeys { get; } = [];
@@ -156,6 +175,9 @@ public sealed class SettingsViewModel : ObservableObject
         c.DemoBrowser.BrowserPath = BrowserPath.Trim();
         c.DemoBrowser.StartUrl = StartUrl.Trim();
         c.DemoBrowser.AppMode = AppMode;
+        c.Tools.BreakTitle = BreakTitle.Trim();
+        c.Tools.BreakNote = BreakNote.Trim();
+        c.Tools.BreakOver = BreakOver.Trim();
         foreach (var h in Hotkeys)
         {
             switch (h.Key)
@@ -163,6 +185,10 @@ public sealed class SettingsViewModel : ObservableObject
                 case CameraHotkeyKey: c.CameraHotkey = parsed[h.Key].ToString(); continue;
                 case DrawHotkeyKey: c.DrawHotkey = parsed[h.Key].ToString(); continue;
                 case ClearInkHotkeyKey: c.ClearInkHotkey = parsed[h.Key].ToString(); continue;
+                case ZoomHotkeyKey: c.ZoomHotkey = parsed[h.Key].ToString(); continue;
+                case SpotlightHotkeyKey: c.SpotlightHotkey = parsed[h.Key].ToString(); continue;
+                case WhiteboardHotkeyKey: c.WhiteboardHotkey = parsed[h.Key].ToString(); continue;
+                case BreakHotkeyKey: c.BreakHotkey = parsed[h.Key].ToString(); continue;
             }
             var scene = c.FindScene(h.Key);
             if (scene is not null) scene.Hotkey = parsed[h.Key].ToString();

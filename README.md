@@ -26,16 +26,17 @@ With the OBS engine, OBS builds the same scenes, Teaching Studio switches them o
 3. [The six scenes](#the-six-scenes)
 4. [Hotkeys](#hotkeys)
 5. [Sharp, readable text](#sharp-readable-text)
-6. [Drawing](#drawing)
-7. [Privacy guarantees](#privacy-guarantees)
-8. [Why a shared window, not a virtual camera](#why-a-shared-window-not-a-virtual-camera)
-9. [Camera and other notes](#camera-and-other-notes)
-10. [Backups and rollback](#backups-and-rollback)
-11. [Command line](#command-line)
-12. [Files and folders](#files-and-folders)
-13. [Troubleshooting](#troubleshooting)
-14. [Building from source](#building-from-source)
-15. [Built-in engine and OBS](#built-in-engine-and-obs)
+6. [Teaching tools](#teaching-tools)
+7. [Drawing](#drawing)
+8. [Privacy guarantees](#privacy-guarantees)
+9. [Why a shared window, not a virtual camera](#why-a-shared-window-not-a-virtual-camera)
+10. [Camera and other notes](#camera-and-other-notes)
+11. [Backups and rollback](#backups-and-rollback)
+12. [Command line](#command-line)
+13. [Files and folders](#files-and-folders)
+14. [Troubleshooting](#troubleshooting)
+15. [Building from source](#building-from-source)
+16. [Built-in engine and OBS](#built-in-engine-and-obs)
 
 ---
 
@@ -195,7 +196,7 @@ To end the class, stop presenting in Meet first, then close the output window.
 | 5 | SPLIT SCREEN | Ctrl+Alt+F5 | Slides left (960×1080 box), code right (960×1080 box). |
 | 6 | FULL SCREEN DEMO | Ctrl+Alt+F7 | Any one application you pick. |
 
-Ctrl+Alt+F6 is free. Until version 1.2.3 it belonged to a separate PRESENTATION + CAMERA scene; now PRESENTATION
+Ctrl+Alt+F6 is the [break screen](#break). Until version 1.2.3 it belonged to a separate PRESENTATION + CAMERA scene; now PRESENTATION
 shows your camera with its own switch, like every other scene. Updating removes that scene from your studio and
 keeps a copy of the old settings (`studio.json.v8.bak`). With the OBS engine the old scene stays in OBS, unused;
 delete it there if you like.
@@ -225,13 +226,15 @@ DATABASE and off in LIVE CODING.
 ## Hotkeys
 
 The defaults are **Ctrl+Alt+F1 … Ctrl+Alt+F5** and **Ctrl+Alt+F7** for the scenes, **Ctrl+Alt+F8** for the camera of the
-live scene, **Ctrl+Alt+F9** for the pen and **Ctrl+Alt+F10** to clear the ink, rather than plain F-keys, on purpose. Windows delivers a
+live scene, **Ctrl+Alt+F9** for the pen and **Ctrl+Alt+F10** to clear the ink. With the built-in engine, the
+[teaching tools](#teaching-tools) have **Ctrl+Alt+F11** (zoom), **Ctrl+Alt+F12** (spotlight), **Ctrl+Alt+Shift+F9**
+(whiteboard) and **Ctrl+Alt+F6** (break). None of them is a plain F-key, on purpose. Windows delivers a
 global hotkey only to the application that registered it. If Teaching Studio took plain **F5**,
 PowerPoint would no longer start the slide show with F5, and Rider/Visual Studio would stop debugging
 with F5. **F2** (rename) and **F1** (help) would also break everywhere.
 
 Hotkeys work from any application, including during a full-screen slide show. Change them in
-**Settings → Global scene hotkeys** (the camera, pen and clear-ink hotkeys are the last rows): click a box and press the combination. Settings warns you when a
+**Settings → Global scene hotkeys** (the camera, pen, clear-ink and teaching tool hotkeys are the last rows): click a box and press the combination. Settings warns you when a
 choice would steal a key from other apps, and the tiles show a warning if another program already owns
 a combination.
 
@@ -267,6 +270,60 @@ The Samsung G9 is 5120×1440, so a 1920×1080 window fits with plenty of room le
 
 ---
 
+## Teaching tools
+
+The **Teaching tools** card sits under the scene tiles. The tools change **only the students' picture**; your own
+screen stays as it is, and the panel's preview shows what students see. They need the built-in engine: with OBS the
+card is not there and its hotkeys stay free.
+
+| Tool | Hotkey | What students see |
+|---|---|---|
+| **Zoom** 1.5× · 2× · 3× | Ctrl+Alt+F11 | The picture enlarged around your mouse. |
+| **Mouse** | | A yellow circle around your mouse, and a ring for every click (orange: left, blue: right). |
+| **Spotlight** | Ctrl+Alt+F12 | Everything dark except the place around your mouse. |
+| **Keys** | | The key combinations you press, such as `Ctrl + S` or `F5`, at the bottom. |
+| **Whiteboard** | Ctrl+Alt+Shift+F9 | An empty board you draw on, instead of the scene. |
+| **Break** 5 · 10 · 15 min | Ctrl+Alt+F6 | A countdown instead of the scene, with the camera off. |
+
+Zoom, spotlight, whiteboard and break always start off. **Mouse** and **Keys** stay as you left them. Choosing another
+scene switches zoom and spotlight off.
+
+### Zoom, mouse and spotlight
+
+- **Zoom follows the mouse**, not the typing caret: while you type at the edge of the enlarged part, move the mouse
+  along. It stands still while the mouse stays near the middle.
+- The camera corner and the pressed keys keep their size while the picture is enlarged.
+- The tools follow the mouse only over a window students see. On the control panel, in Meet or in any other program,
+  the circle disappears, and the zoom and the light stay where they were.
+- A window captured at 1920×1080 is enlarged from its own pixels, so text gets larger but not sharper. A larger font in the
+  editor is still the sharpest choice.
+
+### Keys
+
+**Plain typing is never shown**: only combinations with Ctrl, Alt or Win, and the F-keys. Letters, digits and characters typed
+with Shift or AltGr are dropped, so a password cannot appear. Keys are shown only while you work in a window
+students see, and Teaching Studio's own hotkeys are left out. Nothing is stored.
+
+### Whiteboard
+
+The board opens over the window students were looking at, and the pen turns on. Draw, write and use shapes as on any window.
+
+- Students see only the board, never the buttons above it.
+- The board has ink of its own: what you drew on the slides is not on it and is still there afterwards. The board's ink is kept for
+  the next time, until you click **Clear** or close Teaching Studio.
+- **White** or **Dark** paper. Drag or resize the window as you like; the ink goes along.
+- **Close whiteboard**, the window's X, minimizing it, the hotkey, or any scene brings the scene back.
+- During a break it does not open: it would end the break and switch the camera on.
+
+### Break
+
+Students see a title, the time that is left and when you will be back. The camera is really switched off, not only covered.
+**Your microphone belongs to Meet: mute it there yourself.** At 00:00 the screen stays, with another text, until you end
+the break with the button, the hotkey or a scene. Choosing another length during a break starts the countdown again.
+Change the three texts in **Settings → Break screen**.
+
+---
+
 ## Drawing
 
 Teaching Studio has its own pen; no separate drawing app is needed. The **Drawing** card sits under the
@@ -276,9 +333,11 @@ on the same spot of the slide or code.
 | Control | What it does |
 |---|---|
 | **Draw** (**Ctrl+Alt+F9**) | Turns the pen on and off. With the pen off, every click goes to your apps and the ink stays on screen. |
-| Pen, highlighter, eraser | The eraser removes each stroke it touches (shapes too). Choosing a tool, colour or size turns the pen on. |
+| Pen, highlighter, eraser | The eraser removes each stroke it touches (shapes and text too). Choosing a tool, colour or size turns the pen on. |
+| Text | Click where the text should stand and type. See [Text](#text). |
 | Rectangle, ellipse, line, arrow | Drag to draw, as in Snipping Tool. Hold **Shift** for a square or circle, or to keep a line or arrow at 45° steps. See [Shapes](#shapes). |
 | 10 colours, 3 sizes | Remembered between runs. The highlighter is four times as wide as the pen and see-through. |
+| Disappearing ink (clock) | What you draw goes away by itself 3 seconds after the last stroke, all of it together. Ctrl+Z does not bring it back. Text, and everything on the whiteboard, stays. |
 | Undo, redo | Also **Ctrl+Z** and **Ctrl+Y** while the pen is on. |
 | Clear (**Ctrl+Alt+F10**) | Removes all ink. Undo brings it back. |
 | Hide ink | Hides the ink from you and the students without deleting it. |
@@ -287,13 +346,23 @@ While the pen is on:
 
 - **The mouse wheel keeps scrolling.** With the pen on, the wheel goes to the window under the mouse: it turns
   slides and scrolls a web page, code or a list. The ink stays where you drew it on the screen; it does not scroll along.
-- **The keyboard and the clicker keep going to PowerPoint.** The pen never takes the focus, so the next
-  slide is one key away. A mouse click on the slide draws; it does not advance the slide.
+- **The keyboard and the clicker keep going to PowerPoint.** The pen never takes the focus (only text does, while
+  you type it), so the next slide is one key away. A mouse click on the slide draws; it does not advance the slide.
 - **Esc turns the pen off.** It does not end the slide show; a second Esc does. While a shape is
   selected, the first Esc lets go of it.
 - **Teaching Studio and the taskbar stay clickable.** You can change colour in the Drawing card at any
   time, even with the pen on.
 - **Ctrl+Z and Ctrl+Y undo and redo ink**, not the editor. They go back to the editor when the pen is off.
+
+### Text
+
+- **Write:** choose **Text** (the letters), click and type. Students see every letter as you type. **Enter** starts a new line;
+  **Esc** or a click elsewhere finishes the text, and the keyboard goes back to the window you came from.
+- **One text at a time:** after a text over a window, the tool you had before comes back, so a later click (into a
+  password box, for example) can't start a new text that students would read. On the whiteboard, Text stays on.
+- **Change it:** choose Text and click it. **Move it:** drag it. Both can be undone with **Ctrl+Z**.
+- The three pen sizes are also the three text sizes.
+- While you type, Ctrl+Z, Ctrl+Y and the arrow keys belong to the text.
 
 ### Shapes
 
@@ -360,6 +429,8 @@ What to keep in mind:
 | Personal browser tabs | The BROWSER DEMO scene follows only the dedicated demo browser (its own profile folder). It never falls back to another window and ignores Meet tabs. |
 | OBS panels or the control panel | OBS and Teaching Studio are excluded from window pickers. The control panel also hides itself from all screen capture (Settings → Quality and privacy); the students' view is the only Teaching Studio window Meet can share. |
 | Drawing layer | Only the ink lying over a window that is on air is shown, never the rest of the screen. The built-in engine draws exactly that part into the students' view; with OBS, the layer is parked off-canvas where no window is captured. The drawing tools belong to the control panel and are never captured. |
+| Pressed keys | Off until you switch **Keys** on. Plain typing is dropped before anything sees it; only combinations and F-keys pressed in a window students see are shown. Nothing is stored or sent. |
+| Mouse, zoom, whiteboard, break | Drawn only into the students' view. The whiteboard's window is hidden from every capture like the control panel; students get only the board. |
 | Recursive "hall of mirrors" | OBS, its projector, the students' view and video-call windows (Meet, Zoom, Teams) can't be chosen as sources. A browser window that was chosen for another page is dropped as soon as it shows the call. |
 | Wrong window after an app restart | Rules match the executable, the window class and optionally the title. "Exact title only" never switches to an unrelated window. |
 | Passwords | The built-in engine needs none. The OBS engine's password is not hard-coded and not in `studio.json`: it is read from OBS's own settings or stored DPAPI-encrypted, and authentication stays on. |
@@ -509,6 +580,8 @@ document it.
 | The camera does not show | The Camera row says why. *“…” is not connected*: choose the camera you plugged in under **Sources → Camera → Device**. *Gives no picture*: another app (Windows Camera, Meet, WhatsApp…) has the camera; close it there and the camera appears within 10 seconds. See [Camera conflicts](#camera-and-other-notes). |
 | Ink doesn't appear for students | The *Annotations* row in Sources should be Live (*Teaching Studio pen*). Draw over a captured window (not the projector). Run **Set up studio** once if the source is listed as *Not in OBS*. Close LiveDraw if it still runs. |
 | The pen draws but you can't click your app | The pen is on. Press **Esc** or **Ctrl+Alt+F9**. |
+| Zoom or the circle doesn't follow the mouse | They follow it only over a window students see in the live scene. Another program's window under the mouse (Meet, the control panel) doesn't count. |
+| A key combination isn't shown | **Keys** must be on and the window you type in must be in the live scene. Programs started *as administrator* hide their keys from others. Plain letters are never shown. |
 | After a crash, OBS offers **Safe Mode** | Choose **Run in Normal Mode**. Safe Mode turns the WebSocket server off, so Teaching Studio can't connect. |
 | A hotkey tile shows "hotkey unavailable" | Another program owns that combination. Pick another one in Settings. |
 
@@ -552,7 +625,8 @@ the camera corner and the pen are the same with both, and switching takes effect
 |---|---|---|
 | What Meet shares | *Teaching Studio — students' view* | OBS's *Windowed Projector (Program)* |
 | Needs | Teaching Studio only | OBS Studio 28+ with its WebSocket server on |
-| Pen and shapes | drawn into the picture | captured from the ink layer by OBS |
+| Pen, shapes and text | drawn into the picture | captured from the ink layer by OBS |
+| Teaching tools (zoom, spotlight, whiteboard, break…) | yes | no |
 | Background blur | NVIDIA RTX, with NVIDIA's Video Effects runtime | the same, as an OBS filter |
 | Recording or streaming | no | yes, with OBS |
 | Command line | `windows` and `password` only | every command |
@@ -572,6 +646,9 @@ How the built-in engine works:
 - **Picture**: a 1920×1080 WPF stage, drawn on the GPU with high-quality scaling. Items are placed as OBS places
   them ("scale to inner bounds", centred), so a window of exactly the item's size is drawn 1:1.
 - **Pen**: the ink over a window that is on air is drawn into the picture, scaled and cropped with that window.
+- **Teaching tools**: layers of the same picture. From back to front: the scene or the whiteboard (enlarged by zoom),
+  the spotlight and the circle, the camera corner, the keys, the break screen. The keys come from Windows' Raw Input, which
+  hands over a copy; unlike a keyboard hook it cannot slow typing down.
 - The live scene is remembered: the next start shows it again.
 
 Measured on an RTX 3060 / 8 threads, 5120×1440 screen:
@@ -581,6 +658,7 @@ Measured on an RTX 3060 / 8 threads, 5120×1440 screen:
 | A 1920×1080 window shared in Meet | the same pixels as the stage (1:1) |
 | A slide that doesn't move | no measurable cost beyond the open windows |
 | A window animating on air | every change captured and drawn |
+| Zoom, spotlight and circle on | no clear difference: 17–43 % of one core with them, 21–29 % without (a window animating at 30 fps) |
 | Scene switch | the new scene is drawn in the same frame, never an empty one |
 
 Limits:

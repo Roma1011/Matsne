@@ -179,7 +179,40 @@ public sealed class StudioController : IAsyncDisposable
             : scene.Items.Where(scene.IsItemVisible).Select(i => i.SourceId).ToHashSet();
         Live.SetOnAir(onAir);
         foreach (var camera in Config.Sources.Where(s => s.Kind == SourceKind.Camera))
-            Live.SetCamera(camera.Id, camera.CameraDeviceHint, camera.Enabled && onAir.Contains(camera.Id), camera.BackgroundBlur);
+        {
+            var shown = camera.Enabled && onAir.Contains(camera.Id);
+            Live.SetCamera(camera.Id, camera.CameraDeviceHint, shown && !_cameraPaused, camera.BackgroundBlur, paused: shown && _cameraPaused);
+        }
+    }
+
+    /// <summary>
+    /// The break screen covers the students' picture: the camera is switched off meanwhile, not just hidden. Each
+    /// scene keeps its own camera switch. Built-in engine only.
+    /// </summary>
+    public bool CameraPaused
+    {
+        get => _cameraPaused;
+        set
+        {
+            if (_cameraPaused == value) return;
+            _cameraPaused = value;
+            UpdateOnAir();
+        }
+    }
+
+    private bool _cameraPaused;
+
+    /// <summary>
+    /// Where the window students see is on the teacher's screen (the first one of the live scene that is open and
+    /// captured), or null. Built-in engine only.
+    /// </summary>
+    public ScreenRect? LiveWindowOnScreen()
+    {
+        if (LiveScene is not { } scene) return null;
+        foreach (var item in scene.Items.Where(scene.IsItemVisible))
+            if (Live.WindowOf(item.SourceId) is { } feed && WindowGeometry.GetClientScreenRect(feed.Window) is { Width: > 0, Height: > 0 } rect)
+                return rect;
+        return null;
     }
 
     // ------------------------------------------------------------------ connection

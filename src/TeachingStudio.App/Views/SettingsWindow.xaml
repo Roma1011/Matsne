@@ -84,7 +84,7 @@
                             <TextBlock Text="GLOBAL SCENE HOTKEYS" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" />
                         </DockPanel>
                         <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="0,4,0,10"
-                                   Text="Click a box and press the key combination. Backspace clears it. Hotkeys work in every app, including during a PowerPoint slide show. The defaults Ctrl+Alt+F1…F8 leave F5 (start slide show / debug) untouched." />
+                                   Text="Click a box and press the key combination. Backspace clears it. Hotkeys work in every app, including during a PowerPoint slide show. Zoom, spotlight, whiteboard and break work with the built-in engine only. The defaults all use Ctrl+Alt, so they leave F5 (start slide show / debug) untouched." />
                         <ItemsControl ItemsSource="{Binding Hotkeys}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:HotkeyBindingViewModel}">
@@ -108,6 +108,32 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- Break screen -->
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="BREAK SCREEN (WHAT STUDENTS READ)" Style="{StaticResource SectionTitle}" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="170" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Above the countdown" Style="{StaticResource FieldLabel}" />
+                            <TextBox Grid.Column="1" Text="{Binding BreakTitle}" />
+                            <TextBlock Grid.Row="1" Text="Below it" Style="{StaticResource FieldLabel}" Margin="0,10,12,0" />
+                            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding BreakNote}" Margin="0,10,0,0" />
+                            <TextBlock Grid.Row="2" Text="When the time is up" Style="{StaticResource FieldLabel}" Margin="0,10,12,0" />
+                            <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding BreakOver}" Margin="0,10,0,0" />
+                        </Grid>
+                        <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="0,8,0,0"
+                                   Text="{}{time} is replaced by the time the break ends, for example 19:45." />
                     </StackPanel>
                 </Border>
 

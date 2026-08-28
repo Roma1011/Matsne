@@ -48,6 +48,37 @@
             <Setter Property="Padding" Value="10,6" />
         </Style>
 
+        <!-- A tool that is on or off (Tag), and the small values next to it -->
+        <Style x:Key="ToolToggle" TargetType="Button" BasedOn="{StaticResource ToolButton}">
+            <Setter Property="Margin" Value="0,0,4,6" />
+            <Setter Property="Padding" Value="11,6" />
+            <Style.Triggers>
+                <Trigger Property="Tag" Value="True">
+                    <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+                    <Setter Property="Foreground" Value="White" />
+                    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="ChoiceButton" TargetType="Button" BasedOn="{StaticResource ToolButton}">
+            <Setter Property="Margin" Value="0,0,2,6" />
+            <Setter Property="Padding" Value="7,6" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsActive}" Value="True">
+                    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                    <Setter Property="FontWeight" Value="SemiBold" />
+                    <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+                    <Setter Property="Background" Value="{StaticResource CardHoverBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <Style x:Key="SwatchButton" TargetType="Button">
             <Setter Property="Width" Value="27" />
             <Setter Property="Height" Value="34" />
@@ -205,209 +236,296 @@
                 <ColumnDefinition Width="460" />
             </Grid.ColumnDefinitions>
 
-            <Grid Grid.Column="0">
+            <Grid x:Name="LeftColumn" Grid.Column="0">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <StackPanel>
-                    <TextBlock Text="SCENES" Style="{StaticResource SectionTitle}" />
-                    <ItemsControl ItemsSource="{Binding Scenes}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <UniformGrid Columns="3" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="{x:Type vm:SceneTileViewModel}">
-                                <Grid>
-                                    <Button Style="{StaticResource LiveTile}" Command="{Binding SwitchCommand}" CommandParameter="{Binding Key}"
-                                            ToolTip="{Binding Description}">
-                                        <Grid>
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="*" />
-                                                <RowDefinition Height="Auto" />
-                                            </Grid.RowDefinitions>
-                                            <DockPanel>
-                                                <Border DockPanel.Dock="Right" Style="{StaticResource Badge}" ToolTip="{Binding HotkeyProblem}">
-                                                    <TextBlock Text="{Binding Hotkey}" FontSize="11" FontFamily="Cascadia Mono, Consolas" Foreground="{StaticResource MutedBrush}" />
-                                                </Border>
-                                                <TextBlock Style="{StaticResource Icon}" Text="{Binding Icon}" FontSize="26" HorizontalAlignment="Left" />
-                                            </DockPanel>
-                                            <StackPanel Grid.Row="1" Margin="0,10,0,0">
-                                                <TextBlock Text="{Binding DisplayName}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Text="{Binding Description}" Style="{StaticResource Muted}" FontSize="12" Margin="0,3,0,0" MaxHeight="34" TextTrimming="CharacterEllipsis" />
-                                            </StackPanel>
-                                            <!-- Bottom row; on tiles with a camera switch it keeps room for the switch on the right. -->
-                                            <DockPanel Grid.Row="2" LastChildFill="True">
-                                                <DockPanel.Style>
-                                                    <Style TargetType="DockPanel">
-                                                        <Setter Property="Margin" Value="0,8,0,0" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding HasCameraSwitch}" Value="True">
-                                                                <Setter Property="Margin" Value="0,8,100,0" />
-                                                                <Setter Property="MinHeight" Value="26" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </DockPanel.Style>
-                                                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center"
-                                                            Visibility="{Binding IsLive, Converter={StaticResource BoolToVisibility}}">
-                                                    <Ellipse Style="{StaticResource Dot}" Fill="{StaticResource LiveBrush}" />
-                                                    <TextBlock Text="LIVE" FontSize="11" FontWeight="Bold" Foreground="{StaticResource LiveBrush}" Margin="6,0,0,0" />
-                                                </StackPanel>
-                                                <DockPanel VerticalAlignment="Center" Margin="8,0,0,0" ToolTip="{Binding HotkeyProblem}"
-                                                           Visibility="{Binding HotkeyProblem, Converter={StaticResource NullToCollapsed}}">
-                                                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE7BA;" Foreground="{StaticResource WarnBrush}" FontSize="12"
-                                                               VerticalAlignment="Center" />
-                                                    <TextBlock Text="hotkey unavailable" FontSize="11" Foreground="{StaticResource WarnBrush}" Margin="4,0,0,0"
-                                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <!-- In a small window the cards scroll; the activity log gets what is left. -->
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" MaxHeight="{Binding ActualHeight, ElementName=LeftColumn}">
+                    <StackPanel>
+                        <TextBlock Text="SCENES" Style="{StaticResource SectionTitle}" />
+                        <ItemsControl ItemsSource="{Binding Scenes}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="3" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:SceneTileViewModel}">
+                                    <Grid>
+                                        <Button Style="{StaticResource LiveTile}" Command="{Binding SwitchCommand}" CommandParameter="{Binding Key}"
+                                                ToolTip="{Binding Description}">
+                                            <Grid>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="*" />
+                                                    <RowDefinition Height="Auto" />
+                                                </Grid.RowDefinitions>
+                                                <DockPanel>
+                                                    <Border DockPanel.Dock="Right" Style="{StaticResource Badge}" ToolTip="{Binding HotkeyProblem}">
+                                                        <TextBlock Text="{Binding Hotkey}" FontSize="11" FontFamily="Cascadia Mono, Consolas" Foreground="{StaticResource MutedBrush}" />
+                                                    </Border>
+                                                    <TextBlock Style="{StaticResource Icon}" Text="{Binding Icon}" FontSize="26" HorizontalAlignment="Left" />
                                                 </DockPanel>
-                                            </DockPanel>
-                                        </Grid>
-                                    </Button>
+                                                <StackPanel Grid.Row="1" Margin="0,10,0,0">
+                                                    <TextBlock Text="{Binding DisplayName}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding Description}" Style="{StaticResource Muted}" FontSize="12" Margin="0,3,0,0" MaxHeight="34" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                                <!-- Bottom row; on tiles with a camera switch it keeps room for the switch on the right. -->
+                                                <DockPanel Grid.Row="2" LastChildFill="True">
+                                                    <DockPanel.Style>
+                                                        <Style TargetType="DockPanel">
+                                                            <Setter Property="Margin" Value="0,8,0,0" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding HasCameraSwitch}" Value="True">
+                                                                    <Setter Property="Margin" Value="0,8,100,0" />
+                                                                    <Setter Property="MinHeight" Value="26" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </DockPanel.Style>
+                                                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center"
+                                                                Visibility="{Binding IsLive, Converter={StaticResource BoolToVisibility}}">
+                                                        <Ellipse Style="{StaticResource Dot}" Fill="{StaticResource LiveBrush}" />
+                                                        <TextBlock Text="LIVE" FontSize="11" FontWeight="Bold" Foreground="{StaticResource LiveBrush}" Margin="6,0,0,0" />
+                                                    </StackPanel>
+                                                    <DockPanel VerticalAlignment="Center" Margin="8,0,0,0" ToolTip="{Binding HotkeyProblem}"
+                                                               Visibility="{Binding HotkeyProblem, Converter={StaticResource NullToCollapsed}}">
+                                                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE7BA;" Foreground="{StaticResource WarnBrush}" FontSize="12"
+                                                                   VerticalAlignment="Center" />
+                                                        <TextBlock Text="hotkey unavailable" FontSize="11" Foreground="{StaticResource WarnBrush}" Margin="4,0,0,0"
+                                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                    </DockPanel>
+                                                </DockPanel>
+                                            </Grid>
+                                        </Button>
 
-                                    <!-- Camera switch: lies on top of the tile, not inside it, so clicking it never switches the scene. -->
-                                    <Button HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,22,20"
-                                            Command="{Binding CameraCommand}" CommandParameter="{Binding Key}" ToolTip="{Binding CameraToolTip}"
-                                            Visibility="{Binding HasCameraSwitch, Converter={StaticResource BoolToVisibility}}"
-                                            AutomationProperties.Name="{Binding CameraText}">
-                                        <Button.Style>
-                                            <Style TargetType="Button" BasedOn="{StaticResource ToolButton}">
-                                                <Setter Property="Margin" Value="0" />
-                                                <Setter Property="Padding" Value="8,2" />
-                                                <Setter Property="MinHeight" Value="26" />
-                                                <Setter Property="MinWidth" Value="0" />
-                                                <Setter Property="FontSize" Value="11" />
-                                                <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding CameraOn}" Value="True">
-                                                        <Setter Property="Background" Value="{StaticResource AccentBrush}" />
-                                                        <Setter Property="Foreground" Value="White" />
-                                                        <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Button.Style>
+                                        <!-- Camera switch: lies on top of the tile, not inside it, so clicking it never switches the scene. -->
+                                        <Button HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,22,20"
+                                                Command="{Binding CameraCommand}" CommandParameter="{Binding Key}" ToolTip="{Binding CameraToolTip}"
+                                                Visibility="{Binding HasCameraSwitch, Converter={StaticResource BoolToVisibility}}"
+                                                AutomationProperties.Name="{Binding CameraText}">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource ToolButton}">
+                                                    <Setter Property="Margin" Value="0" />
+                                                    <Setter Property="Padding" Value="8,2" />
+                                                    <Setter Property="MinHeight" Value="26" />
+                                                    <Setter Property="MinWidth" Value="0" />
+                                                    <Setter Property="FontSize" Value="11" />
+                                                    <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding CameraOn}" Value="True">
+                                                            <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+                                                            <Setter Property="Foreground" Value="White" />
+                                                            <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Style="{StaticResource Icon}" Text="&#xE714;" FontSize="12" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding CameraText}" Margin="5,0,0,0" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!-- Teaching tools: they change only the students' picture, which the built-in engine draws. -->
+                        <Border Style="{StaticResource Card}" Margin="0,0,10,10" Padding="14,10,14,6" DataContext="{Binding Tools}"
+                                Visibility="{Binding DataContext.UsesObs, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource InverseBoolToVisibility}}">
+                            <StackPanel>
+                                <TextBlock Text="TEACHING TOOLS" Style="{StaticResource SectionTitle}" />
+                                <WrapPanel>
+                                    <Button Command="{Binding ToggleZoomCommand}" ToolTip="{Binding ZoomToolTip}" Style="{StaticResource ToolToggle}" Tag="{Binding IsZoomed}"
+                                            AutomationProperties.Name="Zoom">
                                         <StackPanel Orientation="Horizontal">
-                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE714;" FontSize="12" VerticalAlignment="Center" />
-                                            <TextBlock Text="{Binding CameraText}" Margin="5,0,0,0" VerticalAlignment="Center" />
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE8A3;" FontSize="15" VerticalAlignment="Center" />
+                                            <TextBlock Text="Zoom" Margin="7,0,0,0" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </Button>
-                                </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                                    <ItemsControl ItemsSource="{Binding Levels}" VerticalAlignment="Center">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type vm:ToolChoice}">
+                                                <Button Style="{StaticResource ChoiceButton}" Content="{Binding Text}" Command="{Binding SelectCommand}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Border Style="{StaticResource InkSeparator}" />
+                                    <Button Command="{Binding TogglePointerCommand}" ToolTip="{Binding PointerToolTip}" Style="{StaticResource ToolToggle}" Tag="{Binding ShowPointer}"
+                                            AutomationProperties.Name="Mouse">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE8B0;" FontSize="15" VerticalAlignment="Center" />
+                                            <TextBlock Text="Mouse" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Command="{Binding ToggleSpotlightCommand}" ToolTip="{Binding SpotlightToolTip}" Style="{StaticResource ToolToggle}" Tag="{Binding Spotlight}"
+                                            AutomationProperties.Name="Spotlight">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xEA80;" FontSize="15" VerticalAlignment="Center" />
+                                            <TextBlock Text="Spotlight" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Command="{Binding ToggleKeysCommand}" ToolTip="{Binding KeysToolTip}" Style="{StaticResource ToolToggle}" Tag="{Binding ShowKeys}"
+                                            AutomationProperties.Name="Keys">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE765;" FontSize="15" VerticalAlignment="Center" />
+                                            <TextBlock Text="Keys" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Border Style="{StaticResource InkSeparator}" />
+                                    <Button Command="{Binding ToggleWhiteboardCommand}" ToolTip="{Binding WhiteboardToolTip}" Style="{StaticResource ToolToggle}" Tag="{Binding IsWhiteboard}"
+                                            AutomationProperties.Name="Whiteboard">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xEE56;" FontSize="15" VerticalAlignment="Center" />
+                                            <TextBlock Text="Whiteboard" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Border Style="{StaticResource InkSeparator}" />
+                                    <Button Command="{Binding ToggleBreakCommand}" ToolTip="{Binding BreakToolTip}" Style="{StaticResource ToolToggle}" Tag="{Binding IsBreak}"
+                                            AutomationProperties.Name="{Binding BreakText}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xEC32;" FontSize="15" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding BreakText}" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                    <ItemsControl ItemsSource="{Binding Breaks}" VerticalAlignment="Center">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type vm:ToolChoice}">
+                                                <Button Style="{StaticResource ChoiceButton}" Content="{Binding Text}" Command="{Binding SelectCommand}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </WrapPanel>
+                                <TextBlock Text="{Binding StatusText}" Style="{StaticResource Muted}" FontSize="12" Margin="2,0,0,4" />
+                            </StackPanel>
+                        </Border>
 
-                    <!-- Drawing: Teaching Studio's own pen. Students see the ink over the captured windows. -->
-                    <Border Style="{StaticResource Card}" Margin="0,0,10,14" Padding="14,10,14,6" DataContext="{Binding Ink}">
-                        <StackPanel>
-                            <TextBlock Text="DRAWING" Style="{StaticResource SectionTitle}" />
-                            <WrapPanel>
-                                <Button Style="{StaticResource PenToggle}" Command="{Binding ToggleDrawingCommand}" ToolTip="{Binding DrawToolTip}"
-                                        AutomationProperties.Name="{Binding DrawText}">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE76D;" FontSize="15" VerticalAlignment="Center" />
-                                        <TextBlock Text="{Binding DrawText}" Margin="8,0,0,0" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
+                        <!-- Drawing: Teaching Studio's own pen. Students see the ink over the captured windows. -->
+                        <Border Style="{StaticResource Card}" Margin="0,0,10,14" Padding="14,10,14,6" DataContext="{Binding Ink}">
+                            <StackPanel>
+                                <TextBlock Text="DRAWING" Style="{StaticResource SectionTitle}" />
+                                <WrapPanel>
+                                    <Button Style="{StaticResource PenToggle}" Command="{Binding ToggleDrawingCommand}" ToolTip="{Binding DrawToolTip}"
+                                            AutomationProperties.Name="{Binding DrawText}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE76D;" FontSize="15" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding DrawText}" Margin="8,0,0,0" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
 
-                                <Border Style="{StaticResource InkSeparator}" />
+                                    <Border Style="{StaticResource InkSeparator}" />
 
-                                <ItemsControl ItemsSource="{Binding Tools}" VerticalAlignment="Center">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <StackPanel Orientation="Horizontal" />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate DataType="{x:Type vm:InkToolOption}">
-                                            <Button Style="{StaticResource InkOptionButton}" Command="{Binding SelectCommand}" ToolTip="{Binding Name}"
-                                                    AutomationProperties.Name="{Binding Name}">
-                                                <TextBlock Style="{StaticResource Icon}" Text="{Binding Icon}" FontSize="15" />
-                                            </Button>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <Border Style="{StaticResource InkSeparator}" />
-                                <ItemsControl ItemsSource="{Binding Shapes}" VerticalAlignment="Center">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <StackPanel Orientation="Horizontal" />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate DataType="{x:Type vm:InkToolOption}">
-                                            <Button Style="{StaticResource InkOptionButton}" Command="{Binding SelectCommand}" ToolTip="{Binding Name}"
-                                                    AutomationProperties.Name="{Binding Name}">
-                                                <Path Data="{Binding Outline}" Width="16" Height="16" StrokeThickness="1.6"
-                                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                                      StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-                                            </Button>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                    <ItemsControl ItemsSource="{Binding Tools}" VerticalAlignment="Center">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type vm:InkToolOption}">
+                                                <Button Style="{StaticResource InkOptionButton}" Command="{Binding SelectCommand}" ToolTip="{Binding Name}"
+                                                        AutomationProperties.Name="{Binding Name}">
+                                                    <TextBlock Style="{StaticResource Icon}" Text="{Binding Icon}" FontSize="15" />
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Border Style="{StaticResource InkSeparator}" />
+                                    <ItemsControl ItemsSource="{Binding Shapes}" VerticalAlignment="Center">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type vm:InkToolOption}">
+                                                <Button Style="{StaticResource InkOptionButton}" Command="{Binding SelectCommand}" ToolTip="{Binding Name}"
+                                                        AutomationProperties.Name="{Binding Name}">
+                                                    <Path Data="{Binding Outline}" Width="16" Height="16" StrokeThickness="1.6"
+                                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                          StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
 
-                                <Border Style="{StaticResource InkSeparator}" />
+                                    <Border Style="{StaticResource InkSeparator}" />
 
-                                <ItemsControl ItemsSource="{Binding Colors}" VerticalAlignment="Center">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <StackPanel Orientation="Horizontal" />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate DataType="{x:Type vm:InkColorOption}">
-                                            <Button Style="{StaticResource SwatchButton}" Command="{Binding SelectCommand}" ToolTip="{Binding Name}"
-                                                    AutomationProperties.Name="{Binding Name}" />
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                    <ItemsControl ItemsSource="{Binding Colors}" VerticalAlignment="Center">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type vm:InkColorOption}">
+                                                <Button Style="{StaticResource SwatchButton}" Command="{Binding SelectCommand}" ToolTip="{Binding Name}"
+                                                        AutomationProperties.Name="{Binding Name}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
 
-                                <Border Style="{StaticResource InkSeparator}" />
+                                    <Border Style="{StaticResource InkSeparator}" />
 
-                                <ItemsControl ItemsSource="{Binding SizeOptions}" VerticalAlignment="Center">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <StackPanel Orientation="Horizontal" />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate DataType="{x:Type vm:InkSizeOption}">
-                                            <Button Style="{StaticResource InkOptionButton}" Command="{Binding SelectCommand}" ToolTip="{Binding Name}"
-                                                    AutomationProperties.Name="{Binding Name}" MinWidth="38">
-                                                <Ellipse Width="{Binding Dot}" Height="{Binding Dot}"
-                                                         Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                                            </Button>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                    <ItemsControl ItemsSource="{Binding SizeOptions}" VerticalAlignment="Center">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type vm:InkSizeOption}">
+                                                <Button Style="{StaticResource InkOptionButton}" Command="{Binding SelectCommand}" ToolTip="{Binding Name}"
+                                                        AutomationProperties.Name="{Binding Name}" MinWidth="38">
+                                                    <Ellipse Width="{Binding Dot}" Height="{Binding Dot}"
+                                                             Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
 
-                                <Border Style="{StaticResource InkSeparator}" />
+                                    <Border Style="{StaticResource InkSeparator}" />
 
-                                <Button Style="{StaticResource InkActionButton}" Command="{Binding UndoCommand}" ToolTip="Undo (Ctrl+Z while the pen is on)"
-                                        AutomationProperties.Name="Undo">
-                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE7A7;" FontSize="15" />
-                                </Button>
-                                <Button Style="{StaticResource InkActionButton}" Command="{Binding RedoCommand}" ToolTip="Redo (Ctrl+Y while the pen is on)"
-                                        AutomationProperties.Name="Redo">
-                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE7A6;" FontSize="15" />
-                                </Button>
-                                <Button Style="{StaticResource InkActionButton}" Command="{Binding ClearCommand}" ToolTip="{Binding ClearToolTip}"
-                                        AutomationProperties.Name="Clear all ink">
-                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE74D;" FontSize="15" />
-                                </Button>
-                                <Button Style="{StaticResource InkActionButton}" Command="{Binding ToggleInkVisibleCommand}"
-                                        ToolTip="{Binding VisibilityToolTip}" AutomationProperties.Name="{Binding VisibilityText}">
-                                    <TextBlock Style="{StaticResource Icon}" Text="{Binding VisibilityIcon}" FontSize="15" />
-                                </Button>
-                            </WrapPanel>
-                            <TextBlock Text="{Binding StatusText}" Style="{StaticResource Muted}" FontSize="12" Margin="2,0,0,4" />
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
+                                    <Button Style="{StaticResource ToolToggle}" Tag="{Binding Fades}" Command="{Binding ToggleFadeCommand}" ToolTip="{Binding FadeToolTip}"
+                                            Padding="10,6" AutomationProperties.Name="Disappearing ink">
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE916;" FontSize="15" />
+                                    </Button>
+                                    <Button Style="{StaticResource InkActionButton}" Command="{Binding UndoCommand}" ToolTip="Undo (Ctrl+Z while the pen is on)"
+                                            AutomationProperties.Name="Undo">
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE7A7;" FontSize="15" />
+                                    </Button>
+                                    <Button Style="{StaticResource InkActionButton}" Command="{Binding RedoCommand}" ToolTip="Redo (Ctrl+Y while the pen is on)"
+                                            AutomationProperties.Name="Redo">
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE7A6;" FontSize="15" />
+                                    </Button>
+                                    <Button Style="{StaticResource InkActionButton}" Command="{Binding ClearCommand}" ToolTip="{Binding ClearToolTip}"
+                                            AutomationProperties.Name="Clear all ink">
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE74D;" FontSize="15" />
+                                    </Button>
+                                    <Button Style="{StaticResource InkActionButton}" Command="{Binding ToggleInkVisibleCommand}"
+                                            ToolTip="{Binding VisibilityToolTip}" AutomationProperties.Name="{Binding VisibilityText}">
+                                        <TextBlock Style="{StaticResource Icon}" Text="{Binding VisibilityIcon}" FontSize="15" />
+                                    </Button>
+                                </WrapPanel>
+                                <TextBlock Text="{Binding StatusText}" Style="{StaticResource Muted}" FontSize="12" Margin="2,0,0,4" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
 
                 <!-- Activity log -->
                 <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,4,10,0" Padding="16,12">

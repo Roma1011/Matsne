@@ -80,6 +80,12 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         _compositor = new StageCompositor(_studio, _inkLayer);
         Ink = new InkToolbarViewModel(_studio, _inkLayer, RegisterPenHotkeys);
         Ink.ShapeSelectionChanged += () => RegisterPenHotkeys(Ink.IsDrawing);
+        Ink.TypingChanged += () => RegisterPenHotkeys(Ink.IsDrawing);
+        Tools = new TeachingToolsViewModel(_studio, _compositor, _inkLayer, Ink, Log)
+        {
+            IsOwnHotkey = gesture => _hotkeys.IsRegistered(gesture) || _penHotkeys.IsRegistered(gesture),
+        };
+        Tools.CoverChanged += UpdateLiveScene;
 
         BuildSceneTiles();
 
@@ -104,6 +110,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public ObservableCollection<LogEntry> LogEntries { get; } = [];
     /// <summary>The Drawing card: Teaching Studio's own pen.</summary>
     public InkToolbarViewModel Ink { get; }
+    /// <summary>The Teaching tools card: zoom, spotlight, whiteboard, break and the rest (built-in engine).</summary>
+    public TeachingToolsViewModel Tools { get; }
 
     public bool IsConnected => _studio.IsConnected;
     /// <summary>OBS builds the students' picture (otherwise Teaching Studio's own engine does).</summary>
@@ -190,6 +198,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         }
         _studio.StartBuiltIn();
         _compositor.Start();
+        Tools.Start();
         UpdateBuiltInStatus();
         UpdateStudioState();
         ApplyPreviewSetting();
@@ -207,6 +216,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             return;
         }
         _output?.Close();
+        Tools.Stop();
         _compositor.Stop();
         _studio.StopBuiltIn();
     }
@@ -216,6 +226,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         _connectTimer.Stop();
         _syncTimer.Stop();
         _previewTimer.Stop();
+        Tools.Stop();
+        Tools.Dispose();
         _compositor.Stop();
         _hotkeys.Dispose();
         _penHotkeys.Dispose();
@@ -328,6 +340,13 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
         Ink.DrawHotkey = RegisterGlobal(_studio.Config.DrawHotkey, "Pen hotkey", () => Ink.IsDrawing = !Ink.IsDrawing);
         Ink.ClearHotkey = RegisterGlobal(_studio.Config.ClearInkHotkey, "Clear-ink hotkey", Ink.Clear);
+
+        // With OBS the teaching tools are not there, so their keys stay with the other apps.
+        string Tool(string hotkey, string what, Action action) => UsesObs ? "" : RegisterGlobal(hotkey, what, action);
+        Tools.ZoomHotkey = Tool(_studio.Config.ZoomHotkey, "Zoom hotkey", () => Tools.IsZoomed = !Tools.IsZoomed);
+        Tools.SpotlightHotkey = Tool(_studio.Config.SpotlightHotkey, "Spotlight hotkey", () => Tools.Spotlight = !Tools.Spotlight);
+        Tools.WhiteboardHotkey = Tool(_studio.Config.WhiteboardHotkey, "Whiteboard hotkey", () => Tools.IsWhiteboard = !Tools.IsWhiteboard);
+        Tools.BreakHotkey = Tool(_studio.Config.BreakHotkey, "Break hotkey", () => Tools.IsBreak = !Tools.IsBreak);
     }
 
     /// <summary>Registers one global hotkey; returns it as shown to the user, or "" when it is unset or unavailable.</summary>
@@ -352,13 +371,15 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     /// While the pen is on: Esc lets go of a selected shape or turns the pen off, Ctrl+Z and Ctrl+Y undo and redo ink,
     /// and Delete removes the selected shape (taken only while a shape is selected, so it keeps reaching your editor
     /// otherwise). The pen never takes the keyboard focus, so without these the keys would reach the app under the pen
-    /// (Esc would end PowerPoint's slide show).
+    /// (Esc would end PowerPoint's slide show). While text is typed on the screen, only Esc is taken (it finishes the
+    /// text): the rest belongs to the text.
     /// </summary>
     private void RegisterPenHotkeys(bool penOn)
     {
         _penHotkeys.UnregisterAll();
         if (!penOn || _hotkeysSuspended) return;
-        var keys = new List<(string, Action)> { ("Escape", Ink.Escape), ("Ctrl+Z", Ink.Undo), ("Ctrl+Y", Ink.Redo) };
+        var keys = new List<(string, Action)> { ("Escape", Ink.Escape) };
+        if (!Ink.IsTyping) keys.AddRange([("Ctrl+Z", Ink.Undo), ("Ctrl+Y", Ink.Redo)]);
         if (Ink.HasSelectedShape) keys.Add(("Delete", Ink.DeleteSelectedShape));
         foreach (var (gesture, action) in keys)
         {
@@ -501,10 +522,12 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     private void UpdateLiveScene()
     {
-        var live = _studio.IsReady ? _studio.CurrentProgramScene : "";
+        // While the whiteboard or the break screen covers it, no scene is live for the students.
+        var live = Tools.CoverName is null && _studio.IsReady ? _studio.CurrentProgramScene : "";
         foreach (var tile in Scenes) tile.IsLive = !string.IsNullOrEmpty(live) && tile.ObsName == live;
         if (!UsesObs && _studio.Config.PreviewEnabled)
-            PreviewCaption = string.IsNullOrEmpty(live) ? "No scene is live" : $"What students see · {live}";
+            PreviewCaption = Tools.CoverName is { } cover ? $"What students see · {cover}"
+                : string.IsNullOrEmpty(live) ? "No scene is live" : $"What students see · {live}";
     }
 
     private void BuildSceneTiles()
@@ -520,7 +543,10 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private async Task SwitchSceneAsync(string key)
     {
         var scene = _studio.Config.FindScene(key);
+        var before = _studio.LiveScene;
         await _studio.SwitchSceneAsync(key);
+        // Choosing a scene shows it, also from the whiteboard or the break (after the switch: no glimpse of the old one).
+        Tools.ShowScene(changed: before?.Key != _studio.LiveScene?.Key);
         if (scene is not null) Log($"Live: {scene.ObsName}");
     }
 
