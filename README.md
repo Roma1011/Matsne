@@ -332,10 +332,10 @@ on the same spot of the slide or code.
 
 | Control | What it does |
 |---|---|
-| **Draw** (**Ctrl+Alt+F9**) | Turns the pen on and off. With the pen off, every click goes to your apps and the ink stays on screen. |
+| **Draw** (**Ctrl+Alt+F9**) | Turns the pen on and off. It always starts with the pen (or the highlighter, if you used that last), never with a shape. With the pen off, every click goes to your apps and the ink stays on screen. |
 | Pen, highlighter, eraser | The eraser removes each stroke it touches (shapes and text too). Choosing a tool, colour or size turns the pen on. |
 | Text | Click where the text should stand and type. See [Text](#text). |
-| Rectangle, ellipse, line, arrow | Drag to draw, as in Snipping Tool. Hold **Shift** for a square or circle, or to keep a line or arrow at 45° steps. See [Shapes](#shapes). |
+| Rectangle, ellipse, line, arrow | Switched on only by their own buttons; **Draw** goes back to the pen. Drag to draw, as in Snipping Tool. Hold **Shift** for a square or circle, or to keep a line or arrow at 45° steps. See [Shapes](#shapes). |
 | 10 colours, 3 sizes | Remembered between runs. The highlighter is four times as wide as the pen and see-through. |
 | Disappearing ink (clock) | What you draw goes away by itself 3 seconds after the last stroke, all of it together. Ctrl+Z does not bring it back. Text, and everything on the whiteboard, stays. |
 | Undo, redo | Also **Ctrl+Z** and **Ctrl+Y** while the pen is on. |

@@ -23,7 +23,7 @@
         <Style x:Key="PenToggle" TargetType="Button" BasedOn="{StaticResource ToolButton}">
             <Setter Property="Margin" Value="0,0,6,6" />
             <Style.Triggers>
-                <DataTrigger Binding="{Binding IsDrawing}" Value="True">
+                <DataTrigger Binding="{Binding IsFreehand}" Value="True">
                     <Setter Property="Background" Value="{StaticResource AccentBrush}" />
                     <Setter Property="Foreground" Value="White" />
                     <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
@@ -423,7 +423,8 @@
                                             AutomationProperties.Name="{Binding DrawText}">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Style="{StaticResource Icon}" Text="&#xE76D;" FontSize="15" VerticalAlignment="Center" />
-                                            <TextBlock Text="{Binding DrawText}" Margin="8,0,0,0" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                            <!-- Always the same word: a longer one would push the other buttons aside under the mouse. -->
+                                            <TextBlock Text="Draw" Margin="8,0,0,0" FontWeight="SemiBold" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </Button>
 

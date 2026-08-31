@@ -182,6 +182,7 @@ public sealed class InkSettings
     public string Color { get; set; } = "#FF3B30";
     /// <summary>Pen width in device-independent pixels; the highlighter is several times wider.</summary>
     public double Width { get; set; } = 5;
+    /// <summary>What Draw starts with: the pen or the highlighter. Shapes, text and the eraser are never remembered.</summary>
     public InkTool Tool { get; set; } = InkTool.Pen;
     /// <summary>What is drawn over a window disappears by itself a few seconds after the last stroke.</summary>
     public bool Fade { get; set; }

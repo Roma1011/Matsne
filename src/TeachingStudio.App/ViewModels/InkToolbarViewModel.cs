@@ -10,7 +10,11 @@ namespace TeachingStudio.App.ViewModels;
 
 /// <summary>
 /// The Drawing card under the scenes: pen on/off, tool, colour, size, undo/redo and clear for Teaching Studio's own
-/// drawing layer (<see cref="InkOverlayWindow"/>). The choice of tool, colour and size is remembered in studio.json.
+/// drawing layer (<see cref="InkOverlayWindow"/>). Colour, size and pen or highlighter are remembered in studio.json.
+/// <para>
+/// One thing is on at a time. Draw is for drawing freehand: it always starts with the pen (or the highlighter, when
+/// that was the last one), never with the shape, text or eraser used before. Those are switched on by their own buttons.
+/// </para>
 /// </summary>
 public sealed class InkToolbarViewModel : ObservableObject
 {
@@ -25,11 +29,13 @@ public sealed class InkToolbarViewModel : ObservableObject
     private readonly StudioController _studio;
     private readonly InkOverlayWindow _layer;
     private readonly Action<bool> _drawingChanged;
+    /// <summary>The tool in use now; while drawing is off, the one Draw starts with.</summary>
+    private InkTool _tool;
     /// <summary>
-    /// The text tool is on. It is not remembered: over the windows it is for one text, then the tool before it
-    /// returns. Otherwise a later click, into a password box for example, would open a new text that students read.
+    /// The tool that returns after a text. Over the windows the text tool is for one text: otherwise a later click,
+    /// into a password box for example, would open a new text that students read.
     /// </summary>
-    private bool _text;
+    private InkTool _beforeText;
     private string _drawHotkey = "";
     private string _clearHotkey = "";
 
@@ -68,7 +74,11 @@ public sealed class InkToolbarViewModel : ObservableObject
         foreach (var (name, width, dot) in Sizes)
             SizeOptions.Add(new InkSizeOption(name, width, dot, new RelayCommand(() => SelectSize(width))));
 
-        ToggleDrawingCommand = new RelayCommand(() => IsDrawing = !IsDrawing);
+        ToggleDrawingCommand = new RelayCommand(() =>
+        {
+            if (IsFreehand) IsDrawing = false;
+            else SelectTool(Freehand); // also from a shape or text back to the pen
+        });
         UndoCommand = new RelayCommand(Undo, () => _layer.CanUndo);
         RedoCommand = new RelayCommand(Redo, () => _layer.CanRedo);
         ClearCommand = new RelayCommand(Clear, () => _layer.HasInk);
@@ -88,6 +98,7 @@ public sealed class InkToolbarViewModel : ObservableObject
         };
         ToggleFadeCommand = new RelayCommand(() => Fades = !Fades);
         _layer.Fades = ink.Fade;
+        _tool = _beforeText = Freehand;
         Apply(save: false);
     }
 
@@ -118,14 +129,17 @@ public sealed class InkToolbarViewModel : ObservableObject
         }
     }
 
-    /// <summary>The tool in use now.</summary>
-    private InkTool Tool => _text ? InkTool.Text : _studio.Config.Ink.Tool;
+    /// <summary>What Draw starts with. (Settings of earlier versions may name a shape here.)</summary>
+    private InkTool Freehand => _studio.Config.Ink.Tool == InkTool.Highlighter ? InkTool.Highlighter : InkTool.Pen;
+
+    /// <summary>Drawing by hand is on (the Draw button is lit), not a shape or text.</summary>
+    public bool IsFreehand => IsDrawing && _tool is InkTool.Pen or InkTool.Highlighter or InkTool.Eraser;
 
     /// <summary>From text back to the tool before it.</summary>
     public void LeaveText()
     {
-        if (!_text) return;
-        _text = false;
+        if (_tool != InkTool.Text) return;
+        _tool = _beforeText;
         Apply(save: false);
     }
 
@@ -139,11 +153,10 @@ public sealed class InkToolbarViewModel : ObservableObject
         {
             if (_layer.IsDrawing == value) return;
             _layer.IsDrawing = value;
-            if (!value) LeaveText();
+            if (!value) _tool = Freehand; // the next time starts with the pen again
+            Apply(save: false);
             OnPropertyChanged();
             OnPropertyChanged(nameof(IsInkVisible));
-            OnPropertyChanged(nameof(DrawText));
-            OnPropertyChanged(nameof(StatusText));
             _drawingChanged(value);
         }
     }
@@ -162,7 +175,7 @@ public sealed class InkToolbarViewModel : ObservableObject
         }
     }
 
-    public string DrawText => IsDrawing ? "Drawing" : "Draw";
+    public string DrawText => IsFreehand ? "Drawing" : "Draw";
     public string VisibilityText => IsInkVisible ? "Hide ink" : "Show ink";
     public string VisibilityToolTip => IsInkVisible
         ? "Hide ink: the ink disappears for you and the students, but is kept. Click again to show it."
@@ -192,12 +205,12 @@ public sealed class InkToolbarViewModel : ObservableObject
     public string StatusText =>
         _layer.IsTyping
             ? "Type your text. Esc or a click elsewhere finishes it; Enter starts a new line."
-            : IsDrawing && Tool == InkTool.Text
+            : IsDrawing && _tool == InkTool.Text
             ? "Text on — click where the text should stand and type. Click a text to change it, drag it to move it · Esc: pen off."
-            : IsDrawing && Fades && Tool != InkTool.Eraser
+            : IsDrawing && Fades && _tool != InkTool.Eraser
             ? "Pen on, disappearing ink — what you draw goes away 3 seconds after the last stroke. Esc: pen off."
-            : IsDrawing && InkOverlayWindow.IsShapeTool(_studio.Config.Ink.Tool)
-            ? "Shapes on — drag to draw (Shift: square, circle, 45°). Drag a selected shape to move it, its handles to resize it. Delete removes it · Esc lets go, then turns the pen off · Ctrl+Z: undo."
+            : IsDrawing && InkOverlayWindow.IsShapeTool(_tool)
+            ? "Shapes on — drag to draw (Shift: square, circle, 45°); Draw goes back to the pen. Drag a selected shape to move it, its handles to resize it. Delete removes it · Esc lets go, then turns the pen off · Ctrl+Z: undo."
             : IsDrawing
             ? "Pen on — draw anywhere on screen. Esc: pen off · Ctrl+Z: undo · Ctrl+Y: redo. Teaching Studio and the taskbar stay clickable."
             : !IsInkVisible
@@ -230,18 +243,17 @@ public sealed class InkToolbarViewModel : ObservableObject
 
     private void SelectTool(InkTool tool)
     {
-        _text = tool == InkTool.Text;
-        if (!_text) _studio.Config.Ink.Tool = tool;
-        else if (_studio.Config.Ink.Tool is InkTool.Eraser or InkTool.Text) _studio.Config.Ink.Tool = InkTool.Pen; // what follows the text
+        if (tool == InkTool.Text && _tool != InkTool.Text) _beforeText = _tool == InkTool.Eraser ? Freehand : _tool;
+        _tool = tool;
+        if (tool is InkTool.Pen or InkTool.Highlighter) _studio.Config.Ink.Tool = tool;
         Apply(save: true);
         IsDrawing = true;
     }
 
     private void SelectColor(string hex)
     {
-        var ink = _studio.Config.Ink;
-        ink.Color = hex;
-        if (Tool == InkTool.Eraser) ink.Tool = InkTool.Pen;
+        _studio.Config.Ink.Color = hex;
+        if (_tool == InkTool.Eraser) _tool = Freehand;
         Apply(save: true);
         IsDrawing = true;
     }
@@ -249,7 +261,7 @@ public sealed class InkToolbarViewModel : ObservableObject
     private void SelectSize(double width)
     {
         _studio.Config.Ink.Width = width;
-        if (Tool == InkTool.Eraser) _studio.Config.Ink.Tool = InkTool.Pen;
+        if (_tool == InkTool.Eraser) _tool = Freehand;
         Apply(save: true);
         IsDrawing = true;
     }
@@ -257,8 +269,11 @@ public sealed class InkToolbarViewModel : ObservableObject
     private void Apply(bool save)
     {
         var ink = _studio.Config.Ink;
-        _layer.SetPen(Tool, (Color)ColorConverter.ConvertFromString(ink.Color), ink.Width);
-        foreach (var t in Tools.Concat(Shapes)) t.IsActive = t.Tool == Tool;
+        _layer.SetPen(_tool, (Color)ColorConverter.ConvertFromString(ink.Color), ink.Width);
+        // Only what is on is lit: no tool while drawing is off.
+        foreach (var t in Tools.Concat(Shapes)) t.IsActive = IsDrawing && t.Tool == _tool;
+        OnPropertyChanged(nameof(IsFreehand));
+        OnPropertyChanged(nameof(DrawText));
         OnPropertyChanged(nameof(StatusText));
         foreach (var c in Colors) c.IsActive = c.Hex.Equals(ink.Color, StringComparison.OrdinalIgnoreCase);
         foreach (var s in SizeOptions) s.IsActive = s.Width == ink.Width;
