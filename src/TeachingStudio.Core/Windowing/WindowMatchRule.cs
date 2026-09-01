@@ -128,7 +128,11 @@ public sealed class WindowMatchRule
 /// <summary>Builds the window identifier string OBS's window_capture source stores ("title:class:exe").</summary>
 public static class ObsWindowString
 {
-    public static string For(WindowInfo w) => $"{Encode(w.Title)}:{Encode(w.ClassName)}:{Encode(w.ExeName)}";
+    /// <summary>OBS lists a Windows app (Calculator) by the app's own window inside the frame.</summary>
+    private const string AppWindowClass = "Windows.UI.Core.CoreWindow";
+
+    public static string For(WindowInfo w) =>
+        $"{Encode(w.Title)}:{Encode(w.ClassName == WindowEnumerator.AppFrameClass ? AppWindowClass : w.ClassName)}:{Encode(w.ExeName)}";
 
     // OBS escapes '#' as "#22" and ':' as "#3A" (see win-capture/window-helpers.c).
     private static string Encode(string value) => value.Replace("#", "#22").Replace(":", "#3A");

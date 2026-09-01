@@ -204,6 +204,12 @@ public static class WindowGeometry
     public static bool ExcludeFromCapture(IntPtr hWnd, bool exclude = true) =>
         Native.SetWindowDisplayAffinity(hWnd, exclude ? Native.WDA_EXCLUDEFROMCAPTURE : Native.WDA_NONE);
 
+    /// <summary>Asks a minimized window to come back (maximized, if it was); returns whether it was minimized. Does not wait for it.</summary>
+    public static bool StartRestoring(IntPtr hWnd) => Native.IsIconic(hWnd) && Native.ShowWindowAsync(hWnd, Native.SW_RESTORE);
+
+    /// <summary>The program keeps this window out of every capture, so students would see black.</summary>
+    public static bool HidesFromCapture(IntPtr hWnd) => Native.GetWindowDisplayAffinity(hWnd, out var affinity) && affinity != Native.WDA_NONE;
+
     public static void BringToFront(IntPtr hWnd)
     {
         if (Native.IsIconic(hWnd)) Native.ShowWindow(hWnd, Native.SW_RESTORE);

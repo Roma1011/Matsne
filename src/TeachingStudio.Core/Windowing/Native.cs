@@ -49,6 +49,7 @@ internal static partial class Native
     public static readonly IntPtr HWND_BOTTOM = 1;
     public const uint MONITOR_DEFAULTTONEAREST = 2;
     public const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+    public const uint STILL_ACTIVE = 259;
     public const uint WDA_NONE = 0, WDA_EXCLUDEFROMCAPTURE = 0x11;
 
     [LibraryImport("user32.dll")]
@@ -116,6 +117,11 @@ internal static partial class Native
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool ShowWindow(IntPtr hWnd, int cmd);
 
+    /// <summary>Like ShowWindow, but does not wait for a program that does not respond.</summary>
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool ShowWindowAsync(IntPtr hWnd, int cmd);
+
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool SetForegroundWindow(IntPtr hWnd);
@@ -138,6 +144,10 @@ internal static partial class Native
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool SetWindowDisplayAffinity(IntPtr hWnd, uint affinity);
 
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetWindowDisplayAffinity(IntPtr hWnd, out uint affinity);
+
     [LibraryImport("dwmapi.dll")]
     public static partial int DwmGetWindowAttribute(IntPtr hWnd, int attribute, out int value, int size);
 
@@ -154,6 +164,10 @@ internal static partial class Native
     [LibraryImport("kernel32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool GetProcessTimes(IntPtr process, out long creation, out long exit, out long kernel, out long user);
+
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetExitCodeProcess(IntPtr process, out uint code);
 
     [LibraryImport("ntdll.dll")]
     public static partial int NtQueryInformationProcess(IntPtr process, int infoClass, IntPtr buffer, int length, out int returnLength);
