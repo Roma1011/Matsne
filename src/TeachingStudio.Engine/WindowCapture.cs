@@ -28,6 +28,13 @@ public sealed unsafe class WindowCapture : IDisposable
 
     /// <summary>A window that is not on air is read back at most this often.</summary>
     private const long IdleReadMilliseconds = 1000;
+    /// <summary>
+    /// After the window changed its size, Windows sends a picture of the new size only when the program paints again,
+    /// which a still window may never do. After this time without one, a fresh picture is fetched.
+    /// </summary>
+    private const long FreshPictureMilliseconds = 100;
+    /// <summary>A picture that still does not have the window's size after so many attempts is taken as it is.</summary>
+    private const int FreshPictureAttempts = 3;
 
     private readonly Thread _thread;
     private volatile bool _stop;
@@ -103,40 +110,10 @@ public sealed unsafe class WindowCapture : IDisposable
         try
         {
             winrtDevice = D3D11.ToWinRTDevice(device);
+            OpenSession(winrtDevice, out item, out pool, out session, out var poolSize);
 
-            var interop = WinRT.GetFactory("Windows.Graphics.Capture.GraphicsCaptureItem", IID_IGraphicsCaptureItemInterop);
-            try
-            {
-                var iid = IID_IGraphicsCaptureItem;
-                Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, Guid*, IntPtr*, int>)Com.Vtbl(interop)[3])(interop, Window, &iid, &item),
-                    "Capturing this window");
-            }
-            finally
-            {
-                Marshal.Release(interop);
-            }
-
-            SizeInt32 size;
-            Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, SizeInt32*, int>)Com.Vtbl(item)[7])(item, &size), "Reading the window size");
-
-            var statics = WinRT.GetFactory("Windows.Graphics.Capture.Direct3D11CaptureFramePool", IID_IDirect3D11CaptureFramePoolStatics2);
-            try
-            {
-                // CreateFreeThreaded: frames can be taken from this thread without a dispatcher.
-                Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, int, int, SizeInt32, IntPtr*, int>)Com.Vtbl(statics)[6])(
-                    statics, winrtDevice, (int)D3D11.FormatBgra8, 2, size, &pool), "Creating the frame pool");
-            }
-            finally
-            {
-                Marshal.Release(statics);
-            }
-
-            Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr*, int>)Com.Vtbl(pool)[10])(pool, item, &session), "Starting a capture session");
-            SetFlag(session, IID_IGraphicsCaptureSession2, ShowCursor); // IsCursorCaptureEnabled
-            SetFlag(session, IID_IGraphicsCaptureSession3, false);      // IsBorderRequired: no yellow frame on the teacher's screen
-            Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, int>)Com.Vtbl(session)[6])(session), "Starting the capture");
-
-            var poolSize = size;
+            long waitingSince = -1; // since when the picture does not have the window's size; -1: it does
+            var attempts = 0;
             var copyTimes = new Queue<double>();
             var watch = new Stopwatch();
             var clock = Stopwatch.StartNew();
@@ -158,6 +135,16 @@ public sealed unsafe class WindowCapture : IDisposable
                     return;
                 }
 
+                // A new session always begins with the window's picture as it is now. (A minimized window has none.)
+                if (frame == 0 && waitingSince >= 0 && clock.ElapsedMilliseconds - waitingSince >= FreshPictureMilliseconds && !IsIconic(Window))
+                {
+                    CloseSession(ref item, ref pool, ref session);
+                    OpenSession(winrtDevice, out item, out pool, out session, out poolSize);
+                    waitingSince = clock.ElapsedMilliseconds;
+                    attempts++;
+                    if (attempts > FreshPictureAttempts) waitingSince = -1;
+                }
+
                 if (frame != 0)
                 {
                     SizeInt32 content;
@@ -171,12 +158,21 @@ public sealed unsafe class WindowCapture : IDisposable
                         Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, Guid*, IntPtr*, int>)Com.Vtbl(access)[3])(access, &iid, &texture), "Reading the frame");
 
                         var desc = D3D11.GetDesc(texture);
+                        if (content.Width != poolSize.Width || content.Height != poolSize.Height) attempts = 0;
+                        // Not the window's picture: only its icon-sized frame (while it is minimized or restored) or a
+                        // corner of it (it grew, and this frame still has the old size). The picture before stays.
+                        var partial = IsIconic(Window) || IsMuchSmaller((int)desc.Width, (int)desc.Height, content.Width, content.Height)
+                            || (WindowSize(Window) is var (windowWidth, windowHeight) && IsMuchSmaller(content.Width, content.Height, windowWidth, windowHeight));
+                        var whole = !partial && content.Width == poolSize.Width && content.Height == poolSize.Height;
+                        waitingSince = whole || attempts > FreshPictureAttempts ? -1 : clock.ElapsedMilliseconds;
+                        if (whole) attempts = 0;
+
                         var width = (uint)Math.Min(content.Width, (int)desc.Width);
                         var height = (uint)Math.Min(content.Height, (int)desc.Height);
                         var box = (ClientAreaOnly ? ClientBox(Window, width, height) : null) ?? new Box { Right = width, Bottom = height, Back = 1 };
                         var w = box.Right - box.Left;
                         var h = box.Bottom - box.Top;
-                        if (w > 0 && h > 0)
+                        if (w > 0 && h > 0 && (!partial || waitingSince < 0))
                         {
                             // GPU to GPU: the newest client area, kept until it is read back.
                             if (latest == 0 || latestWidth != w || latestHeight != h)
@@ -250,18 +246,77 @@ public sealed unsafe class WindowCapture : IDisposable
         finally
         {
             timeEndPeriod(1);
-            Close(session);
-            Close(pool);
-            Com.Release(ref session);
-            Com.Release(ref pool);
+            CloseSession(ref item, ref pool, ref session);
             Com.Release(ref staging);
             Com.Release(ref latest);
-            Com.Release(ref item);
             Com.Release(ref winrtDevice);
             Com.Release(ref context);
             Com.Release(ref device);
         }
     }
+
+    private void OpenSession(IntPtr winrtDevice, out IntPtr item, out IntPtr pool, out IntPtr session, out SizeInt32 size)
+    {
+        IntPtr newItem = 0, newPool = 0, newSession = 0;
+        SizeInt32 newSize;
+        try
+        {
+            var interop = WinRT.GetFactory("Windows.Graphics.Capture.GraphicsCaptureItem", IID_IGraphicsCaptureItemInterop);
+            try
+            {
+                var iid = IID_IGraphicsCaptureItem;
+                Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, Guid*, IntPtr*, int>)Com.Vtbl(interop)[3])(interop, Window, &iid, &newItem),
+                    "Capturing this window");
+            }
+            finally
+            {
+                Marshal.Release(interop);
+            }
+
+            Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, SizeInt32*, int>)Com.Vtbl(newItem)[7])(newItem, &newSize), "Reading the window size");
+
+            var statics = WinRT.GetFactory("Windows.Graphics.Capture.Direct3D11CaptureFramePool", IID_IDirect3D11CaptureFramePoolStatics2);
+            try
+            {
+                // CreateFreeThreaded: frames can be taken from this thread without a dispatcher.
+                Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, int, int, SizeInt32, IntPtr*, int>)Com.Vtbl(statics)[6])(
+                    statics, winrtDevice, (int)D3D11.FormatBgra8, 2, newSize, &newPool), "Creating the frame pool");
+            }
+            finally
+            {
+                Marshal.Release(statics);
+            }
+
+            Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr*, int>)Com.Vtbl(newPool)[10])(newPool, newItem, &newSession), "Starting a capture session");
+            SetFlag(newSession, IID_IGraphicsCaptureSession2, ShowCursor); // IsCursorCaptureEnabled
+            SetFlag(newSession, IID_IGraphicsCaptureSession3, false);      // IsBorderRequired: no yellow frame on the teacher's screen
+            Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, int>)Com.Vtbl(newSession)[6])(newSession), "Starting the capture");
+        }
+        catch
+        {
+            CloseSession(ref newItem, ref newPool, ref newSession);
+            throw;
+        }
+        (item, pool, session, size) = (newItem, newPool, newSession, newSize);
+    }
+
+    private static void CloseSession(ref IntPtr item, ref IntPtr pool, ref IntPtr session)
+    {
+        Close(session);
+        Close(pool);
+        Com.Release(ref session);
+        Com.Release(ref pool);
+        Com.Release(ref item);
+    }
+
+    /// <summary>More than rounding or a step of resizing by hand: a tenth or more is missing.</summary>
+    private static bool IsMuchSmaller(int width, int height, int thanWidth, int thanHeight) => width * 10L < thanWidth * 9L || height * 10L < thanHeight * 9L;
+
+    /// <summary>The window's size on the screen without its invisible borders, as in the captured frames; null when unknown.</summary>
+    private static (int Width, int Height)? WindowSize(IntPtr window) =>
+        DwmGetWindowAttribute(window, 9 /* DWMWA_EXTENDED_FRAME_BOUNDS */, out var frame, Marshal.SizeOf<Rect>()) == 0
+            ? (frame.Right - frame.Left, frame.Bottom - frame.Top)
+            : null;
 
     /// <summary>The part of the captured frame that is the client area (OBS's "client area" option).</summary>
     private static Box? ClientBox(IntPtr window, uint width, uint height)
@@ -308,6 +363,7 @@ public sealed unsafe class WindowCapture : IDisposable
     }
 
     [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr hWnd);
+    [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hWnd);
     [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr hWnd, out Rect rect);
     [DllImport("user32.dll")] private static extern bool ClientToScreen(IntPtr hWnd, ref Point point);
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr hWnd, int attribute, out Rect value, int size);
