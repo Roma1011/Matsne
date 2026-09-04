@@ -32,7 +32,10 @@ public sealed class SettingsViewModel : ObservableObject
         BrowserPath = c.DemoBrowser.BrowserPath;
         StartUrl = c.DemoBrowser.StartUrl;
         AppMode = c.DemoBrowser.AppMode;
-        foreach (var scene in c.Scenes) Hotkeys.Add(new HotkeyBindingViewModel(scene));
+        foreach (var scene in c.Scenes)
+            Hotkeys.Add(scene.Key == StudioDefaults.ShareScene
+                ? new HotkeyBindingViewModel(scene.Key, "FREE SHARE (choose a window)", scene.Hotkey)
+                : new HotkeyBindingViewModel(scene));
         Hotkeys.Add(new HotkeyBindingViewModel(CameraHotkeyKey, "Camera on/off (live scene)", c.CameraHotkey ?? ""));
         Hotkeys.Add(new HotkeyBindingViewModel(DrawHotkeyKey, "Pen on/off", c.DrawHotkey ?? ""));
         Hotkeys.Add(new HotkeyBindingViewModel(ClearInkHotkeyKey, "Clear all ink", c.ClearInkHotkey ?? ""));

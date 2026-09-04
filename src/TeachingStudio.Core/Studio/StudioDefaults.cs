@@ -4,7 +4,7 @@ using TeachingStudio.Core.Windowing;
 namespace TeachingStudio.Core.Studio;
 
 /// <summary>
-/// The default studio: six teaching scenes on a 1920x1080 canvas, built from a small set of shared sources.
+/// The default studio: six teaching scenes and Free share on a 1920x1080 canvas, built from a small set of shared sources.
 /// All coordinates are canvas pixels.
 /// </summary>
 public static class StudioDefaults
@@ -15,6 +15,10 @@ public static class StudioDefaults
     public const string Database = "database";
     public const string Browser = "browser";
     public const string App = "app";
+    /// <summary>The window chosen with Free share. It follows no rule, only that one window until it closes.</summary>
+    public const string Share = "share";
+    /// <summary>The scene of Free share: one window picked while teaching. It has a button of its own instead of a tile.</summary>
+    public const string ShareScene = "share";
     public const string Camera = "camera";
     public const string Annotations = "annotations";
 
@@ -26,9 +30,9 @@ public static class StudioDefaults
     /// version 8 added the built-in engine, which builds the students' picture without OBS; version 9 removed the
     /// separate Presentation + Camera scene, which the camera switch of Presentation replaces;
     /// version 10 follows the panel, which no longer switches Live Coding's layout; version 11 added the teaching
-    /// tools (zoom, spotlight, whiteboard, break) and their hotkeys.
+    /// tools (zoom, spotlight, whiteboard, break) and their hotkeys; version 12 added Free share.
     /// </summary>
-    public const int CurrentVersion = 11;
+    public const int CurrentVersion = 12;
 
     /// <summary>Switches the camera corner of the live scene. Ctrl+Alt keeps F8 free for every other app.</summary>
     public const string CameraHotkey = "Ctrl+Alt+F8";
@@ -86,7 +90,7 @@ public static class StudioDefaults
     private const string CameraDescription = "Webcam. It is turned on only while a live scene shows it, and released otherwise.";
 
     /// <summary>Window sources the annotation layer is placed over, per scene (not the small slide inset).</summary>
-    private static readonly string[] AnnotatedSources = [Slides, Code, Database, Browser, App];
+    private static readonly string[] AnnotatedSources = [Slides, Code, Database, Browser, App, Share];
 
     public const string VariantCodeOnly = "Code only";
     public const string VariantCodeAndSlides = "Code + slides";
@@ -164,6 +168,7 @@ public static class StudioDefaults
                 Id = App, ObsName = "Full Screen App", Fallback = WindowFallback.ExactTitleOnly,
                 Description = "Any one application window you pick in Sources.",
             },
+            ShareSource(),
             new SourceDefinition
             {
                 Id = Camera, ObsName = "Camera", Kind = SourceKind.Camera, Mirror = true,
@@ -200,8 +205,19 @@ public static class StudioDefaults
             // Ctrl+Alt+F6 is the break screen. It belonged to Presentation + Camera until version 9; the scene after it kept its key.
             Scene("fullscreen", "FULL SCREEN DEMO", "Full Screen Demo", "\uE740", "Ctrl+Alt+F7",
                 "One selected application", Item(Background), Item(App)),
+            ShareSceneDefinition(),
         ],
     };
+
+    private static SourceDefinition ShareSource() => new()
+    {
+        Id = Share, ObsName = "Shared Window", Fallback = WindowFallback.ExactTitleOnly,
+        Description = "The window you chose with Free share on the main window. Teaching Studio forgets it when the window closes.",
+    };
+
+    /// <summary>No hotkey by default; with one, it opens the list of windows from any program.</summary>
+    private static SceneDefinition ShareSceneDefinition() =>
+        Scene(ShareScene, "FREE SHARE", "Free share", "\uE72D", "", "Any one window you choose", Item(Background), Item(Share));
 
     private static SceneItemDefinition Item(string sourceId) => new() { SourceId = sourceId, Box = Full };
 
@@ -309,8 +325,25 @@ public static class StudioDefaults
         if (config.Version < 10 && config.Scenes.FirstOrDefault(s => s.Description == OldCodingDescription) is { } coding)
             coding.Description = CodingDescription;
         if (config.Version < 11) DropTakenHotkeys(config);
+        if (config.Version < 12) AddShare(config);
         config.Version = CurrentVersion;
         return true;
+    }
+
+    /// <summary>Adds the source and the scene of Free share, with the camera corner where the other scenes have theirs.</summary>
+    private static void AddShare(StudioConfig config)
+    {
+        if (config.FindSource(Share) is null)
+        {
+            var app = config.Sources.FindIndex(s => s.Id == App);
+            config.Sources.Insert(app < 0 ? config.Sources.Count : app + 1, ShareSource());
+        }
+        if (config.FindScene(ShareScene) is not null) return;
+        var corner = config.Scenes.SelectMany(s => s.Items).FirstOrDefault(i => i.CameraCorner)?.Box;
+        var scene = ShareSceneDefinition();
+        AddAnnotationItems(scene);
+        if (config.FindSource(Camera) is { Kind: SourceKind.Camera }) AddCameraCorner(scene, corner ?? CameraCornerBox);
+        config.Scenes.Add(scene);
     }
 
     /// <summary>A hotkey the user already gave to something else stays there; the new tool starts without one.</summary>

@@ -110,6 +110,12 @@ public sealed class SourceStatusViewModel(string sourceId, ICommand fitCommand, 
         CanFit = status.Kind == SourceKind.Window && status.Window is not null && source?.Adapter != SourceAdapter.ScreenOverlay &&
                  status.State is SourceState.Live or SourceState.Warning;
         QualityHint = source is null ? null : ScaleHint(status, source, config, currentProgramScene);
+        // A small program such as Calculator is better enlarged for students than blown up on the teacher's screen.
+        if (status.SourceId == StudioDefaults.Share && QualityHint is { } hint && hint.StartsWith("Enlarged", StringComparison.Ordinal))
+        {
+            CanFit = false;
+            QualityHint = hint[..hint.IndexOf(" · ", StringComparison.Ordinal)] + " for students";
+        }
         CanBlur = status.Kind == SourceKind.Camera && status.State is SourceState.Live or SourceState.Warning;
         BlurOn = source?.BackgroundBlur == true;
         CanLaunch = status.SourceId == StudioDefaults.Browser && status.Window is null && source?.Enabled == true;

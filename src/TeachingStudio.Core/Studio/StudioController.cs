@@ -157,7 +157,8 @@ public sealed class StudioController : IAsyncDisposable
     private void PutOnAirLocally(SceneDefinition scene)
     {
         CurrentProgramScene = scene.ObsName;
-        if (Config.LiveScene != scene.Key)
+        // Free share is not remembered: the next start has no window to show there, so it shows the scene before it.
+        if (Config.LiveScene != scene.Key && scene.Key != StudioDefaults.ShareScene)
         {
             Config.LiveScene = scene.Key;
             Store.Save(Config);
@@ -328,12 +329,15 @@ public sealed class StudioController : IAsyncDisposable
     {
         var scene = Config.FindScene(sceneKey) ?? throw new InvalidOperationException($"Unknown scene '{sceneKey}'.");
         if (UsesObs) EnsureStudioActive();
+        if (scene.Key == StudioDefaults.ShareScene && !IsSharing)
+            throw new InvalidOperationException("No window is shared yet. Click Free share and choose one.");
         if (Config.PixelPerfectOnSwitch)
         {
             foreach (var item in scene.Items.Where(scene.IsItemVisible))
             {
                 var source = Config.FindSource(item.SourceId);
-                if (source is { Kind: SourceKind.Window } && source.Adapter != SourceAdapter.ScreenOverlay)
+                // A window shared with Free share keeps its size: Calculator is not made for 1920x1080.
+                if (source is { Kind: SourceKind.Window } && source.Adapter != SourceAdapter.ScreenOverlay && source.Id != StudioDefaults.Share)
                     await TryFitWindowAsync(source, item.Box);
             }
         }
@@ -343,6 +347,8 @@ public sealed class StudioController : IAsyncDisposable
     /// <summary>Puts a scene on air as it is (no window is resized).</summary>
     public async Task PutOnAirAsync(SceneDefinition scene)
     {
+        // Where Stop goes back to when Free share ends.
+        if (scene.Key == StudioDefaults.ShareScene && LiveScene is { } before && before.Key != scene.Key) _sceneBeforeShare = before.Key;
         if (UsesObs) await Api.SetCurrentProgramSceneAsync(scene.ObsName);
         else PutOnAirLocally(scene);
     }
@@ -522,11 +528,27 @@ public sealed class StudioController : IAsyncDisposable
 
     private async Task<SourceStatus> SyncWindowSourceAsync(SourceDefinition source, IReadOnlyList<WindowInfo> snapshot, bool force)
     {
-        if (source.Match.IsEmpty)
+        if (source.Id != StudioDefaults.Share && source.Match.IsEmpty)
             return Status(source, SourceState.Unassigned, "No window selected — choose one in Sources");
 
         if (!_bindings.TryGetValue(source.Id, out var binding))
             _bindings[source.Id] = binding = new Binding();
+
+        if (source.Id == StudioDefaults.Share)
+        {
+            if (FindShared() is null)
+            {
+                // OBS looks for a window by its title. Left there, it would show the next window that has the same one.
+                if (!binding.Initialized || binding.Handle != IntPtr.Zero)
+                    await Api.SetInputSettingsAsync(source.ObsName, StudioProvisioner.WindowCaptureSettings(source, "", source.Fallback));
+                binding.Initialized = true;
+                binding.Handle = IntPtr.Zero;
+                binding.Window = null;
+                binding.AppliedCrop = null;
+                return MissingShareStatus(source);
+            }
+            binding.Initialized = true;
+        }
 
         if (!binding.Initialized)
         {
@@ -543,7 +565,7 @@ public sealed class StudioController : IAsyncDisposable
             }
         }
 
-        var window = source.Match.FindBest(snapshot, binding.Handle, Windows);
+        var window = FindWindow(source, snapshot, binding.Handle);
         binding.Window = window;
         if (window is null)
             return Status(source, SourceState.Missing, source.Adapter != SourceAdapter.ScreenOverlay
@@ -646,7 +668,7 @@ public sealed class StudioController : IAsyncDisposable
                 : Status(source, SourceState.Warning,
                     $"{source.Match.Describe()}: the built-in engine shows only Teaching Studio's own pen (Drawing). Switch to OBS in Settings to use another drawing app.");
         }
-        if (source.Match.IsEmpty)
+        if (source.Id != StudioDefaults.Share && source.Match.IsEmpty)
         {
             Live.StopWindow(source.Id);
             return Status(source, SourceState.Unassigned, "No window selected — choose one in Sources");
@@ -654,14 +676,16 @@ public sealed class StudioController : IAsyncDisposable
 
         if (!_bindings.TryGetValue(source.Id, out var binding))
             _bindings[source.Id] = binding = new Binding { Initialized = true };
-        var window = source.Match.FindBest(snapshot, binding.Handle, Windows);
+        var window = FindWindow(source, snapshot, binding.Handle);
         binding.Window = window;
         if (window is null)
         {
             binding.Handle = IntPtr.Zero;
             binding.AppliedCrop = null;
             Live.StopWindow(source.Id);
-            return Status(source, SourceState.Missing, MissingWindowText(source, snapshot));
+            return source.Id == StudioDefaults.Share
+                ? MissingShareStatus(source)
+                : Status(source, SourceState.Missing, MissingWindowText(source, snapshot));
         }
         binding.Handle = window.Handle;
 
@@ -681,6 +705,123 @@ public sealed class StudioController : IAsyncDisposable
             CapturedWidth = Math.Max(0, window.ClientWidth - crop.Left - crop.Right),
             CapturedHeight = Math.Max(0, window.ClientHeight - crop.Top - crop.Bottom),
         };
+    }
+
+    /// <summary>The window a source shows now: the one its rule finds, or for Free share exactly the window that was chosen.</summary>
+    private WindowInfo? FindWindow(SourceDefinition source, IReadOnlyList<WindowInfo> snapshot, IntPtr bound) =>
+        source.Id == StudioDefaults.Share ? FindShared() : source.Match.FindBest(snapshot, bound, Windows);
+
+    // ------------------------------------------------------------------ Free share
+
+    private SharedWindow? _shared;
+    private string? _sceneBeforeShare;
+    /// <summary>How long students keep the scene before, while the first picture of a shared window is on its way.</summary>
+    private static readonly TimeSpan FirstPictureWait = TimeSpan.FromSeconds(1.5);
+    /// <summary>How long a minimized window may take to come back before it counts as not available.</summary>
+    private static readonly TimeSpan RestoreWait = TimeSpan.FromSeconds(3);
+
+    /// <summary>The window chosen with Free share, also after it was closed (see <see cref="SharedState"/>); null when none is.</summary>
+    public SharedWindow? Shared => _shared;
+
+    /// <summary>How the shared window was at the last look; null when none is shared.</summary>
+    public SharedWindowState? SharedState { get; private set; }
+
+    /// <summary>A window was chosen with Free share and is still open.</summary>
+    public bool IsSharing => _shared is not null && SharedState != SharedWindowState.Closed;
+
+    private WindowInfo? FindShared()
+    {
+        // Closed is for good: the same program opened again is another window.
+        if (_shared is not { } shared || SharedState == SharedWindowState.Closed) return null;
+        var (state, window) = Windows.Find(shared);
+        SharedState = state;
+        if (window is not null && window.Title != shared.Title) _shared = shared with { Title = window.Title };
+        return window;
+    }
+
+    private SourceStatus MissingShareStatus(SourceDefinition source)
+    {
+        if (_shared is not { } shared) return Status(source, SourceState.Unassigned, "No window is shared — click Free share to choose one");
+        return Status(source, SourceState.Missing, SharedState switch
+        {
+            SharedWindowState.VideoCall => "Not shown: that window is the video call now",
+            SharedWindowState.Hidden => $"“{shared.Title}” is not on the screen now",
+            _ => $"“{shared.Title}” was closed — choose another window with Free share",
+        });
+    }
+
+    /// <summary>
+    /// Shows students this one window and nothing else: it goes on air in the Free share scene. Only this window is
+    /// shown, never another one of the same program, and nothing when it closes. A minimized window is restored.
+    /// Students keep the scene before until the window's first picture is there; if it cannot be captured, that scene
+    /// (and the window shared before) stays.
+    /// </summary>
+    public async Task ShareWindowAsync(WindowInfo window)
+    {
+        var scene = Config.FindScene(StudioDefaults.ShareScene);
+        var source = Config.FindSource(StudioDefaults.Share);
+        if (scene is null || source is null) throw new InvalidOperationException("Free share is missing in studio.json. Restart Teaching Studio.");
+        if (UsesObs)
+        {
+            EnsureStudioActive();
+            if (!(await Api.GetSceneListAsync()).Scenes.Contains(scene.ObsName) ||
+                (await Api.GetInputListAsync()).All(i => i.Name != source.ObsName))
+                throw new InvalidOperationException($"OBS has no {scene.ObsName} scene yet. Click Set up studio once to add it.");
+        }
+
+        // Restoring takes a moment, and a suspended Windows app returns to its frame only then.
+        var until = DateTime.UtcNow + (WindowGeometry.StartRestoring(window.Handle) ? RestoreWait : TimeSpan.Zero);
+        SharedWindow? pinned;
+        while (true)
+        {
+            pinned = Windows.Pin(window.Handle);
+            if (pinned is not null && Windows.Find(pinned).State != SharedWindowState.Visible) pinned = null;
+            if (pinned is not null || DateTime.UtcNow >= until) break;
+            await Task.Delay(50);
+        }
+        // The list can be a moment old: the same handle must still be the same program's window.
+        if (pinned is null || (pinned.ProcessId != window.ProcessId && !window.IsMinimized))
+            throw new InvalidOperationException($"“{window.Title}” can't be shared: it was closed, or it shows a video call now. Choose another window.");
+        if (WindowGeometry.HidesFromCapture(window.Handle))
+            throw new InvalidOperationException($"“{window.Title}” hides itself from every screen capture, so students would see only black.");
+
+        var before = (_shared, SharedState);
+        if (!source.Enabled)
+        {
+            source.Enabled = true;
+            SaveConfig();
+        }
+        (_shared, SharedState) = (pinned, SharedWindowState.Visible);
+        await SyncAsync();
+        if (!UsesObs)
+        {
+            until = DateTime.UtcNow + FirstPictureWait;
+            while (Live.WindowOf(source.Id) is { Error: null } feed && feed.Frames.Sequence == 0 && DateTime.UtcNow < until) await Task.Delay(15);
+            if (Live.WindowOf(source.Id)?.Error is { } error)
+            {
+                (_shared, SharedState) = before;
+                await SyncAsync();
+                throw new InvalidOperationException($"“{window.Title}” can't be shared. {error}");
+            }
+        }
+        await PutOnAirAsync(scene);
+    }
+
+    /// <summary>
+    /// Forgets the shared window. If students see it, the scene that was on air before comes back first. Returns that
+    /// scene, or null when another scene is on air anyway.
+    /// </summary>
+    public async Task<SceneDefinition?> StopSharingAsync()
+    {
+        SceneDefinition? back = null;
+        if (LiveScene?.Key == StudioDefaults.ShareScene)
+        {
+            back = Config.FindScene(_sceneBeforeShare ?? "") ?? Config.Scenes.FirstOrDefault(s => s.Key != StudioDefaults.ShareScene);
+            if (back is not null) await PutOnAirAsync(back);
+        }
+        (_shared, SharedState) = (null, null);
+        await SyncAsync();
+        return back;
     }
 
     private string MissingWindowText(SourceDefinition source, IReadOnlyList<WindowInfo> snapshot) =>
@@ -747,7 +888,7 @@ public sealed class StudioController : IAsyncDisposable
     {
         await Task.Yield();
         var binding = _bindings.GetValueOrDefault(source.Id);
-        var window = source.Match.FindBest(Windows.GetWindows(), binding?.Handle ?? IntPtr.Zero, Windows);
+        var window = FindWindow(source, Windows.GetWindows(), binding?.Handle ?? IntPtr.Zero);
         if (window is null) return null;
 
         if (source.Adapter == SourceAdapter.PowerPointSlideShow)
@@ -778,6 +919,7 @@ public sealed class StudioController : IAsyncDisposable
     {
         var source = Config.FindSource(sourceId) ?? throw new InvalidOperationException("Unknown source.");
         if (source.Kind != SourceKind.Window) throw new InvalidOperationException("Only window sources can follow a window.");
+        if (source.Id == StudioDefaults.Share) throw new InvalidOperationException("Choose this window with Free share on the main window.");
         source.Match = WindowMatchRule.FromWindow(window, matchTitle);
         SaveConfig();
         _bindings[source.Id] = new Binding { Initialized = true, Handle = window.Handle };
@@ -829,7 +971,7 @@ public sealed class StudioController : IAsyncDisposable
             {
                 if (!inputs.Contains(source.ObsName))
                 {
-                    var window = source.Match.FindBest(Windows.GetWindows(), IntPtr.Zero, Windows);
+                    var window = FindWindow(source, Windows.GetWindows(), IntPtr.Zero);
                     item.ObsItemId = await Api.CreateInputAsync(scene.ObsName, source.ObsName, StudioProvisioner.InputKind(source),
                         StudioProvisioner.WindowCaptureSettings(source, window is null ? "" : ObsWindowString.For(window), source.Fallback), visible);
                     inputs.Add(source.ObsName);
@@ -909,6 +1051,7 @@ public sealed class StudioController : IAsyncDisposable
         {
             // Keep the scene slot so "Set up studio" can recreate it; just forget the window.
             source.Match = new WindowMatchRule();
+            if (sourceId == StudioDefaults.Share) (_shared, SharedState) = (null, null);
         }
         else
         {

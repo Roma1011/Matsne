@@ -265,7 +265,7 @@ public sealed class WelcomeStepViewModel(SetupGuideViewModel guide) : GuideStepV
         [
             new("\uE7F4", "OBS", "Teaching Studio drives OBS Studio, which builds the student picture."),
             new("\uE7F8", "Screens", "Choose the screen for the student output window that you share in Google Meet."),
-            new("\uE90F", "Studio", "Builds the six teaching scenes in OBS, in their own profile and scene collection."),
+            new("\uE90F", "Studio", "Builds the teaching scenes in OBS, in their own profile and scene collection."),
             new("\uE714", "Camera", "Pick your camera, look at yourself, mirror it if you like."),
             new("\uE930", "Ready", "How to share the student output, and the hotkeys."),
         ]
@@ -495,7 +495,7 @@ public sealed class StudioStepViewModel : GuideStepViewModel
     private string _stateText = "";
 
     public StudioStepViewModel(SetupGuideViewModel guide) : base(guide, "Studio", "Build the studio in OBS",
-        "Teaching Studio creates its own OBS profile (1920 × 1080, 30 FPS) and scene collection with the six teaching scenes. " +
+        "Teaching Studio creates its own OBS profile (1920 × 1080, 30 FPS) and scene collection with the teaching scenes. " +
         "Your own OBS profiles and scenes are not changed, and OBS's settings are backed up first.")
     {
         SetupCommand = new AsyncCommand(SetupAsync, Guide.OnError, () => Main.IsConnected && !_running);
@@ -777,6 +777,10 @@ public sealed class ReadyStepViewModel(SetupGuideViewModel guide) : GuideStepVie
         ? "Before each lecture: start OBS and Teaching Studio, open the student output, and share that window in Google Meet."
         : $"Before each lecture: start Teaching Studio, click Open student output, and in Google Meet share the window “{Views.StudentOutputWindow.WindowTitle}”.")
 {
+    /// <summary>The window to pick in Google Meet, by the title Meet lists it with.</summary>
+    public string ShareInMeet { get; } =
+        "Present now → A window → " + (guide.Main.UsesObs ? "Windowed Projector (Program)" : StudentOutputWindow.WindowTitle);
+
     public CheckItemViewModel ObsRow { get; } = new(guide.Main.UsesObs ? "OBS" : "Engine");
     public CheckItemViewModel StudioRow { get; } = new("Studio");
     public CheckItemViewModel ScreenRow { get; } = new("Student output window");
@@ -809,7 +813,7 @@ public sealed class ReadyStepViewModel(SetupGuideViewModel guide) : GuideStepVie
         if (!Main.UsesObs)
         {
             ObsRow.Update("Ready", "Built-in: Teaching Studio builds the students' view itself. OBS is not needed.");
-            StudioRow.Update("Ready", $"{config.Scenes.Count} scenes, switched with the hotkeys below.");
+            StudioRow.Update("Ready", $"{config.Scenes.Count(s => s.Key != StudioDefaults.ShareScene)} scenes, switched with the hotkeys below, and Free share for any other window.");
         }
         else
         {

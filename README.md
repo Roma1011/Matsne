@@ -1,7 +1,8 @@
 # Teaching Studio
 
 A control panel for teaching C#/.NET live on Google Meet.
-You switch between six teaching scenes with one click or a hotkey. Students only ever see one
+You switch between six teaching scenes with one click or a hotkey, or show any other single window with
+[Free share](#free-share-any-one-window). Students only ever see one
 1920×1080 picture, the **students' view**: never your desktop, notifications, other browser tabs or private windows.
 
 Since version 1.2 Teaching Studio builds that picture itself, with its **built-in engine**: no OBS needed.
@@ -147,6 +148,7 @@ window handle, so restarting the app does not break the scene:
 | Database Tool | SQL Server Management Studio or Azure Data Studio. |
 | Demo Browser | Only the browser started with **Launch** next to *Demo Browser* in the Sources list. It uses its own clean profile, so your personal browser and the Meet tab can never appear. |
 | Full Screen App | Nothing until you pick a window (Sources → choose a window → **Use selected window**). |
+| Shared Window | Exactly the window chosen with [Free share](#free-share-any-one-window), until it closes. |
 | Camera | The camera chosen in **Sources → Camera → Device**. If it isn't connected when the camera is switched on, the first connected camera is used and the Camera row says so. |
 
 To point a source at a specific window: select the source, pick the window in **Window to capture**,
@@ -154,7 +156,7 @@ and click **Use selected window**. Tick **Also require this exact window title**
 document or project.
 
 The window list never offers OBS, Teaching Studio, the desktop, the taskbar or Google Meet. That rules
-out recursive capture.
+out recursive capture. Apps from the Microsoft Store and Windows' own apps (Calculator, Photos…) are in it since version 1.4.
 
 The **Add window source** tab creates extra sources, such as a terminal or Postman, and places them in
 the scenes you choose. On the **Sources** tab you can rename, enable or disable, crop, move or resize
@@ -186,6 +188,8 @@ To end the class, stop presenting in Meet first, then close the output window.
 ---
 
 ## The six scenes
+
+(For any other program, use [Free share](#free-share-any-one-window) under the tiles.)
 
 | # | Scene | Hotkey | Layout on the 1920×1080 canvas |
 |---|---|---|---|
@@ -220,6 +224,33 @@ DATABASE and off in LIVE CODING.
 - Move or resize the corner per scene in **Sources → Camera** (rows marked *corner*).
 - No new **Set up studio** is needed: the first time you switch a scene's camera on, Teaching Studio adds the
   corner to that scene (with the OBS engine, in OBS, after backing up OBS's settings once).
+
+### Free share: any one window
+
+The wide **Free share** button under the scene tiles shows students any single window, for example Calculator:
+
+1. Click **Free share**. A list of all open windows appears, each with a small picture. Windows you open or close
+   while it is open appear and disappear by themselves.
+2. Click the window, then **Share this window** (or double-click it). The window comes to the front on your screen, and
+   students see it and nothing else: centred, as large as fits, on the dark background.
+3. **Stop** takes students back to the scene they saw before. A scene tile or hotkey works at any time too; the window
+   then stays at hand, and **Show again** brings it back with one click.
+
+Good to know:
+
+- **Only that window is shown.** Another window of the same program, opened before or after, is never shown instead.
+  A dialog or menu that the program opens as a window of its own is not shown either.
+- **When it closes,** students see the empty background, the button says so in amber, and the window is forgotten.
+  Nothing about it is saved: after a restart Teaching Studio begins with the scene before it.
+- **Minimized windows** are in the list too and are restored when you share them. If you minimize the window while it
+  is live, students keep seeing its last picture.
+- **In a browser window** students see every tab you open in it, and the address bar. A window that shows the video
+  call is never in the list, and a shared browser window is no longer shown as soon as it shows the call.
+- **Windows that hide themselves** from screen capture (some password managers) are listed but can't be shared.
+- A small window is enlarged for students; it keeps its size on your screen. Zoom, spotlight, the pen and the camera
+  switch work as in every scene.
+- It has no hotkey by default. Give it one in **Settings → Global scene hotkeys** (*FREE SHARE*); it opens the list.
+- With the OBS engine, click **Set up studio** once after updating: it adds the *FREE SHARE* scene to OBS.
 
 ---
 
@@ -391,7 +422,7 @@ transparency, and layers it directly above every large window in every scene:
 
 - PRESENTATION: over the slides.
 - LIVE CODING: over the editor.
-- DATABASE, BROWSER DEMO and FULL SCREEN DEMO: over that window.
+- DATABASE, BROWSER DEMO, FULL SCREEN DEMO and Free share: over that window.
 - SPLIT SCREEN: separately over each half.
 
 In each scene the layer is cropped to exactly the on-screen rectangle that the window below shows. It is
@@ -431,6 +462,7 @@ What to keep in mind:
 | Drawing layer | Only the ink lying over a window that is on air is shown, never the rest of the screen. The built-in engine draws exactly that part into the students' view; with OBS, the layer is parked off-canvas where no window is captured. The drawing tools belong to the control panel and are never captured. |
 | Pressed keys | Off until you switch **Keys** on. Plain typing is dropped before anything sees it; only combinations and F-keys pressed in a window students see are shown. Nothing is stored or sent. |
 | Mouse, zoom, whiteboard, break | Drawn only into the students' view. The whiteboard's window is hidden from every capture like the control panel; students get only the board. |
+| Another window instead of the shared one | Free share shows one window, held by its own identity, not by its name. Nothing takes its place when it closes. |
 | Recursive "hall of mirrors" | OBS, its projector, the students' view and video-call windows (Meet, Zoom, Teams) can't be chosen as sources. A browser window that was chosen for another page is dropped as soon as it shows the call. |
 | Wrong window after an app restart | Rules match the executable, the window class and optionally the title. "Exact title only" never switches to an unrelated window. |
 | Passwords | The built-in engine needs none. The OBS engine's password is not hard-coded and not in `studio.json`: it is read from OBS's own settings or stored DPAPI-encrypted, and authentication stays on. |
@@ -515,7 +547,8 @@ collection in OBS's **Profile** and **Scene Collection** menus. Setup never chan
 **Settings → Open OBS backups** opens the backup folder.
 
 Teaching Studio's own settings are in `%APPDATA%\TeachingStudio\studio.json`. A file that can't be
-read is kept as `studio.json.broken-<date>`, and defaults are used.
+read is kept as `studio.json.broken-<date>`, and defaults are used. Before an update changes its format, the old file is
+kept next to it (`studio.json.v11.bak` for version 1.4, which adds Free share and changes nothing else).
 
 ---
 
@@ -572,6 +605,7 @@ document it.
 | *Port mismatch* | Settings → Port must match OBS (Tools → WebSocket Server Settings). |
 | Scene tiles are greyed out | OBS engine: OBS isn't connected, or it's on another scene collection. Click **Set up studio**. |
 | Meet shows a frozen picture | With the OBS engine: the projector is minimized. Restore it; covering it with other windows is fine. With the built-in engine: the slides' or editor's own window is minimized (the students' view itself stays live since 1.2.5). |
+| Free share: the window isn't in the list | It must be open; a program only in the notification area has no window. OBS, Teaching Studio and video calls are left out on purpose. |
 | A source says *Window minimized* | A window updates only while it is on a screen. Restore it; it may stay behind other windows. |
 | Slides show the PowerPoint editor | That can't happen with the default rule. If the source shows *Window not open*, start the slide show. |
 | Slide has black bars | Click **Fit** next to *Slides*, or check the slide size (Design → Slide Size, 16:9). For 4:3 decks, set `SlideAspect` to `1.3333` in `studio.json`. |

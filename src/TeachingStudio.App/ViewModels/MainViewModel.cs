@@ -12,6 +12,7 @@ using TeachingStudio.App.Services;
 using TeachingStudio.App.Views;
 using TeachingStudio.Core.Obs;
 using TeachingStudio.Core.Studio;
+using TeachingStudio.Core.Windowing;
 
 namespace TeachingStudio.App.ViewModels;
 
@@ -87,6 +88,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         };
         Tools.CoverChanged += UpdateLiveScene;
 
+        Share = new FreeShareViewModel(this, ShareTile());
         BuildSceneTiles();
 
         _connectTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
@@ -105,7 +107,11 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     // ------------------------------------------------------------------ bindable state
 
     public StudioController Studio => _studio;
+    /// <summary>The scene tiles. Free share is a scene too, but has a button of its own (<see cref="Share"/>).</summary>
     public ObservableCollection<SceneTileViewModel> Scenes { get; } = [];
+    private IEnumerable<SceneTileViewModel> AllTiles => Scenes.Append(Share.Tile);
+    /// <summary>The Free share button: one window, picked from all that are open.</summary>
+    public FreeShareViewModel Share { get; }
     public ObservableCollection<SourceStatusViewModel> Sources { get; } = [];
     public ObservableCollection<LogEntry> LogEntries { get; } = [];
     /// <summary>The Drawing card: Teaching Studio's own pen.</summary>
@@ -311,7 +317,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private void RegisterHotkeys()
     {
         _hotkeys.UnregisterAll();
-        foreach (var tile in Scenes)
+        foreach (var tile in AllTiles)
         {
             tile.Hotkey = tile.Scene.Hotkey;
             tile.HotkeyProblem = null;
@@ -320,7 +326,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             {
                 var gesture = HotkeyGesture.Parse(tile.Scene.Hotkey);
                 var key = tile.Key;
-                var problem = _hotkeys.Register(gesture, () => SwitchSceneCommand.Execute(key));
+                // Free share's hotkey opens the list of windows: there may be nothing to show yet.
+                var problem = _hotkeys.Register(gesture, () => (key == StudioDefaults.ShareScene ? Share.ChooseCommand : SwitchSceneCommand).Execute(key));
                 if (problem is not null)
                 {
                     tile.HotkeyProblem = problem;
@@ -335,7 +342,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         }
 
         var cameraHotkey = _studio.Config.CameraHotkey ?? "";
-        foreach (var tile in Scenes) tile.CameraHotkey = cameraHotkey;
+        foreach (var tile in AllTiles) tile.CameraHotkey = cameraHotkey;
         RegisterGlobal(cameraHotkey, "Camera hotkey", () => ToggleLiveCameraCommand.Execute(null));
 
         Ink.DrawHotkey = RegisterGlobal(_studio.Config.DrawHotkey, "Pen hotkey", () => Ink.IsDrawing = !Ink.IsDrawing);
@@ -500,7 +507,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         {
             SetBanner("Set up the teaching studio in OBS",
                 $"OBS is using the scene collection “{_studio.CurrentSceneCollection}”. Set up studio creates a separate “{_studio.Config.ProfileName}” " +
-                "profile (1920×1080, 30 FPS, Lanczos) and scene collection with all six scenes. Your existing profile and scenes are not changed, " +
+                "profile (1920×1080, 30 FPS, Lanczos) and scene collection with all the scenes. Your existing profile and scenes are not changed, " +
                 "and OBS's configuration is backed up first.",
                 "Set up studio", SetupStudioCommand);
         }
@@ -524,7 +531,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     {
         // While the whiteboard or the break screen covers it, no scene is live for the students.
         var live = Tools.CoverName is null && _studio.IsReady ? _studio.CurrentProgramScene : "";
-        foreach (var tile in Scenes) tile.IsLive = !string.IsNullOrEmpty(live) && tile.ObsName == live;
+        foreach (var tile in AllTiles) tile.IsLive = !string.IsNullOrEmpty(live) && tile.ObsName == live;
+        Share.Refresh();
         if (!UsesObs && _studio.Config.PreviewEnabled)
             PreviewCaption = Tools.CoverName is { } cover ? $"What students see · {cover}"
                 : string.IsNullOrEmpty(live) ? "No scene is live" : $"What students see · {live}";
@@ -533,10 +541,16 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private void BuildSceneTiles()
     {
         Scenes.Clear();
-        foreach (var scene in _studio.Config.Scenes)
-            Scenes.Add(new SceneTileViewModel(scene, SwitchSceneCommand, ToggleSceneCameraCommand) { CameraHotkey = _studio.Config.CameraHotkey ?? "" });
+        foreach (var scene in _studio.Config.Scenes.Where(s => s.Key != StudioDefaults.ShareScene)) Scenes.Add(Tile(scene));
+        Share.Tile = ShareTile();
         UpdateLiveScene();
     }
+
+    private SceneTileViewModel Tile(SceneDefinition scene) =>
+        new(scene, SwitchSceneCommand, ToggleSceneCameraCommand) { CameraHotkey = _studio.Config.CameraHotkey ?? "" };
+
+    private SceneTileViewModel ShareTile() =>
+        Tile(_studio.Config.FindScene(StudioDefaults.ShareScene) ?? new SceneDefinition { Key = StudioDefaults.ShareScene });
 
     // ------------------------------------------------------------------ actions
 
@@ -548,6 +562,38 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         // Choosing a scene shows it, also from the whiteboard or the break (after the switch: no glimpse of the old one).
         Tools.ShowScene(changed: before?.Key != _studio.LiveScene?.Key);
         if (scene is not null) Log($"Live: {scene.ObsName}");
+    }
+
+    internal Task ShowSceneAsync(string key) => SwitchSceneAsync(key);
+
+    /// <summary>Brings the shared window to the front on the teacher's screen (tests leave the screen alone).</summary>
+    public Action<IntPtr> BringToFront { get; set; } = WindowGeometry.BringToFront;
+
+    /// <summary>
+    /// Free share: students see this one window and nothing else. It also comes to the front on the teacher's screen,
+    /// ready to be used.
+    /// </summary>
+    public async Task ShareWindowAsync(WindowInfo window)
+    {
+        await _studio.ShareWindowAsync(window);
+        ErrorText = null; // it is on air: an earlier problem is over
+        // It replaces the whiteboard or the break like a scene does, and starts without zoom and spotlight.
+        Tools.ShowScene(changed: true);
+        Log($"Live: {Share.Tile.ObsName} · students see only “{FreeShareViewModel.Shorten(window.Title)}” ({_studio.Shared?.ExeName ?? window.ExeName})", LogLevel.Success);
+        BringToFront(window.Handle);
+        UpdateLiveScene();
+        await SyncAsync();
+    }
+
+    /// <summary>Ends Free share: the window is forgotten, and students are back at the scene before.</summary>
+    public async Task StopSharingAsync()
+    {
+        var back = await _studio.StopSharingAsync();
+        // A whiteboard or a break that covers the scene stays.
+        if (back is not null && Tools.CoverName is null) Tools.ShowScene(changed: true);
+        Log(back is null ? "Free share ended." : $"Free share ended. Live: {back.ObsName}");
+        UpdateLiveScene();
+        await SyncAsync();
     }
 
     private async Task ToggleSceneCameraAsync(string key)
@@ -566,7 +612,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     /// <summary>Shows each scene's camera switch as it is now on the tiles.</summary>
     public void RefreshSceneCameras()
     {
-        foreach (var tile in Scenes) tile.RefreshCamera();
+        foreach (var tile in AllTiles) tile.RefreshCamera();
     }
 
     private async Task ToggleLiveCameraAsync()
@@ -586,7 +632,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             $"Set up the teaching studio in OBS?\n\n" +
             $"• Backs up OBS's configuration first (folder: {ObsConfigFiles.BackupRoot}).\n" +
             $"• Creates/uses the profile “{_studio.Config.ProfileName}”: 1920×1080 canvas and output, 30 FPS, Lanczos, Rec.709 SDR.\n" +
-            $"• Creates/uses the scene collection “{_studio.Config.SceneCollectionName}” with the six teaching scenes.\n" +
+            $"• Creates/uses the scene collection “{_studio.Config.SceneCollectionName}” with the teaching scenes.\n" +
             "• Your other profiles and scene collections are not modified.\n\n" +
             "OBS must not be streaming or recording.",
             "Set up studio", MessageBoxButton.OKCancel, MessageBoxImage.Question);
@@ -738,6 +784,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
                 }
                 row.Update(status, config, _studio.CurrentProgramScene);
             }
+            Share.Refresh();
             if (_output is { IsLoaded: true, IsMinimized: true } && !_warnedMinimized)
             {
                 _warnedMinimized = true;

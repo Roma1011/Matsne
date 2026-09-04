@@ -34,7 +34,7 @@ public sealed class SourceManagerViewModel : ObservableObject
         _studio = main.Studio;
 
         RefreshWindowsCommand = new RelayCommand(RefreshWindows);
-        BindWindowCommand = new AsyncCommand(BindWindowAsync, _main.OnError, () => Selected?.IsWindowSource == true && SelectedWindow is not null);
+        BindWindowCommand = new AsyncCommand(BindWindowAsync, _main.OnError, () => Selected?.CanChooseWindow == true && SelectedWindow is not null);
         AddSourceCommand = new AsyncCommand(AddSourceAsync, _main.OnError,
             () => SelectedWindow is not null && !string.IsNullOrWhiteSpace(NewName) && SceneChoices.Any(c => c.IsChecked));
         RenameCommand = new AsyncCommand(() => Selected is null ? Task.CompletedTask : RenameAsync(Selected), _main.OnError, () => Selected is not null);
@@ -106,7 +106,8 @@ public sealed class SourceManagerViewModel : ObservableObject
         _ = LoadCameraDevicesAsync();
 
         SceneChoices.Clear();
-        foreach (var scene in _studio.Config.Scenes)
+        // Free share shows one window and nothing else, so no source can be added to it.
+        foreach (var scene in _studio.Config.Scenes.Where(s => s.Key != StudioDefaults.ShareScene))
             SceneChoices.Add(new SceneChoiceViewModel(scene.Key, scene.ObsName) { IsChecked = scene.Key == "fullscreen" });
     }
 
@@ -356,6 +357,8 @@ public sealed class SourceEditorViewModel : ObservableObject
     public SourceDefinition Source { get; }
     public string Id => Source.Id;
     public bool IsWindowSource => Source.Kind == SourceKind.Window;
+    /// <summary>It follows a window chosen here. The window of Free share is chosen on the main window.</summary>
+    public bool CanChooseWindow => IsWindowSource && Source.Id != StudioDefaults.Share;
     public bool IsOverlay => Source.Adapter == SourceAdapter.ScreenOverlay;
     public bool IsCamera => Source.Kind == SourceKind.Camera;
     public bool HasPlacements => Usages.Count > 0;
@@ -366,6 +369,7 @@ public sealed class SourceEditorViewModel : ObservableObject
         {
             SourceAdapter.PowerPointSlideShow => "Window capture · PowerPoint slide show (auto-crop)",
             SourceAdapter.ScreenOverlay => "Drawing layer · placed automatically over other windows",
+            _ when Source.Id == StudioDefaults.Share => "Window capture · the window of Free share",
             _ => "Window capture",
         },
         SourceKind.Camera => "Camera",
@@ -374,6 +378,7 @@ public sealed class SourceEditorViewModel : ObservableObject
     public string MatchLabel => Source.Kind switch { SourceKind.Window => "Follows: ", SourceKind.Camera => "Device: ", _ => "Colour: " };
     public string MatchText => Source.Kind switch
     {
+        SourceKind.Window when Source.Id == StudioDefaults.Share => "only the window chosen with Free share, until it closes",
         SourceKind.Window => Source.Match.Describe(),
         SourceKind.Camera => string.IsNullOrEmpty(Source.CameraDeviceHint) ? "the first camera found" : Source.CameraDeviceHint,
         _ => Source.Color,

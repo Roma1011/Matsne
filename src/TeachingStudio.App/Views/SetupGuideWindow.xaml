@@ -386,7 +386,7 @@
                             </Button>
                             <StackPanel Margin="0,0,16,0">
                                 <TextBlock Style="{StaticResource Body}" Margin="0,0,0,4">1. <Run FontWeight="SemiBold" Text="Open student output" /> (also in the toolbar).</TextBlock>
-                                <TextBlock Style="{StaticResource Body}">2. In Google Meet: <Run FontWeight="SemiBold" Text="Present now → A window → Windowed Projector (Program)" />. Never share the entire screen.</TextBlock>
+                                <TextBlock Style="{StaticResource Body}">2. In Google Meet: <Run FontWeight="SemiBold" Text="{Binding ShareInMeet, Mode=OneTime}" />. Never share the entire screen.</TextBlock>
                             </StackPanel>
                         </DockPanel>
                     </StackPanel>

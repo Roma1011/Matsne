@@ -126,7 +126,7 @@
 
                             <!-- Window binding -->
                             <Border Style="{StaticResource Card}" Margin="0,0,0,12"
-                                    Visibility="{Binding IsWindowSource, Converter={StaticResource BoolToVisibility}}">
+                                    Visibility="{Binding CanChooseWindow, Converter={StaticResource BoolToVisibility}}">
                                 <StackPanel DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
                                     <DockPanel>
                                         <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Content="Refresh list" Command="{Binding RefreshWindowsCommand}" />
@@ -153,11 +153,14 @@
                                     <TextBlock Text="CAPTURE" Style="{StaticResource SectionTitle}" />
                                     <WrapPanel>
                                         <CheckBox Content="Show mouse cursor" IsChecked="{Binding CaptureCursor}" Margin="0,0,24,8" />
-                                        <TextBlock Text="If the window is not found" Style="{StaticResource FieldLabel}" Margin="0,0,10,8" />
+                                        <TextBlock Text="If the window is not found" Style="{StaticResource FieldLabel}" Margin="0,0,10,8"
+                                                   Visibility="{Binding CanChooseWindow, Converter={StaticResource BoolToVisibility}}" />
                                         <ComboBox Width="190" Margin="0,0,0,8" SelectedItem="{Binding Fallback}"
+                                                  Visibility="{Binding CanChooseWindow, Converter={StaticResource BoolToVisibility}}"
                                                   ItemsSource="{Binding DataContext.FallbackOptions, RelativeSource={RelativeSource AncestorType=Window}}" />
                                     </WrapPanel>
                                     <TextBlock Style="{StaticResource Muted}" FontSize="12"
+                                               Visibility="{Binding CanChooseWindow, Converter={StaticResource BoolToVisibility}}"
                                                Text="ExactTitleOnly never switches to another window (safest for browsers). SameExecutable follows the app when its title changes (editors). Teaching Studio also re-binds sources automatically when an app restarts." />
                                     <StackPanel Visibility="{Binding IsOverlay, Converter={StaticResource InverseBoolToVisibility}}">
                                     <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
