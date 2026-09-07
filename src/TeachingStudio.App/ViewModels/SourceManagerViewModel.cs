@@ -367,10 +367,11 @@ public sealed class SourceEditorViewModel : ObservableObject
     {
         SourceKind.Window => Source.Adapter switch
         {
-            SourceAdapter.PowerPointSlideShow => "Window capture · PowerPoint slide show (auto-crop)",
-            SourceAdapter.ScreenOverlay => "Drawing layer · placed automatically over other windows",
-            _ when Source.Id == StudioDefaults.Share => "Window capture · the window of Free share",
-            _ => "Window capture",
+            SourceAdapter.PowerPointSlideShow => "PowerPoint's slide show",
+            SourceAdapter.ScreenOverlay => "What the pen draws",
+            _ when Source.Id == StudioDefaults.Share => "The window of Free share",
+            _ when StudioDefaults.IsSplitWindow(Source.Id) => "A window chosen for Split Screen",
+            _ => "A window",
         },
         SourceKind.Camera => "Camera",
         _ => "Colour background",
@@ -379,6 +380,9 @@ public sealed class SourceEditorViewModel : ObservableObject
     public string MatchText => Source.Kind switch
     {
         SourceKind.Window when Source.Id == StudioDefaults.Share => "only the window chosen with Free share, until it closes",
+        SourceKind.Window when StudioDefaults.IsSplitWindow(Source.Id) => "only the window chosen by clicking Split Screen, until it closes",
+        SourceKind.Window when Source.Match.IsEmpty => "no window yet",
+        SourceKind.Window when Source.Adapter == SourceAdapter.PowerPointSlideShow => "PowerPoint, while a slide show runs",
         SourceKind.Window => Source.Match.Describe(),
         SourceKind.Camera => string.IsNullOrEmpty(Source.CameraDeviceHint) ? "the first camera found" : Source.CameraDeviceHint,
         _ => Source.Color,

@@ -149,6 +149,7 @@ window handle, so restarting the app does not break the scene:
 | Demo Browser | Only the browser started with **Launch** next to *Demo Browser* in the Sources list. It uses its own clean profile, so your personal browser and the Meet tab can never appear. |
 | Full Screen App | Nothing until you pick a window (Sources → choose a window → **Use selected window**). |
 | Shared Window | Exactly the window chosen with [Free share](#free-share-any-one-window), until it closes. |
+| Split Screen, left window and right window | Exactly the window chosen for that half of [Split Screen](#split-screen-choose-both-halves), until it closes. |
 | Camera | The camera chosen in **Sources → Camera → Device**. If it isn't connected when the camera is switched on, the first connected camera is used and the Camera row says so. |
 
 To point a source at a specific window: select the source, pick the window in **Window to capture**,
@@ -193,12 +194,12 @@ To end the class, stop presenting in Meet first, then close the output window.
 
 | # | Scene | Hotkey | Layout on the 1920×1080 canvas |
 |---|---|---|---|
-| 1 | PRESENTATION | Ctrl+Alt+F1 | Slide edge-to-edge, aspect preserved, slide area only. |
-| 2 | LIVE CODING | Ctrl+Alt+F2 | Editor full frame. |
-| 3 | DATABASE | Ctrl+Alt+F3 | SSMS / Azure Data Studio full frame. |
-| 4 | BROWSER DEMO | Ctrl+Alt+F4 | The demo browser only (Swagger, your web app…). |
-| 5 | SPLIT SCREEN | Ctrl+Alt+F5 | Slides left (960×1080 box), code right (960×1080 box). |
-| 6 | FULL SCREEN DEMO | Ctrl+Alt+F7 | Any one application you pick. |
+| 1 | Presentation | Ctrl+Alt+F1 | Slide edge-to-edge, aspect preserved, slide area only. |
+| 2 | Live Coding | Ctrl+Alt+F2 | Editor full frame. |
+| 3 | Database | Ctrl+Alt+F3 | SSMS / Azure Data Studio full frame. |
+| 4 | Browser Demo | Ctrl+Alt+F4 | The demo browser only (Swagger, your web app…). |
+| 5 | Split Screen | Ctrl+Alt+F5 | Two halves of 960×1080: slides left and code right, or [any two you choose](#split-screen-choose-both-halves). |
+| 6 | Full Screen Demo | Ctrl+Alt+F7 | Any one application you pick. |
 
 Ctrl+Alt+F6 is the [break screen](#break). Until version 1.2.3 it belonged to a separate PRESENTATION + CAMERA scene; now PRESENTATION
 shows your camera with its own switch, like every other scene. Updating removes that scene from your studio and
@@ -252,6 +253,25 @@ Good to know:
 - It has no hotkey by default. Give it one in **Settings → Global scene hotkeys** (*FREE SHARE*); it opens the list.
 - With the OBS engine, click **Set up studio** once after updating: it adds the *FREE SHARE* scene to OBS.
 
+### Split Screen: choose both halves
+
+Clicking the **Split Screen** tile opens a choice with two lists, **Left half** and **Right half**:
+
+- **Studio sources** follow their program as everywhere else: the slide show, the code editor, the demo browser…
+- **Open windows** are every window you could share with Free share, with a small picture, such as a second
+  VSCodium window. Students see exactly that window, never another one of the same program, and nothing in that half
+  once it closes.
+
+Pick one in each list and click **Show Split Screen** (or double-click a row once both are chosen). **Swap** exchanges
+the halves. The same window can't be on both halves. Students keep the scene before until both pictures are there.
+
+- The hotkey (Ctrl+Alt+F5) shows Split Screen as it is, without the list.
+- The choice of studio sources is kept; chosen windows are forgotten when Teaching Studio closes, and their half shows
+  the slides or the code again.
+- Only whole windows: never a whole monitor, so the desktop and notifications stay out of the picture.
+- The pen draws over each half, as before. A chosen window keeps its size on your screen.
+- With the OBS engine, Split Screen always shows the slides and the code editor; the tile switches to it directly.
+
 ---
 
 ## Hotkeys
@@ -284,8 +304,8 @@ Text stays crisp when OBS doesn't have to scale it. Teaching Studio sets this up
   for full-frame scenes. For the slide show, it sets the window size that makes the slide itself
   1920×1080. Each source row shows `1:1 · sharp`, or how much it is enlarged or shrunk.
 - **Pixel-perfect scene switching** (Settings, off by default). It resizes windows to the box of the
-  scene you switch to. Use it when you change often between LIVE CODING (code 1920×1080) and SPLIT
-  SCREEN (code 960×1080).
+  scene you switch to. Use it when you change often between Live Coding (code 1920×1080) and Split
+  Screen (code 960×1080).
 - **The projector is exactly 1920×1080 client pixels**, so Meet receives the canvas 1:1. If the window
   was resized, click **Open student output** again: it brings the open window back to that size.
 
@@ -420,10 +440,10 @@ The pen draws on a transparent window that covers the whole monitor, called
 *Teaching Studio Ink*. Teaching Studio captures it as the **Annotations** source in OBS, keeping its
 transparency, and layers it directly above every large window in every scene:
 
-- PRESENTATION: over the slides.
-- LIVE CODING: over the editor.
-- DATABASE, BROWSER DEMO, FULL SCREEN DEMO and Free share: over that window.
-- SPLIT SCREEN: separately over each half.
+- Presentation: over the slides.
+- Live Coding: over the editor.
+- Database, Browser Demo, Full Screen Demo and Free share: over that window.
+- Split Screen: separately over each half.
 
 In each scene the layer is cropped to exactly the on-screen rectangle that the window below shows. It is
 then scaled and positioned like that window, so a circle drawn around a line of code circles the same line
@@ -439,7 +459,7 @@ What to keep in mind:
 - **The drawing tools are never shown.** They are part of the control panel, which is hidden from every
   capture.
 - **Overlapping windows share ink.** Ink drawn where two captured windows overlap on screen (for
-  example the editor partly covering the slide show) appears on both. In SPLIT SCREEN, keep the slide
+  example the editor partly covering the slide show) appears on both. In Split Screen, keep the slide
   show and the editor side by side.
 - **The ink stays where you drew it on screen.** If you scroll the editor or move a window, clear the
   ink (Clear, or Ctrl+Alt+F10).

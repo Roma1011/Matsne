@@ -289,7 +289,10 @@ public sealed class InkToolbarViewModel : ObservableObject
 public sealed class InkToolOption(string name, InkTool tool, string icon, ICommand selectCommand) : ObservableObject
 {
     private bool _isActive;
-    public string Name { get; } = name;
+    /// <summary>What it is and how it works, for the tooltip: "Line: drag to draw, Shift for straight angles".</summary>
+    public string Help { get; } = name;
+    public string Name { get; } = name.Split(':')[0];
+    public override string ToString() => Name;
     public InkTool Tool { get; } = tool;
     public string Icon { get; } = icon;
     public ICommand SelectCommand { get; } = selectCommand;

@@ -62,6 +62,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         _studio = studio;
 
         SwitchSceneCommand = new AsyncCommand(p => SwitchSceneAsync((string)p!), OnError, _ => CanControlScenes);
+        ChooseSplitCommand = new RelayCommand(() => SplitChooseRequested?.Invoke(), () => CanControlScenes);
         SetupStudioCommand = new AsyncCommand(SetupStudioAsync, OnError, () => UsesObs && IsConnected && !_busy);
         OpenProjectorCommand = new AsyncCommand(OpenProjectorAsync, OnError, () => IsStudioReady);
         FitSourceCommand = new AsyncCommand(p => FitSourceAsync((string)p!), OnError, _ => IsStudioReady);
@@ -152,6 +153,10 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public bool IsBusy => _busy;
 
     public ICommand SwitchSceneCommand { get; }
+    /// <summary>Clicking Split Screen opens the choice of what each half shows; its hotkey shows it as it is.</summary>
+    public ICommand ChooseSplitCommand { get; }
+    /// <summary>The choice of Split Screen's two halves should open.</summary>
+    public event Action? SplitChooseRequested;
     public ICommand SetupStudioCommand { get; }
     public ICommand OpenProjectorCommand { get; }
     public ICommand FitSourceCommand { get; }
@@ -547,7 +552,10 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     }
 
     private SceneTileViewModel Tile(SceneDefinition scene) =>
-        new(scene, SwitchSceneCommand, ToggleSceneCameraCommand) { CameraHotkey = _studio.Config.CameraHotkey ?? "" };
+        new(scene, scene.Key == StudioDefaults.SplitScene && !_studio.UsesObs ? ChooseSplitCommand : SwitchSceneCommand, ToggleSceneCameraCommand)
+        {
+            CameraHotkey = _studio.Config.CameraHotkey ?? "",
+        };
 
     private SceneTileViewModel ShareTile() =>
         Tile(_studio.Config.FindScene(StudioDefaults.ShareScene) ?? new SceneDefinition { Key = StudioDefaults.ShareScene });
@@ -583,6 +591,22 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         BringToFront(window.Handle);
         UpdateLiveScene();
         await SyncAsync();
+    }
+
+    /// <summary>Split Screen goes on air with these two halves (a studio source or one window each).</summary>
+    public async Task ShowSplitAsync(StudioController.SplitChoice left, StudioController.SplitChoice right)
+    {
+        var before = _studio.LiveScene;
+        await _studio.ShowSplitAsync(left, right);
+        ErrorText = null; // it is on air: an earlier problem is over
+        Tools.ShowScene(changed: before?.Key != _studio.LiveScene?.Key);
+        Log($"Live: {_studio.LiveScene?.DisplayName}, with {NameOf(left)} on the left and {NameOf(right)} on the right.", LogLevel.Success);
+        UpdateLiveScene();
+        await SyncAsync();
+
+        string NameOf(StudioController.SplitChoice c) => c.Window is { } w
+            ? $"“{FreeShareViewModel.Shorten(w.Title)}”"
+            : _studio.Config.FindSource(c.SourceId ?? "")?.DisplayName ?? "?";
     }
 
     /// <summary>Ends Free share: the window is forgotten, and students are back at the scene before.</summary>

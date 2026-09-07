@@ -75,6 +75,8 @@ public sealed class SourceDefinition
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
     public string ObsName { get; set; } = "";
+    /// <summary>The name in the panel. OBS knows some sources by names with a dot in the middle.</summary>
+    [JsonIgnore] public string DisplayName => ObsName.Replace(" · ", ", ");
     public SourceKind Kind { get; set; } = SourceKind.Window;
     public bool Enabled { get; set; } = true;
     public string Description { get; set; } = "";

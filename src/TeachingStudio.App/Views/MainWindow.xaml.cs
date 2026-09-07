@@ -11,6 +11,7 @@ public partial class MainWindow : Window
     private SettingsWindow? _settings;
     private SetupGuideWindow? _guide;
     private SharePickerWindow? _sharePicker;
+    private SplitPickerWindow? _splitPicker;
 
     public MainWindow()
     {
@@ -23,63 +24,56 @@ public partial class MainWindow : Window
             vm.OpenSettingsRequested += () => ShowSettings(vm);
             vm.OpenSetupGuideRequested += () => ShowSetupGuide(vm);
             vm.Share.ChooseRequested += () => ShowSharePicker(vm);
+            vm.SplitChooseRequested += () => ShowSplitPicker(vm);
         };
     }
 
-    private void ShowSources(MainViewModel vm)
+    // ------------------------------------------------------------------ windows
+
+    /// <summary>Shows a window over the panel, or brings the one that is already open to the front.</summary>
+    private T Open<T>(T? open, Func<T> create) where T : Window
     {
-        if (_sources is { IsLoaded: true })
+        if (open is { IsLoaded: true })
         {
-            _sources.Activate();
-            return;
+            open.Activate();
+            return open;
         }
-        _sources = new SourceManagerWindow { Owner = this, DataContext = new SourceManagerViewModel(vm) };
-        _sources.Show();
+        // An owned window is hidden along with a minimized owner; hotkeys work then too.
+        if (IsVisible && WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        var window = create();
+        window.Owner = this;
+        // Beside the compact bar there is no panel to be in the middle of.
+        if (!IsVisible) window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        window.Show();
+        window.Activate();
+        return window;
     }
 
-    private void ShowSettings(MainViewModel vm)
-    {
-        if (_settings is { IsLoaded: true })
-        {
-            _settings.Activate();
-            return;
-        }
-        _settings = new SettingsWindow(vm) { Owner = this };
-        _settings.Show();
-    }
+    /// <summary>A hotkey can still arrive while the program closes.</summary>
+    private bool IsClosed => PresentationSource.FromVisual(this) is null;
 
-    private void ShowSetupGuide(MainViewModel vm)
-    {
-        if (_guide is { IsLoaded: true })
-        {
-            _guide.Activate();
-            return;
-        }
-        _guide = new SetupGuideWindow(new SetupGuideViewModel(vm)) { Owner = this };
-        _guide.Show();
-    }
+    private void ShowSources(MainViewModel vm) =>
+        _sources = Open(_sources, () => new SourceManagerWindow { DataContext = new SourceManagerViewModel(vm) });
+
+    private void ShowSettings(MainViewModel vm) => _settings = Open(_settings, () => new SettingsWindow(vm));
+
+    private void ShowSetupGuide(MainViewModel vm) => _guide = Open(_guide, () => new SetupGuideWindow(new SetupGuideViewModel(vm)));
 
     private void ShowSharePicker(MainViewModel vm)
     {
-        if (PresentationSource.FromVisual(this) is null) return; // the hotkey, while the app closes
-        if (_sharePicker is { IsLoaded: true })
-        {
-            _sharePicker.Activate();
-            return;
-        }
-        // An owned window is hidden along with a minimized owner; the hotkey works then too.
-        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
-        _sharePicker = new SharePickerWindow(new SharePickerViewModel(vm)) { Owner = this };
-        _sharePicker.Show();
-        _sharePicker.Activate();
+        if (!IsClosed) _sharePicker = Open(_sharePicker, () => new SharePickerWindow(new SharePickerViewModel(vm)));
     }
+
+    private void ShowSplitPicker(MainViewModel vm)
+    {
+        if (!IsClosed) _splitPicker = Open(_splitPicker, () => new SplitPickerWindow(new SplitPickerViewModel(vm)));
+    }
+
+    // ------------------------------------------------------------------ closing
 
     protected override void OnClosing(CancelEventArgs e)
     {
-        _sources?.Close();
-        _settings?.Close();
-        _guide?.Close();
-        _sharePicker?.Close();
+        foreach (var window in new Window?[] { _sources, _settings, _guide, _sharePicker, _splitPicker }) window?.Close();
         base.OnClosing(e);
     }
 }

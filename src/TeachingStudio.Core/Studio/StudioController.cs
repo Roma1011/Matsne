@@ -122,6 +122,7 @@ public sealed class StudioController : IAsyncDisposable
     {
         ResetTracking();
         ResetLayouts();
+        ForgetSplitWindows(all: false);
         var scene = Config.FindScene(Config.LiveScene ?? "") ?? Config.Scenes.FirstOrDefault();
         CurrentProgramScene = scene?.ObsName ?? "";
         UpdateOnAir();
@@ -142,6 +143,16 @@ public sealed class StudioController : IAsyncDisposable
             changed = true;
         }
         if (changed) SaveConfig();
+    }
+
+    /// <summary>
+    /// The windows chosen for Split Screen are not known after a restart: those halves show slides and code again.
+    /// With OBS, both halves always do, because OBS's scene has exactly those two windows.
+    /// </summary>
+    private void ForgetSplitWindows(bool all)
+    {
+        _splitPins.Clear();
+        if (StudioDefaults.ResetSplitHalves(Config, all)) SaveConfig();
     }
 
     /// <summary>Stops every capture of the built-in engine (switching to OBS, or closing).</summary>
@@ -336,8 +347,8 @@ public sealed class StudioController : IAsyncDisposable
             foreach (var item in scene.Items.Where(scene.IsItemVisible))
             {
                 var source = Config.FindSource(item.SourceId);
-                // A window shared with Free share keeps its size: Calculator is not made for 1920x1080.
-                if (source is { Kind: SourceKind.Window } && source.Adapter != SourceAdapter.ScreenOverlay && source.Id != StudioDefaults.Share)
+                // A window shared with Free share or chosen for Split Screen keeps its size: Calculator is not made for 1920x1080.
+                if (source is { Kind: SourceKind.Window } && source.Adapter != SourceAdapter.ScreenOverlay && !StudioDefaults.IsPinned(source.Id))
                     await TryFitWindowAsync(source, item.Box);
             }
         }
@@ -462,6 +473,7 @@ public sealed class StudioController : IAsyncDisposable
     public Task<IReadOnlyList<SourceStatus>> SyncAsync(bool force = false) => RunLockedAsync(async () =>
     {
         if (!UsesObs) return Publish(SyncBuiltIn());
+        ForgetSplitWindows(all: true);
         var statuses = new List<SourceStatus>();
         if (!IsConnected)
         {
@@ -683,8 +695,8 @@ public sealed class StudioController : IAsyncDisposable
             binding.Handle = IntPtr.Zero;
             binding.AppliedCrop = null;
             Live.StopWindow(source.Id);
-            return source.Id == StudioDefaults.Share
-                ? MissingShareStatus(source)
+            return source.Id == StudioDefaults.Share ? MissingShareStatus(source)
+                : StudioDefaults.IsSplitWindow(source.Id) ? MissingSplitStatus(source)
                 : Status(source, SourceState.Missing, MissingWindowText(source, snapshot));
         }
         binding.Handle = window.Handle;
@@ -709,7 +721,9 @@ public sealed class StudioController : IAsyncDisposable
 
     /// <summary>The window a source shows now: the one its rule finds, or for Free share exactly the window that was chosen.</summary>
     private WindowInfo? FindWindow(SourceDefinition source, IReadOnlyList<WindowInfo> snapshot, IntPtr bound) =>
-        source.Id == StudioDefaults.Share ? FindShared() : source.Match.FindBest(snapshot, bound, Windows);
+        source.Id == StudioDefaults.Share ? FindShared()
+        : StudioDefaults.IsSplitWindow(source.Id) ? FindSplitWindow(source.Id)
+        : source.Match.FindBest(snapshot, bound, Windows);
 
     // ------------------------------------------------------------------ Free share
 
@@ -769,6 +783,34 @@ public sealed class StudioController : IAsyncDisposable
                 throw new InvalidOperationException($"OBS has no {scene.ObsName} scene yet. Click Set up studio once to add it.");
         }
 
+        var pinned = await PinWindowAsync(window);
+
+        var before = (_shared, SharedState);
+        if (!source.Enabled)
+        {
+            source.Enabled = true;
+            SaveConfig();
+        }
+        (_shared, SharedState) = (pinned, SharedWindowState.Visible);
+        await SyncAsync();
+        if (!UsesObs)
+        {
+            if (await FirstPictureErrorAsync(source.Id) is { } error)
+            {
+                (_shared, SharedState) = before;
+                await SyncAsync();
+                throw new InvalidOperationException($"“{window.Title}” can't be shared. {error}");
+            }
+        }
+        await PutOnAirAsync(scene);
+    }
+
+    /// <summary>
+    /// Remembers exactly this window, restoring it first when it is minimized. Throws when it is closed, shows a video
+    /// call, or hides itself from screen capture.
+    /// </summary>
+    private async Task<SharedWindow> PinWindowAsync(WindowInfo window)
+    {
         // Restoring takes a moment, and a suspended Windows app returns to its frame only then.
         var until = DateTime.UtcNow + (WindowGeometry.StartRestoring(window.Handle) ? RestoreWait : TimeSpan.Zero);
         SharedWindow? pinned;
@@ -781,30 +823,122 @@ public sealed class StudioController : IAsyncDisposable
         }
         // The list can be a moment old: the same handle must still be the same program's window.
         if (pinned is null || (pinned.ProcessId != window.ProcessId && !window.IsMinimized))
-            throw new InvalidOperationException($"“{window.Title}” can't be shared: it was closed, or it shows a video call now. Choose another window.");
+            throw new InvalidOperationException($"“{window.Title}” can't be shown: it was closed, or it shows a video call now. Choose another window.");
         if (WindowGeometry.HidesFromCapture(window.Handle))
             throw new InvalidOperationException($"“{window.Title}” hides itself from every screen capture, so students would see only black.");
+        return pinned;
+    }
 
-        var before = (_shared, SharedState);
-        if (!source.Enabled)
+    /// <summary>Waits a moment for a window's first picture; returns why it can't be captured, or null.</summary>
+    private async Task<string?> FirstPictureErrorAsync(string sourceId)
+    {
+        var until = DateTime.UtcNow + FirstPictureWait;
+        while (Live.WindowOf(sourceId) is { Error: null } feed && feed.Frames.Sequence == 0 && DateTime.UtcNow < until) await Task.Delay(15);
+        return Live.WindowOf(sourceId)?.Error;
+    }
+
+    // ------------------------------------------------------------------ Split Screen
+
+    /// <summary>What one half of Split Screen shows: a studio source (such as the slides), or one open window.</summary>
+    public sealed record SplitChoice(string? SourceId, WindowInfo? Window);
+
+    /// <summary>The windows chosen for the halves of Split Screen, by source id.</summary>
+    private readonly Dictionary<string, (SharedWindow Window, SharedWindowState State)> _splitPins = [];
+
+    /// <summary>The window chosen for a half of Split Screen, also after it was closed; null when none is.</summary>
+    public SharedWindow? SplitWindowOf(string sourceId) => _splitPins.TryGetValue(sourceId, out var pin) ? pin.Window : null;
+
+    private WindowInfo? FindSplitWindow(string sourceId)
+    {
+        if (!_splitPins.TryGetValue(sourceId, out var pin) || pin.State == SharedWindowState.Closed) return null;
+        var (state, window) = Windows.Find(pin.Window);
+        _splitPins[sourceId] = (window is not null && window.Title != pin.Window.Title ? pin.Window with { Title = window.Title } : pin.Window, state);
+        return window;
+    }
+
+    private SourceStatus MissingSplitStatus(SourceDefinition source)
+    {
+        if (!_splitPins.TryGetValue(source.Id, out var pin))
+            return Status(source, SourceState.Unassigned, "No window chosen. Click Split Screen to choose one.");
+        return Status(source, SourceState.Missing, pin.State switch
         {
-            source.Enabled = true;
-            SaveConfig();
-        }
-        (_shared, SharedState) = (pinned, SharedWindowState.Visible);
+            SharedWindowState.VideoCall => "Not shown: that window is the video call now.",
+            SharedWindowState.Hidden => $"“{pin.Window.Title}” is not on the screen now.",
+            _ => $"“{pin.Window.Title}” was closed. Click Split Screen to choose another window.",
+        });
+    }
+
+    /// <summary>
+    /// The sources the two halves of Split Screen show now, left first; for a chosen window, the source of that half
+    /// (see <see cref="SplitWindowOf"/>). Null when the scene has no two halves.
+    /// </summary>
+    public (string Left, string Right)? SplitSources() =>
+        StudioDefaults.SplitHalves(Config) is var (left, right) ? (left.SourceId, right.SourceId) : null;
+
+    /// <summary>
+    /// Shows Split Screen with these two halves. A chosen window is shown exactly, never another window of the same
+    /// program, and nothing when it closes; a minimized one is restored. Students keep the scene before until each
+    /// chosen window's first picture is there; if one can't be captured, nothing changes. Built-in engine only: OBS's
+    /// scene has the slides and the code editor.
+    /// </summary>
+    public async Task ShowSplitAsync(SplitChoice left, SplitChoice right)
+    {
+        if (UsesObs)
+            throw new InvalidOperationException("With OBS, Split Screen shows the slides and the code editor. To choose other windows for its halves, switch to the built-in engine in Settings.");
+        var scene = Config.FindScene(StudioDefaults.SplitScene) ?? throw new InvalidOperationException("Split Screen is missing in studio.json.");
+        if (StudioDefaults.SplitHalves(Config) is not var (leftHalf, rightHalf))
+            throw new InvalidOperationException("Split Screen's layout was changed in studio.json, so it has no left and right half to choose.");
+        if (left.Window is { } lw && right.Window is { } rw && lw.Handle == rw.Handle)
+            throw new InvalidOperationException("Choose two different windows: one window can't be on both halves.");
+        if (left.Window is null && right.Window is null && left.SourceId == right.SourceId)
+            throw new InvalidOperationException("Choose two different sources for the two halves.");
+
+        var leftId = await PrepareHalfAsync(StudioDefaults.SplitLeft, left);
+        var rightId = await PrepareHalfAsync(StudioDefaults.SplitRight, right);
+        var before = (Left: leftHalf.SourceId, Right: rightHalf.SourceId);
+        // The halves change one after the other: a source may move from one half to the other.
+        StudioDefaults.SetSplitHalf(Config, leftHalf, StudioDefaults.SplitLeft);
+        StudioDefaults.SetSplitHalf(Config, rightHalf, StudioDefaults.SplitRight);
+        StudioDefaults.SetSplitHalf(Config, leftHalf, leftId);
+        StudioDefaults.SetSplitHalf(Config, rightHalf, rightId);
+        SaveConfig();
         await SyncAsync();
-        if (!UsesObs)
+
+        foreach (var id in new[] { leftId, rightId }.Where(StudioDefaults.IsSplitWindow))
         {
-            until = DateTime.UtcNow + FirstPictureWait;
-            while (Live.WindowOf(source.Id) is { Error: null } feed && feed.Frames.Sequence == 0 && DateTime.UtcNow < until) await Task.Delay(15);
-            if (Live.WindowOf(source.Id)?.Error is { } error)
-            {
-                (_shared, SharedState) = before;
-                await SyncAsync();
-                throw new InvalidOperationException($"“{window.Title}” can't be shared. {error}");
-            }
+            if (await FirstPictureErrorAsync(id) is not { } error) continue;
+            var title = _splitPins[id].Window.Title;
+            StudioDefaults.SetSplitHalf(Config, leftHalf, StudioDefaults.SplitLeft);
+            StudioDefaults.SetSplitHalf(Config, rightHalf, StudioDefaults.SplitRight);
+            StudioDefaults.SetSplitHalf(Config, leftHalf, before.Left);
+            StudioDefaults.SetSplitHalf(Config, rightHalf, before.Right);
+            _splitPins.Remove(id);
+            SaveConfig();
+            await SyncAsync();
+            throw new InvalidOperationException($"“{title}” can't be shown. {error}");
         }
-        await PutOnAirAsync(scene);
+        await SwitchSceneAsync(scene.Key);
+    }
+
+    /// <summary>Gets one half ready: pins its window, or checks its studio source. Returns the source the half shows.</summary>
+    private async Task<string> PrepareHalfAsync(string halfSourceId, SplitChoice choice)
+    {
+        if (choice.Window is { } window)
+        {
+            var pinned = await PinWindowAsync(window);
+            var source = Config.FindSource(halfSourceId) ?? throw new InvalidOperationException("Split Screen's window sources are missing in studio.json. Restart Teaching Studio.");
+            if (!source.Enabled) source.Enabled = true;
+            _splitPins[halfSourceId] = (pinned, SharedWindowState.Visible);
+            return halfSourceId;
+        }
+        var id = choice.SourceId ?? throw new InvalidOperationException("Choose what each half shows.");
+        // The window chosen before for this half stays when it is chosen again.
+        if (id == halfSourceId || StudioDefaults.IsSplitWindow(id))
+            return _splitPins.ContainsKey(id) ? id : throw new InvalidOperationException("The window chosen before is gone. Choose another one.");
+        if (Config.FindSource(id) is not { Kind: SourceKind.Window } chosen || chosen.Adapter == SourceAdapter.ScreenOverlay || StudioDefaults.IsPinned(id))
+            throw new InvalidOperationException("That source can't be shown in a half of Split Screen.");
+        _splitPins.Remove(halfSourceId);
+        return id;
     }
 
     /// <summary>
@@ -920,6 +1054,7 @@ public sealed class StudioController : IAsyncDisposable
         var source = Config.FindSource(sourceId) ?? throw new InvalidOperationException("Unknown source.");
         if (source.Kind != SourceKind.Window) throw new InvalidOperationException("Only window sources can follow a window.");
         if (source.Id == StudioDefaults.Share) throw new InvalidOperationException("Choose this window with Free share on the main window.");
+        if (StudioDefaults.IsSplitWindow(source.Id)) throw new InvalidOperationException("Choose this window by clicking Split Screen on the main window.");
         source.Match = WindowMatchRule.FromWindow(window, matchTitle);
         SaveConfig();
         _bindings[source.Id] = new Binding { Initialized = true, Handle = window.Handle };

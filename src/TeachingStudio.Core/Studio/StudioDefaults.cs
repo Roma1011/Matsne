@@ -19,6 +19,12 @@ public static class StudioDefaults
     public const string Share = "share";
     /// <summary>The scene of Free share: one window picked while teaching. It has a button of its own instead of a tile.</summary>
     public const string ShareScene = "share";
+    /// <summary>The scene with two halves. Each half shows a studio source or one window chosen for it.</summary>
+    public const string SplitScene = "split";
+    /// <summary>The window chosen for the left half of Split Screen. Like Free share: only that window, until it closes.</summary>
+    public const string SplitLeft = "splitLeft";
+    /// <summary>The window chosen for the right half of Split Screen.</summary>
+    public const string SplitRight = "splitRight";
     public const string Camera = "camera";
     public const string Annotations = "annotations";
 
@@ -30,9 +36,11 @@ public static class StudioDefaults
     /// version 8 added the built-in engine, which builds the students' picture without OBS; version 9 removed the
     /// separate Presentation + Camera scene, which the camera switch of Presentation replaces;
     /// version 10 follows the panel, which no longer switches Live Coding's layout; version 11 added the teaching
-    /// tools (zoom, spotlight, whiteboard, break) and their hotkeys; version 12 added Free share.
+    /// tools (zoom, spotlight, whiteboard, break) and their hotkeys; version 12 added Free share; version 13 added the
+    /// windows chosen for the two halves of Split Screen; version 14 added lessons, the cards over the picture, the
+    /// compact bar and the hotkeys of these.
     /// </summary>
-    public const int CurrentVersion = 12;
+    public const int CurrentVersion = 13;
 
     /// <summary>Switches the camera corner of the live scene. Ctrl+Alt keeps F8 free for every other app.</summary>
     public const string CameraHotkey = "Ctrl+Alt+F8";
@@ -90,12 +98,13 @@ public static class StudioDefaults
     private const string CameraDescription = "Webcam. It is turned on only while a live scene shows it, and released otherwise.";
 
     /// <summary>Window sources the annotation layer is placed over, per scene (not the small slide inset).</summary>
-    private static readonly string[] AnnotatedSources = [Slides, Code, Database, Browser, App, Share];
+    private static readonly string[] AnnotatedSources = [Slides, Code, Database, Browser, App, Share, SplitLeft, SplitRight];
 
     public const string VariantCodeOnly = "Code only";
     public const string VariantCodeAndSlides = "Code + slides";
 
     private const string CodingDescription = "Editor full screen";
+    private const string SplitDescription = "Two windows side by side; click to choose them";
     private const string OldCodingDescription = "Editor full screen, optional slide inset";
     /// <summary>Key of the Presentation + Camera scene that studios had before version 9.</summary>
     private const string OldCameraSceneKey = "camera";
@@ -169,6 +178,8 @@ public static class StudioDefaults
                 Description = "Any one application window you pick in Sources.",
             },
             ShareSource(),
+            SplitSource(SplitLeft),
+            SplitSource(SplitRight),
             new SourceDefinition
             {
                 Id = Camera, ObsName = "Camera", Kind = SourceKind.Camera, Mirror = true,
@@ -198,7 +209,7 @@ public static class StudioDefaults
             Scene("browser", "BROWSER DEMO", "Browser Demo", "\uE774", "Ctrl+Alt+F4",
                 "Dedicated demo browser only", Item(Background), Item(Browser)),
             Scene("split", "SPLIT SCREEN", "Split Screen", "\uE90D", "Ctrl+Alt+F5",
-                "Slides left, code right",
+                SplitDescription,
                 Item(Background),
                 new SceneItemDefinition { SourceId = Slides, Box = new Box(0, 0, 960, 1080) },
                 new SceneItemDefinition { SourceId = Code, Box = new Box(960, 0, 960, 1080) }),
@@ -208,6 +219,72 @@ public static class StudioDefaults
             ShareSceneDefinition(),
         ],
     };
+
+    /// <summary>A source that shows exactly one window chosen with a click, and nothing once it closes.</summary>
+    public static bool IsPinned(string sourceId) => sourceId is Share or SplitLeft or SplitRight;
+    /// <summary>The window source of one half of Split Screen.</summary>
+    public static bool IsSplitWindow(string sourceId) => sourceId is SplitLeft or SplitRight;
+    private static SourceDefinition SplitSource(string id) => new()
+    {
+        Id = id, ObsName = id == SplitLeft ? "Split Screen · left window" : "Split Screen · right window",
+        Fallback = WindowFallback.ExactTitleOnly,
+        Description = $"The window you chose for the {(id == SplitLeft ? "left" : "right")} half of Split Screen. Teaching Studio forgets it when the window closes.",
+    };
+    /// <summary>
+    /// The two halves of Split Screen: its two window items, left first. Null when the scene is missing or its layout
+    /// was changed so that it has no two halves.
+    /// </summary>
+    public static (SceneItemDefinition Left, SceneItemDefinition Right)? SplitHalves(StudioConfig config)
+    {
+        if (config.FindScene(SplitScene) is not { } scene) return null;
+        var halves = scene.Items
+            .Where(i => i.OverlayOf is null && !i.CameraCorner && i.Variant is null && i.Box.W >= 640 &&
+                        config.FindSource(i.SourceId) is { Kind: SourceKind.Window, Adapter: not SourceAdapter.ScreenOverlay })
+            .OrderBy(i => i.Box.X)
+            .ToList();
+        return halves.Count == 2 ? (halves[0], halves[1]) : null;
+    }
+
+    /// <summary>
+    /// Puts another source in one half of Split Screen. The drawing layer over that half follows it, so ink still
+    /// lies exactly where it was drawn. Returns false when the half shows that source already.
+    /// </summary>
+    public static bool SetSplitHalf(StudioConfig config, SceneItemDefinition half, string sourceId)
+    {
+        if (half.SourceId == sourceId || config.FindScene(SplitScene) is not { } scene) return false;
+        foreach (var overlay in scene.Items.Where(o => o.OverlayOf == half.SourceId && o.Box == half.Box && o.Variant == half.Variant))
+            overlay.OverlayOf = sourceId;
+        half.SourceId = sourceId;
+        return true;
+    }
+
+    /// <summary>
+    /// Brings Split Screen back to slides on the left and code on the right where a half showed a chosen window (it is
+    /// not known after a restart), or everywhere when <paramref name="all"/>. Returns true when something changed.
+    /// </summary>
+    public static bool ResetSplitHalves(StudioConfig config, bool all)
+    {
+        if (SplitHalves(config) is not var (left, right)) return false;
+        var changed = false;
+        if (all)
+        {
+            // Through the windows' sources: slides and code may only be swapped.
+            if (config.FindSource(Slides) is null || config.FindSource(Code) is null || (left.SourceId == Slides && right.SourceId == Code)) return false;
+            changed |= SetSplitHalf(config, left, SplitLeft) | SetSplitHalf(config, right, SplitRight);
+            SetSplitHalf(config, left, Slides);
+            SetSplitHalf(config, right, Code);
+            return changed;
+        }
+        // A half that had a window shows the default of its side, or the other one when the other half shows that.
+        if (IsSplitWindow(left.SourceId) && FreeDefault(right.SourceId, Slides, Code) is { } forLeft)
+            changed |= SetSplitHalf(config, left, forLeft);
+        if (IsSplitWindow(right.SourceId) && FreeDefault(left.SourceId, Code, Slides) is { } forRight)
+            changed |= SetSplitHalf(config, right, forRight);
+        return changed;
+
+        string? FreeDefault(string other, params string[] defaults) =>
+            defaults.FirstOrDefault(d => d != other && config.FindSource(d) is not null);
+    }
 
     private static SourceDefinition ShareSource() => new()
     {
@@ -326,6 +403,7 @@ public static class StudioDefaults
             coding.Description = CodingDescription;
         if (config.Version < 11) DropTakenHotkeys(config);
         if (config.Version < 12) AddShare(config);
+        if (config.Version < 13) AddSplitWindows(config);
         config.Version = CurrentVersion;
         return true;
     }
@@ -344,6 +422,18 @@ public static class StudioDefaults
         AddAnnotationItems(scene);
         if (config.FindSource(Camera) is { Kind: SourceKind.Camera }) AddCameraCorner(scene, corner ?? CameraCornerBox);
         config.Scenes.Add(scene);
+    }
+
+    /// <summary>Adds the sources of the windows chosen for the halves of Split Screen, after Free share's.</summary>
+    private static void AddSplitWindows(StudioConfig config)
+    {
+        foreach (var id in new[] { SplitLeft, SplitRight })
+        {
+            if (config.FindSource(id) is not null) continue;
+            var after = config.Sources.FindLastIndex(s => s.Id is Share or SplitLeft or App);
+            config.Sources.Insert(after < 0 ? config.Sources.Count : after + 1, SplitSource(id));
+        }
+        if (config.FindScene(SplitScene) is { Description: "Slides left, code right" } split) split.Description = SplitDescription;
     }
 
     /// <summary>A hotkey the user already gave to something else stays there; the new tool starts without one.</summary>

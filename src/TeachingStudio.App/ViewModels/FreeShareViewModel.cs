@@ -215,6 +215,8 @@ public sealed class ShareCandidateViewModel(WindowInfo window, bool isShared) : 
     private bool _takingPicture;
 
     public WindowInfo Window => _window;
+    /// <summary>The heading this row is listed under in the choice of Split Screen.</summary>
+    public string Group => "Open windows";
     public string Title => _window.Title;
     /// <summary>The program's name, for example "Google Chrome".</summary>
     public string Program { get => _program; private set => Set(ref _program, value); }
