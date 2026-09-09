@@ -190,6 +190,36 @@ public sealed class InkSettings
     public bool Fade { get; set; }
 }
 
+/// <summary>Recording the students' view to an MP4 file (built-in engine).</summary>
+public sealed class RecordingSettings
+{
+    /// <summary>Where recordings are saved; empty: Videos\Teaching Studio.</summary>
+    public string Folder { get; set; } = "";
+    /// <summary>The microphone is recorded with the picture.</summary>
+    public bool RecordMicrophone { get; set; } = true;
+    /// <summary>A text file with the chapters is saved beside each recording.</summary>
+    public bool SaveChapters { get; set; } = true;
+    /// <summary>The microphone's id; empty: Windows' default microphone.</summary>
+    public string Microphone { get; set; } = "";
+    /// <summary>The microphone's name, to say which one is meant when it is not connected.</summary>
+    public string? MicrophoneName { get; set; }
+
+    /// <summary>
+    /// Where recordings go when Windows does not let Teaching Studio write to the chosen folder: Controlled folder
+    /// access (Windows Security) protects Videos, Documents, Pictures and the Desktop from apps it does not know.
+    /// The user's own folder is not protected.
+    /// </summary>
+    [JsonIgnore]
+    public static string FallbackFolder =>
+        System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Teaching Studio recordings");
+
+    /// <summary>The folder recordings are saved in.</summary>
+    [JsonIgnore]
+    public string FolderOrDefault => string.IsNullOrWhiteSpace(Folder)
+        ? System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Teaching Studio")
+        : Environment.ExpandEnvironmentVariables(Folder.Trim());
+}
+
 /// <summary>
 /// The teaching tools of the built-in engine, remembered between runs. They change only the students' picture.
 /// Zoom, spotlight, whiteboard and break always start off.
@@ -247,6 +277,9 @@ public sealed class StudioConfig
     public string SpotlightHotkey { get; set; } = StudioDefaults.SpotlightHotkey;
     public string WhiteboardHotkey { get; set; } = StudioDefaults.WhiteboardHotkey;
     public string BreakHotkey { get; set; } = StudioDefaults.BreakHotkey;
+    /// <summary>Global hotkey that starts or stops recording the students' view (built-in engine only).</summary>
+    public string RecordHotkey { get; set; } = StudioDefaults.RecordHotkey;
+    public RecordingSettings Recording { get; set; } = new();
     /// <summary>The pen as last used.</summary>
     public InkSettings Ink { get; set; } = new();
     public TeachingToolsSettings Tools { get; set; } = new();

@@ -88,6 +88,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             IsOwnHotkey = gesture => _hotkeys.IsRegistered(gesture) || _penHotkeys.IsRegistered(gesture),
         };
         Tools.CoverChanged += UpdateLiveScene;
+        Recording = new RecordingViewModel(this, StudentViewForRecordingAsync);
 
         Share = new FreeShareViewModel(this, ShareTile());
         BuildSceneTiles();
@@ -120,6 +121,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     /// <summary>The Teaching tools card: zoom, spotlight, whiteboard, break and the rest (built-in engine).</summary>
     public TeachingToolsViewModel Tools { get; }
 
+    /// <summary>The Record button: the students' view to an MP4 file.</summary>
+    public RecordingViewModel Recording { get; }
     public bool IsConnected => _studio.IsConnected;
     /// <summary>OBS builds the students' picture (otherwise Teaching Studio's own engine does).</summary>
     public bool UsesObs => _studio.UsesObs;
@@ -226,6 +229,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             if (IsConnected) await _studio.DisconnectAsync();
             return;
         }
+        await Recording.StopAsync();
         _output?.Close();
         Tools.Stop();
         _compositor.Stop();
@@ -234,6 +238,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        // The file is complete only when it is closed properly.
+        await Recording.StopAsync();
         _connectTimer.Stop();
         _syncTimer.Stop();
         _previewTimer.Stop();
@@ -359,6 +365,18 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         Tools.SpotlightHotkey = Tool(_studio.Config.SpotlightHotkey, "Spotlight hotkey", () => Tools.Spotlight = !Tools.Spotlight);
         Tools.WhiteboardHotkey = Tool(_studio.Config.WhiteboardHotkey, "Whiteboard hotkey", () => Tools.IsWhiteboard = !Tools.IsWhiteboard);
         Tools.BreakHotkey = Tool(_studio.Config.BreakHotkey, "Break hotkey", () => Tools.IsBreak = !Tools.IsBreak);
+        Recording.Hotkey = Tool(_studio.Config.RecordHotkey, "Record hotkey", () => Recording.ToggleCommand.Execute(null));
+        Recording.RefreshToolTip();
+
+        static void Press(ICommand command)
+        {
+            if (command.CanExecute(null)) command.Execute(null);
+        }
+    }
+
+    private void HotkeyFails(string problem)
+    {
+        Log(problem, LogLevel.Warning);
     }
 
     /// <summary>Registers one global hotkey; returns it as shown to the user, or "" when it is unset or unavailable.</summary>
@@ -730,6 +748,15 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         UpdateBuiltInStatus();
         var placed = await _studio.PlaceStudentWindowAsync(_output!.Handle, StudentOutputWindow.WindowTitle);
         Log(placed, LogLevel.Success);
+    }
+
+    /// <summary>The students' view to record: opened first when it is closed.</summary>
+    private async Task<IntPtr> StudentViewForRecordingAsync()
+    {
+        if (_output is not { IsLoaded: true }) await OpenStudentViewAsync();
+        return _output?.Handle is { } handle && handle != IntPtr.Zero
+            ? handle
+            : throw new InvalidOperationException("The students' view could not be opened, so there is nothing to record.");
     }
 
     /// <summary>Moves an open student output window (students' view or OBS projector) to the chosen screen again.</summary>

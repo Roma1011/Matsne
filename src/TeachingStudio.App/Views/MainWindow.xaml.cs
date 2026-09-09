@@ -71,8 +71,28 @@ public partial class MainWindow : Window
 
     // ------------------------------------------------------------------ closing
 
-    protected override void OnClosing(CancelEventArgs e)
+    private bool _savingRecording, _recordingSaved;
+
+    protected override async void OnClosing(CancelEventArgs e)
     {
+        // An MP4 file is complete only when it is closed properly: save the recording first, then close.
+        if (DataContext is MainViewModel { Recording.IsRecording: true } vm && !_recordingSaved)
+        {
+            e.Cancel = true;
+            if (_savingRecording) return;
+            _savingRecording = true;
+            try
+            {
+                await vm.Recording.StopAsync();
+            }
+            finally
+            {
+                _recordingSaved = true;
+                _savingRecording = false;
+            }
+            Close();
+            return;
+        }
         foreach (var window in new Window?[] { _sources, _settings, _guide, _sharePicker, _splitPicker }) window?.Close();
         base.OnClosing(e);
     }

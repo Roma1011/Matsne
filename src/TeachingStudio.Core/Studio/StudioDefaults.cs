@@ -63,6 +63,8 @@ public static class StudioDefaults
     /// <summary>The break screen. The key belonged to Presentation + Camera until version 9.</summary>
     public const string BreakHotkey = "Ctrl+Alt+F6";
 
+    /// <summary>Starts and stops recording. A letter with three modifiers: no editor or PowerPoint uses it.</summary>
+    public const string RecordHotkey = "Ctrl+Alt+Shift+R";
     /// <summary>Title of Teaching Studio's drawing layer window, which OBS's annotation source captures.</summary>
     public const string InkWindowTitle = "Teaching Studio Ink";
 
@@ -443,10 +445,13 @@ public static class StudioDefaults
             .Concat([config.CameraHotkey, config.DrawHotkey, config.ClearInkHotkey])
             .Where(h => !string.IsNullOrWhiteSpace(h))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        if (taken.Contains(config.ZoomHotkey)) config.ZoomHotkey = "";
-        if (taken.Contains(config.SpotlightHotkey)) config.SpotlightHotkey = "";
-        if (taken.Contains(config.WhiteboardHotkey)) config.WhiteboardHotkey = "";
-        if (taken.Contains(config.BreakHotkey)) config.BreakHotkey = "";
+        // In the order they came: an older tool keeps its key when a newer one starts with the same.
+        config.ZoomHotkey = Free(config.ZoomHotkey);
+        config.SpotlightHotkey = Free(config.SpotlightHotkey);
+        config.WhiteboardHotkey = Free(config.WhiteboardHotkey);
+        config.BreakHotkey = Free(config.BreakHotkey);
+        config.RecordHotkey = Free(config.RecordHotkey);
+        string Free(string? hotkey) => string.IsNullOrWhiteSpace(hotkey) || !taken.Add(hotkey) ? "" : hotkey;
     }
 
     /// <summary>

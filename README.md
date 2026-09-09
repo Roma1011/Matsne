@@ -5,9 +5,13 @@ You switch between six teaching scenes with one click or a hotkey, or show any o
 [Free share](#free-share-any-one-window). Students only ever see one
 1920×1080 picture, the **students' view**: never your desktop, notifications, other browser tabs or private windows.
 
-Since version 1.2 Teaching Studio builds that picture itself, with its **built-in engine**: no OBS needed.
-It can still drive OBS Studio instead, as earlier versions did (Settings → *What builds the students' picture*;
-see [Built-in engine and OBS](#built-in-engine-and-obs)).
+- **Lessons with a plan**: parts with their minutes, the picture that belongs to each, and notes only you see.
+- **Cards over the picture**: an exercise timer, a message, a link with its QR code, a student picked at random.
+- **A pen for every window**, zoom, spotlight, pressed keys, and a whiteboard with pages.
+- **Recording** of exactly what students see, with chapters, snapshots, and a summary page to send afterwards.
+
+Teaching Studio builds the picture itself, with its **built-in engine**; nothing else has to be installed. It can also
+drive OBS Studio (Settings, *Engine*; see [Built-in engine and OBS](#built-in-engine-and-obs)).
 
 ```
  PowerPoint ─┐
@@ -276,10 +280,24 @@ the halves. The same window can't be on both halves. Students keep the scene bef
 
 ## Hotkeys
 
-The defaults are **Ctrl+Alt+F1 … Ctrl+Alt+F5** and **Ctrl+Alt+F7** for the scenes, **Ctrl+Alt+F8** for the camera of the
-live scene, **Ctrl+Alt+F9** for the pen and **Ctrl+Alt+F10** to clear the ink. With the built-in engine, the
-[teaching tools](#teaching-tools) have **Ctrl+Alt+F11** (zoom), **Ctrl+Alt+F12** (spotlight), **Ctrl+Alt+Shift+F9**
-(whiteboard) and **Ctrl+Alt+F6** (break). None of them is a plain F-key, on purpose. Windows delivers a
+| | |
+|---|---|
+| Ctrl+Alt+F1 to F5, and F7 | The six scenes |
+| Ctrl+Alt+F6 | Break |
+| Ctrl+Alt+F8 | Camera of the live scene |
+| Ctrl+Alt+F9 | Pen |
+| Ctrl+Alt+F10 | Clear all ink |
+| Ctrl+Alt+F11 | Zoom |
+| Ctrl+Alt+F12 | Spotlight |
+| Ctrl+Alt+Shift+F8 | Compact bar |
+| Ctrl+Alt+Shift+F9 | Whiteboard |
+| Ctrl+Alt+Shift+F10 | Snapshot |
+| Ctrl+Alt+Shift+F11 | Start the lesson, then its next part |
+| Ctrl+Alt+Shift+F12 | Exercise timer |
+| Ctrl+Alt+Shift+R | Record |
+| Ctrl+K, in the panel | Search |
+
+None of them is a plain F-key, on purpose. Windows delivers a
 global hotkey only to the application that registered it. If Teaching Studio took plain **F5**,
 PowerPoint would no longer start the slide show with F5, and Rider/Visual Studio would stop debugging
 with F5. **F2** (rename) and **F1** (help) would also break everywhere.
@@ -371,7 +389,30 @@ The board opens over the window students were looking at, and the pen turns on. 
 Students see a title, the time that is left and when you will be back. The camera is really switched off, not only covered.
 **Your microphone belongs to Meet: mute it there yourself.** At 00:00 the screen stays, with another text, until you end
 the break with the button, the hotkey or a scene. Choosing another length during a break starts the countdown again.
-Change the three texts in **Settings → Break screen**.
+Change the three texts in **Settings**, *Students' picture*.
+
+### Recording
+
+**Record** (top right, next to *Open students' view*) saves the lesson as an MP4 file: exactly what students see,
+1920×1080 at 30 frames per second, with your microphone. Click it again (or press **Ctrl+Alt+Shift+R**) to stop; the
+file is then saved in **Videos\Teaching Studio** as *Lecture 2026-12-20 18-05.mp4*, or with the name of the lesson. An existing file is never
+overwritten.
+
+- It records the **students' view** and nothing else: never your desktop, other windows or notifications. If the
+  students' view is closed, Record opens it first. Closing it during a recording stops and saves the recording.
+- While recording, the button shows the time and a small bar that moves when the microphone hears you. A warning
+  sign means there is no sound (the reason is in the activity log); the picture is recorded anyway.
+- Beside it lies a small text file with the **chapters**: the parts of the lesson, or the scenes, and your marks. Paste it into the
+  description of the video on YouTube and the video gets chapters.
+- Meet can use the same microphone at the same time.
+- Closing Teaching Studio saves the recording first. The file is complete only once it is saved: if the computer
+  loses power while recording, the file can't be played.
+- **Settings**, *Recording*: the folder (snapshots and summaries go there too), the microphone (Windows' default, or a chosen one) and whether to record it.
+  A missing folder is created. **Controlled folder access** (Windows Security → Ransomware protection) protects Videos,
+  Documents, Pictures and the Desktop from apps it doesn't know: then the recording goes to
+  **%USERPROFILE%\Teaching Studio recordings** and the activity log says so. To record into Videos, add
+  TeachingStudio.exe under *Allow an app through Controlled folder access*.
+- With the OBS engine, record in OBS itself (*Start Recording*); the button is hidden.
 
 ---
 
@@ -609,6 +650,8 @@ document it.
 | Uninstaller and install log | `TeachingStudioSetup.exe`, `install-log.txt` and `setup-files.txt` in the install folder |
 | Earlier versions | `%LOCALAPPDATA%\Programs\TeachingStudio.backup-<version>-<date>` (made by Setup before each update) |
 | Settings, sources, layouts | `%APPDATA%\TeachingStudio\studio.json` |
+| Log of the last two weeks | `%APPDATA%\TeachingStudio\logs` |
+| Recordings, snapshots, summaries | `Videos\Teaching Studio`, or the folder chosen in Settings |
 | Encrypted password (optional) | `%APPDATA%\TeachingStudio\obs-websocket.secret` |
 | Demo browser profile | `%LOCALAPPDATA%\TeachingStudio\DemoBrowserProfile` |
 | OBS backups | `%APPDATA%\obs-studio-backups\` |
@@ -682,7 +725,8 @@ the camera corner and the pen are the same with both, and switching takes effect
 | Pen, shapes and text | drawn into the picture | captured from the ink layer by OBS |
 | Teaching tools (zoom, spotlight, whiteboard, break…) | yes | no |
 | Background blur | NVIDIA RTX, with NVIDIA's Video Effects runtime | the same, as an OBS filter |
-| Recording or streaming | no | yes, with OBS |
+| Recording | yes, with chapters | in OBS itself |
+| Streaming | no | yes, with OBS |
 | Command line | `windows` and `password` only | every command |
 
 Upgrading from 1.1 switches to the built-in engine (the old `studio.json` is kept as `studio.json.v7.bak`). OBS's
