@@ -270,7 +270,11 @@ public sealed unsafe class LectureRecorder : IDisposable
         {
             MF.SetUInt32(attributes, MF.EnableHardwareTransforms, 1);
             MF.SetGuid(attributes, MF.ContainerType, MF.ContainerMpeg4);
-            Com.Check(MF.MFCreateSinkWriterFromURL(Path, 0, attributes, out _writer), "Creating the recording file");
+            var hr = MF.MFCreateSinkWriterFromURL(Path, 0, attributes, out _writer);
+            if (hr is unchecked((int)0x80070002) or unchecked((int)0x80070003) or unchecked((int)0x80070005))
+                throw new InvalidOperationException($"Windows did not let Teaching Studio create {Path} (0x{hr:X8}). " +
+                    "Controlled folder access in Windows Security may protect that folder; choose another one in Settings → Recording.");
+            Com.Check(hr, "Creating the recording file");
         }
         finally
         {

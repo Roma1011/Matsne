@@ -80,8 +80,7 @@ public sealed class RecordingViewModel : ObservableObject
         {
             var window = await _studentView();
             var settings = _studio.Config.Recording;
-            var folder = settings.FolderOrDefault;
-            var path = UniquePath(folder, $"Lecture {DateTime.Now:yyyy-MM-dd HH-mm}");
+            var path = WritablePath(settings.FolderOrDefault, $"Lecture {DateTime.Now:yyyy-MM-dd HH-mm}");
             var recorder = new LectureRecorder(window, path, (int)_studio.Config.Canvas.Width, (int)_studio.Config.Canvas.Height,
                 settings.RecordMicrophone ? settings.Microphone : null);
             await recorder.StartAsync();
@@ -177,6 +176,52 @@ public sealed class RecordingViewModel : ObservableObject
         var arguments = _lastFile is not null && File.Exists(_lastFile) ? $"/select,\"{_lastFile}\"" : $"\"{folder}\"";
         Process.Start(new ProcessStartInfo("explorer.exe", arguments) { UseShellExecute = true });
     }
+
+    /// <summary>
+    /// A new file in <paramref name="folder"/>, which is created when it is missing. When Windows does not let Teaching
+    /// Studio write there, the recording goes to <see cref="RecordingSettings.FallbackFolder"/> and the log says why.
+    /// </summary>
+    private string WritablePath(string folder, string name)
+    {
+        if (TryWritable(folder, name, out var path, out var problem)) return path;
+        var fallback = RecordingSettings.FallbackFolder;
+        var why = IsBlockedByWindows(problem)
+            ? $"Windows Security does not let Teaching Studio write to {folder} (Controlled folder access protects Videos, Documents, Pictures and the Desktop). " +
+              "To record there: Windows Security → Virus & threat protection → Ransomware protection → Allow an app through Controlled folder access → add TeachingStudio.exe."
+            : $"{folder} can't be used: {problem!.Message}";
+        if (!string.Equals(Path.GetFullPath(folder).TrimEnd('\\'), Path.GetFullPath(fallback).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) &&
+            TryWritable(fallback, name, out path, out _))
+        {
+            _main.Log($"{why} This recording is saved in {fallback}.", LogLevel.Warning);
+            return path;
+        }
+        throw new InvalidOperationException(why + " Choose another folder in Settings → Recording.");
+    }
+
+    /// <summary>Creates the folder if needed and checks that a file can be made there (an empty one, removed again).</summary>
+    private static bool TryWritable(string folder, string name, out string path, out Exception? problem)
+    {
+        path = "";
+        problem = null;
+        try
+        {
+            Directory.CreateDirectory(folder);
+            path = UniquePath(folder, name);
+            using (new FileStream(path, FileMode.CreateNew, FileAccess.Write)) { }
+            File.Delete(path);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            problem = e;
+            return false;
+        }
+    }
+
+    /// <summary>Controlled folder access says "not found" or "access denied" to the apps it blocks.</summary>
+    private static bool IsBlockedByWindows(Exception? e) =>
+        e is UnauthorizedAccessException or FileNotFoundException or DirectoryNotFoundException ||
+        e?.HResult is unchecked((int)0x80070002) or unchecked((int)0x80070003) or unchecked((int)0x80070005);
 
     /// <summary>A new file name: an existing recording is never overwritten.</summary>
     private static string UniquePath(string folder, string name)
