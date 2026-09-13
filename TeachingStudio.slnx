@@ -6,4 +6,7 @@
     <Project Path="src/TeachingStudio.Engine/TeachingStudio.Engine.csproj" />
     <Project Path="src/TeachingStudio.Setup/TeachingStudio.Setup.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TeachingStudio.Tests/TeachingStudio.Tests.csproj" />
+  </Folder>
 </Solution>

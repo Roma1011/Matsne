@@ -10,6 +10,7 @@ using Microsoft.Win32;
 using TeachingStudio.App.Mvvm;
 using TeachingStudio.App.Services;
 using TeachingStudio.App.Views;
+using TeachingStudio.Core.Lessons;
 using TeachingStudio.Core.Obs;
 using TeachingStudio.Core.Studio;
 using TeachingStudio.Core.Windowing;
@@ -123,6 +124,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     /// <summary>The Record button: the students' view to an MP4 file.</summary>
     public RecordingViewModel Recording { get; }
+    /// <summary>What happened in the lesson: for the chapters of a recording and the summary page.</summary>
+    public LessonJournal Journal { get; } = new();
     public bool IsConnected => _studio.IsConnected;
     /// <summary>OBS builds the students' picture (otherwise Teaching Studio's own engine does).</summary>
     public bool UsesObs => _studio.UsesObs;

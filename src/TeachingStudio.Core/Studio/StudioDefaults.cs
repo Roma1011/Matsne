@@ -1,3 +1,4 @@
+using TeachingStudio.Core.Lessons;
 using TeachingStudio.Core.Obs;
 using TeachingStudio.Core.Windowing;
 
@@ -40,7 +41,7 @@ public static class StudioDefaults
     /// windows chosen for the two halves of Split Screen; version 14 added lessons, the cards over the picture, the
     /// compact bar and the hotkeys of these.
     /// </summary>
-    public const int CurrentVersion = 13;
+    public const int CurrentVersion = 14;
 
     /// <summary>Switches the camera corner of the live scene. Ctrl+Alt keeps F8 free for every other app.</summary>
     public const string CameraHotkey = "Ctrl+Alt+F8";
@@ -65,6 +66,21 @@ public static class StudioDefaults
 
     /// <summary>Starts and stops recording. A letter with three modifiers: no editor or PowerPoint uses it.</summary>
     public const string RecordHotkey = "Ctrl+Alt+Shift+R";
+
+    // The whiteboard's neighbours: Ctrl+Alt+Shift with an F key. Letters would take Ś, Ń and the like from keyboards
+    // whose AltGr types them.
+    /// <summary>Saves a picture of what students see.</summary>
+    public const string SnapshotHotkey = "Ctrl+Alt+Shift+F10";
+
+    /// <summary>The next part of the lesson.</summary>
+    public const string NextPartHotkey = "Ctrl+Alt+Shift+F11";
+
+    /// <summary>The exercise timer.</summary>
+    public const string TimerHotkey = "Ctrl+Alt+Shift+F12";
+
+    /// <summary>The compact bar instead of the panel, and back.</summary>
+    public const string CompactHotkey = "Ctrl+Alt+Shift+F8";
+
     /// <summary>Title of Teaching Studio's drawing layer window, which OBS's annotation source captures.</summary>
     public const string InkWindowTitle = "Teaching Studio Ink";
 
@@ -84,7 +100,7 @@ public static class StudioDefaults
 
     private const string LiveDrawDescription = "LiveDraw ink, layered over the slides, editor and other windows exactly where you draw on screen.";
     private const string InkDescription =
-        "Ink from Teaching Studio's pen (Drawing, under the scenes), layered over the slides, editor and other windows exactly where you draw on screen.";
+        "Ink from Teaching Studio's pen, layered over the slides, editor and other windows exactly where you draw on screen.";
 
     /// <summary>
     /// Top right. Where Live Coding shows its slide thumbnail there, the corner moves down below it
@@ -124,7 +140,23 @@ public static class StudioDefaults
             AddAnnotationItems(scene);
             AddCameraCorner(scene, CameraCornerBox);
         }
+        SetStudentLanguage(config, StudentTexts.Detect());
         return config;
+    }
+
+    /// <summary>
+    /// Changes the language of the words students read. Texts the teacher wrote stay; those that are still the ones of
+    /// some language become the new language's.
+    /// </summary>
+    public static void SetStudentLanguage(StudioConfig config, StudentTexts texts)
+    {
+        config.Tools.StudentLanguage = texts.Code;
+        config.Tools.BreakTitle = Translated(config.Tools.BreakTitle, t => t.BreakTitle);
+        config.Tools.BreakNote = Translated(config.Tools.BreakNote, t => t.BreakNote);
+        config.Tools.BreakOver = Translated(config.Tools.BreakOver, t => t.BreakOver);
+
+        string Translated(string now, Func<StudentTexts, string> text) =>
+            now.Trim().Length == 0 || StudentTexts.All.Any(t => text(t) == now.Trim()) ? text(texts) : now;
     }
 
     private static StudioConfig CreateBase() => new()
@@ -140,7 +172,7 @@ public static class StudioDefaults
             {
                 Id = Slides, ObsName = "Slides (PowerPoint)", Adapter = SourceAdapter.PowerPointSlideShow,
                 Fallback = WindowFallback.ExactTitleOnly, CaptureCursor = true,
-                Description = "The PowerPoint Slide Show window only — never the editing window.",
+                Description = "The PowerPoint slide show only, never the window you edit in.",
                 Match = new WindowMatchRule
                 {
                     Executables = ["POWERPNT.EXE"],
@@ -154,7 +186,7 @@ public static class StudioDefaults
             new SourceDefinition
             {
                 Id = Code, ObsName = "Code Editor", Fallback = WindowFallback.SameExecutable,
-                Description = "Rider, Visual Studio Code, VSCodium or Visual Studio — whichever editor you last used.",
+                Description = "Rider, Visual Studio Code, VSCodium or Visual Studio: whichever you used last.",
                 Match = new WindowMatchRule { Executables = [.. CodeEditors] },
             },
             new SourceDefinition
@@ -166,7 +198,7 @@ public static class StudioDefaults
             new SourceDefinition
             {
                 Id = Browser, ObsName = "Demo Browser", Fallback = WindowFallback.ExactTitleOnly,
-                Description = "A dedicated browser window with its own clean profile — your personal tabs are never captured.",
+                Description = "A browser of its own with an empty profile. Your own tabs are never shown.",
                 Match = new WindowMatchRule
                 {
                     Executables = ["msedge.exe", "chrome.exe"],
@@ -224,14 +256,17 @@ public static class StudioDefaults
 
     /// <summary>A source that shows exactly one window chosen with a click, and nothing once it closes.</summary>
     public static bool IsPinned(string sourceId) => sourceId is Share or SplitLeft or SplitRight;
+
     /// <summary>The window source of one half of Split Screen.</summary>
     public static bool IsSplitWindow(string sourceId) => sourceId is SplitLeft or SplitRight;
+
     private static SourceDefinition SplitSource(string id) => new()
     {
         Id = id, ObsName = id == SplitLeft ? "Split Screen · left window" : "Split Screen · right window",
         Fallback = WindowFallback.ExactTitleOnly,
         Description = $"The window you chose for the {(id == SplitLeft ? "left" : "right")} half of Split Screen. Teaching Studio forgets it when the window closes.",
     };
+
     /// <summary>
     /// The two halves of Split Screen: its two window items, left first. Null when the scene is missing or its layout
     /// was changed so that it has no two halves.
@@ -406,6 +441,17 @@ public static class StudioDefaults
         if (config.Version < 11) DropTakenHotkeys(config);
         if (config.Version < 12) AddShare(config);
         if (config.Version < 13) AddSplitWindows(config);
+        if (config.Version < 14)
+        {
+            // Break texts of earlier versions were Georgian unless the teacher changed them: whoever kept them teaches in Georgian.
+            if (config.Tools.StudentLanguage.Length == 0)
+                config.Tools.StudentLanguage = (StudentTexts.All.FirstOrDefault(t => t.BreakTitle == config.Tools.BreakTitle.Trim()) ?? StudentTexts.Detect()).Code;
+            DropTakenHotkeys(config);
+            // The descriptions of the sources that come with the studio are the program's own words; nobody can edit them.
+            var fresh = Create();
+            foreach (var source in config.Sources)
+                if (fresh.FindSource(source.Id) is { } same && same.Kind == source.Kind) source.Description = same.Description;
+        }
         config.Version = CurrentVersion;
         return true;
     }
@@ -451,6 +497,11 @@ public static class StudioDefaults
         config.WhiteboardHotkey = Free(config.WhiteboardHotkey);
         config.BreakHotkey = Free(config.BreakHotkey);
         config.RecordHotkey = Free(config.RecordHotkey);
+        config.SnapshotHotkey = Free(config.SnapshotHotkey);
+        config.NextPartHotkey = Free(config.NextPartHotkey);
+        config.TimerHotkey = Free(config.TimerHotkey);
+        config.CompactHotkey = Free(config.CompactHotkey);
+
         string Free(string? hotkey) => string.IsNullOrWhiteSpace(hotkey) || !taken.Add(hotkey) ? "" : hotkey;
     }
 

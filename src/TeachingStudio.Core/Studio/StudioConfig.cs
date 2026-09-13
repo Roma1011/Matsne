@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using TeachingStudio.Core.Lessons;
 using TeachingStudio.Core.Obs;
 using TeachingStudio.Core.Windowing;
 
@@ -169,7 +170,7 @@ public sealed class SceneDefinition
 public sealed class DemoBrowserSettings
 {
     public string BrowserPath { get; set; } = @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe";
-    public string StartUrl { get; set; } = "https://localhost:5001/swagger";
+    public string StartUrl { get; set; } = "https://www.google.com";
     /// <summary>App mode = a window without tabs or address bar.</summary>
     public bool AppMode { get; set; } = false;
     public string ProfileFolderName { get; set; } = "DemoBrowserProfile";
@@ -220,6 +221,49 @@ public sealed class RecordingSettings
         : Environment.ExpandEnvironmentVariables(Folder.Trim());
 }
 
+/// <summary>The panel's colours.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum PanelTheme { Dark, Light, Windows }
+
+/// <summary>The outline of the camera corner (built-in engine; OBS shows it as a rectangle).</summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum CameraShape { Rounded, Circle, Square }
+
+/// <summary>Where a window of the panel was, in physical pixels; empty until it was moved once.</summary>
+public sealed class WindowPlace
+{
+    public int X { get; set; }
+    public int Y { get; set; }
+    public int Width { get; set; }
+    public int Height { get; set; }
+    public bool Maximized { get; set; }
+    [JsonIgnore]
+    public bool IsSet => Width > 0 && Height > 0;
+}
+
+/// <summary>How the panel looks and where its windows are.</summary>
+public sealed class PanelSettings
+{
+    public PanelTheme Theme { get; set; } = PanelTheme.Dark;
+    public WindowPlace Window { get; set; } = new();
+    /// <summary>The compact bar that replaces the panel on a small screen.</summary>
+    public WindowPlace Bar { get; set; } = new();
+    /// <summary>The version whose news was shown last.</summary>
+    public string SeenVersion { get; set; } = "";
+}
+
+/// <summary>What students see over the live picture: timer, message, link and a picked name (built-in engine).</summary>
+public sealed class CardSettings
+{
+    public int TimerMinutes { get; set; } = 5;
+    /// <summary>The timer fills the middle of the picture instead of a corner.</summary>
+    public bool TimerLarge { get; set; }
+    public string Message { get; set; } = "";
+    public string Link { get; set; } = "";
+    /// <summary>The group's names, for picking one at random. They stay on this computer.</summary>
+    public List<string> Names { get; set; } = [];
+}
+
 /// <summary>
 /// The teaching tools of the built-in engine, remembered between runs. They change only the students' picture.
 /// Zoom, spotlight, whiteboard and break always start off.
@@ -234,13 +278,21 @@ public sealed class TeachingToolsSettings
     public bool ShowKeys { get; set; }
     /// <summary>The whiteboard is dark instead of white.</summary>
     public bool DarkWhiteboard { get; set; }
+    /// <summary>Lines on the whiteboard to write on.</summary>
+    public BoardPattern BoardPattern { get; set; } = BoardPattern.Plain;
     public int BreakMinutes { get; set; } = 10;
+    /// <summary>Language of the words Teaching Studio itself shows students (<see cref="StudentTexts"/>); empty: not chosen yet.</summary>
+    public string StudentLanguage { get; set; } = "";
     public string BreakTitle { get; set; } = "შესვენება";
     /// <summary>Under the countdown; {time} is the time the break ends, for example 19:45.</summary>
     public string BreakNote { get; set; } = "დავბრუნდებით {time}-ზე";
     /// <summary>Replaces the note when the time is up, until the teacher ends the break.</summary>
     public string BreakOver { get; set; } = "ახლავე ვიწყებთ";
 }
+
+/// <summary>What is printed on the whiteboard.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum BoardPattern { Plain, Grid, Dots, Lines }
 
 public sealed class StudioConfig
 {
@@ -279,13 +331,32 @@ public sealed class StudioConfig
     public string BreakHotkey { get; set; } = StudioDefaults.BreakHotkey;
     /// <summary>Global hotkey that starts or stops recording the students' view (built-in engine only).</summary>
     public string RecordHotkey { get; set; } = StudioDefaults.RecordHotkey;
+    /// <summary>Global hotkey that saves a picture of what students see (built-in engine only).</summary>
+    public string SnapshotHotkey { get; set; } = StudioDefaults.SnapshotHotkey;
+    /// <summary>Global hotkey that goes on to the lesson's next part.</summary>
+    public string NextPartHotkey { get; set; } = StudioDefaults.NextPartHotkey;
+    /// <summary>Global hotkey that shows or hides the exercise timer (built-in engine only).</summary>
+    public string TimerHotkey { get; set; } = StudioDefaults.TimerHotkey;
+    /// <summary>Global hotkey that swaps the panel for the compact bar and back.</summary>
+    public string CompactHotkey { get; set; } = StudioDefaults.CompactHotkey;
     public RecordingSettings Recording { get; set; } = new();
+    public PanelSettings Panel { get; set; } = new();
+    public CardSettings Cards { get; set; } = new();
+    /// <summary>The lessons prepared beforehand.</summary>
+    public List<LessonPlan> Lessons { get; set; } = [];
+    /// <summary>Id of the lesson chosen last.</summary>
+    public string? CurrentLesson { get; set; }
+    public CameraShape CameraShape { get; set; } = CameraShape.Rounded;
     /// <summary>The pen as last used.</summary>
     public InkSettings Ink { get; set; } = new();
     public TeachingToolsSettings Tools { get; set; } = new();
     public DemoBrowserSettings DemoBrowser { get; set; } = new();
     public List<SourceDefinition> Sources { get; set; } = [];
     public List<SceneDefinition> Scenes { get; set; } = [];
+
+    /// <summary>The words Teaching Studio itself shows students.</summary>
+    [JsonIgnore]
+    public StudentTexts StudentTexts => Tools.StudentLanguage.Length == 0 ? StudentTexts.Detect() : StudentTexts.For(Tools.StudentLanguage);
 
     public SourceDefinition? FindSource(string id) => Sources.FirstOrDefault(s => s.Id == id);
     public SceneDefinition? FindScene(string keyOrName) => Scenes.FirstOrDefault(s =>
