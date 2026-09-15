@@ -20,6 +20,7 @@
   <ItemGroup>
     <Resource Include="..\TeachingStudio.App\Assets\logo.png" Link="Assets\logo.png" />
     <Resource Include="..\TeachingStudio.App\Assets\TeachingStudio.ico" Link="Assets\TeachingStudio.ico" />
+    <Page Include="..\TeachingStudio.App\Themes\Dark.xaml" Link="Themes\Dark.xaml" />
   </ItemGroup>
   <ItemGroup Condition="'$(PayloadZip)' != ''">
     <EmbeddedResource Include="$(PayloadZip)" LogicalName="payload.zip" />

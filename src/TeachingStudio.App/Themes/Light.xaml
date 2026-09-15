@@ -1,0 +1,130 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- The light panel, for bright rooms. The same colours, a step darker, so texts keep their contrast on white. -->
+    <SolidColorBrush x:Key="BgBrush" Color="#F4F3F8" />
+    <SolidColorBrush x:Key="PanelBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="CardBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="CardHoverBrush" Color="#ECEAF4" />
+    <SolidColorBrush x:Key="LineBrush" Color="#DAD7E6" />
+    <SolidColorBrush x:Key="LineStrongBrush" Color="#B4B0C8" />
+    <SolidColorBrush x:Key="TextBrush" Color="#1B1926" />
+    <SolidColorBrush x:Key="MutedBrush" Color="#625F75" />
+    <SolidColorBrush x:Key="ControlBrush" Color="#ECEAF4" />
+    <SolidColorBrush x:Key="ControlHoverBrush" Color="#E0DDEC" />
+    <SolidColorBrush x:Key="ControlPressedBrush" Color="#D3CFE3" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="#7B3FF2" />
+    <SolidColorBrush x:Key="AccentPressedBrush" Color="#5B21C9" />
+    <SolidColorBrush x:Key="AccentTextBrush" Color="#5B21C9" />
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#1F6A2FE0" />
+    <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="LiveBrush" Color="#0F8F4B" />
+    <SolidColorBrush x:Key="LiveSoftBrush" Color="#1A0F8F4B" />
+    <SolidColorBrush x:Key="OnLiveBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="WarnBrush" Color="#A05E00" />
+    <SolidColorBrush x:Key="WarnSoftBrush" Color="#1FC27700" />
+    <SolidColorBrush x:Key="ErrorBrush" Color="#C92A2A" />
+    <SolidColorBrush x:Key="ErrorSoftBrush" Color="#1AC92A2A" />
+    <SolidColorBrush x:Key="RecordBrush" Color="#D63A3A" />
+    <SolidColorBrush x:Key="ScrimBrush" Color="#661B1926" />
+    <SolidColorBrush x:Key="WellBrush" Color="#1B1926" />
+
+    <!-- Windows' Fluent controls (text boxes, check boxes, lists) in the same accent colour instead of the one set in Windows. -->
+    <SolidColorBrush x:Key="AccentButtonBackground" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="AccentFillColorSelectedTextBackgroundBrush" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="AccentTextFillColorTertiaryBrush" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="CalendarViewSelectedBackground" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="CalendarViewSelectedBorderBrush" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="CalendarViewTodayBackground" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillIndeterminate" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillIndeterminatePointerOver" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillIndeterminatePressed" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPressed" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeIndeterminate" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeIndeterminatePointerOver" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeIndeterminatePressed" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="ComboBoxBorderBrushFocused" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="ComboBoxItemPillFillBrush" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="DatePickerBorderBrushFocused" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="DatePickerFocusedBorderBrush" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="HyperlinkButtonForegroundPressed" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="InfoBarInformationalSeverityIconBackground" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="ListBoxItemBackgroundSelectedPressedThemeBrush" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="ListBoxItemSelectedBackgroundPointerOverThemeBrush" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="ListBoxItemSelectedBackgroundPressedThemeBrush" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="ListBoxItemSelectedBackgroundThemeBrush" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="ListViewItemPillFillBrush" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="ProgressBarForeground" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="ProgressRingForegroundThemeBrush" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="RadioButtonCheckOuterEllipseCheckedFillPointerOver" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="RadioButtonCheckOuterEllipseCheckedFillPressed" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="RadioButtonCheckOuterEllipseCheckedStrokePressed" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFill" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStroke" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePointerOver" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="RatingControlSelectedForeground" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="SliderThumbBackground" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="SystemFillColorAttentionBrush" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="TextControlFocusedBorderBrush" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="ToggleSwitchStrokeOnPointerOver" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="TreeViewItemSelectionIndicatorForeground" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#6A2FE0" />
+    <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#5B21C9" />
+    <SolidColorBrush x:Key="AccentTextFillColorSecondaryBrush" Color="#5B21C9" />
+    <SolidColorBrush x:Key="DataGridRowSelectedBackgroundThemeBrush" Color="#5B21C9" />
+    <SolidColorBrush x:Key="HyperlinkButtonForeground" Color="#5B21C9" />
+    <SolidColorBrush x:Key="HyperlinkButtonForegroundPointerOver" Color="#5B21C9" />
+    <SolidColorBrush x:Key="HyperlinkForeground" Color="#5B21C9" />
+    <SolidColorBrush x:Key="HyperlinkForegroundPointerOver" Color="#5B21C9" />
+    <SolidColorBrush x:Key="ThumbRateForeground" Color="#5B21C9" />
+    <SolidColorBrush x:Key="AccentButtonForeground" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="CheckBoxCheckGlyphForeground" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="DataGridRowSelectedForegroundThemeBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#CCFFFFFF" />
+    <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundPressed" Color="#CCFFFFFF" />
+    <SolidColorBrush x:Key="TextOnAccentFillColorSecondaryBrush" Color="#CCFFFFFF" />
+    <SolidColorBrush x:Key="ToolTipBackground" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="ToolTipBackgroundBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#B4B0C8" />
+    <SolidColorBrush x:Key="ToolTipForeground" Color="#1B1926" />
+    <SolidColorBrush x:Key="ToolTipForegroundBrush" Color="#1B1926" />
+    <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#B4B0C8" />
+    <!-- The line under a text box that has the keyboard -->
+    <LinearGradientBrush x:Key="TextControlBorderBrushFocused" MappingMode="Absolute" StartPoint="0,0" EndPoint="0,2">
+        <LinearGradientBrush.RelativeTransform>
+            <ScaleTransform CenterY="0.5" ScaleY="-1" />
+        </LinearGradientBrush.RelativeTransform>
+        <GradientStop Offset="1" Color="#6A2FE0" />
+        <GradientStop Offset="1" Color="#0F000000" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="TextControlElevationBorderFocusedBrush" MappingMode="Absolute" StartPoint="0,0" EndPoint="0,2">
+        <LinearGradientBrush.RelativeTransform>
+            <ScaleTransform CenterY="0.5" ScaleY="-1" />
+        </LinearGradientBrush.RelativeTransform>
+        <GradientStop Offset="1" Color="#6A2FE0" />
+        <GradientStop Offset="1" Color="#0F000000" />
+    </LinearGradientBrush>
+</ResourceDictionary>
