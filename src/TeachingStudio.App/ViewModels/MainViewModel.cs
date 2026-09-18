@@ -26,6 +26,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private const int MaxLogEntries = 250;
 
     private readonly StudioController _studio;
+    private readonly StudioLog? _file;
     private readonly HotkeyService _hotkeys = new();
     /// <summary>Esc, Ctrl+Z and Ctrl+Y: taken only while the pen is on, so they never reach the app under the pen.</summary>
     private readonly HotkeyService _penHotkeys = new();
@@ -57,10 +58,16 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private string _previewCaption = "Preview appears when OBS is connected";
     private string? _errorText;
     private string _busyText = "";
+    private string _liveName = "";
+    private string? _liveProblem;
+    private LogEntry? _lastLog;
 
-    public MainViewModel(StudioController studio)
+    /// <param name="studio">The studio.</param>
+    /// <param name="file">The log on disk; none in tests.</param>
+    public MainViewModel(StudioController studio, StudioLog? file = null)
     {
         _studio = studio;
+        _file = file;
 
         SwitchSceneCommand = new AsyncCommand(p => SwitchSceneAsync((string)p!), OnError, _ => CanControlScenes);
         ChooseSplitCommand = new RelayCommand(() => SplitChooseRequested?.Invoke(), () => CanControlScenes);
@@ -135,9 +142,23 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     /// <summary>The built-in engine's live picture, for tests.</summary>
     public StageCompositor Compositor => _compositor;
 
-    public string HeaderText => UsesObs
-        ? "OBS control panel · students see only the 1920×1080 program output"
-        : "Built-in engine · students see only the 1920×1080 students' view";
+    /// <summary>What students see now, by its name: a scene, "Whiteboard", "Break".</summary>
+    public string LiveName { get => _liveName; private set => Set(ref _liveName, value); }
+    /// <summary>Why students do not see what they should, or null when all is well.</summary>
+    public string? LiveProblem { get => _liveProblem; private set { if (Set(ref _liveProblem, value)) OnPropertyChanged(nameof(LiveHint)); } }
+    /// <summary>One line under the large picture: the problem, or what is left to do before students see it.</summary>
+    public string LiveHint => LiveProblem ?? (UsesObs || IsStudentViewOpen
+        ? "Students see this picture and nothing else."
+        : "Not shared yet. Open the students' view, then share that window in Meet.");
+    /// <summary>The live scene has a camera corner, and it is on.</summary>
+    public bool LiveCameraOn => _studio.LiveScene is { HasCameraSwitch: true, CameraOn: true } && !Tools.IsBreak;
+    public bool LiveHasCamera => _studio.LiveScene is { HasCameraSwitch: true };
+    public string LiveCameraText => LiveCameraOn ? "Camera on" : "Camera off";
+    /// <summary>The newest line of the log, for the line at the bottom of the window.</summary>
+    public LogEntry? LastLog { get => _lastLog; private set => Set(ref _lastLog, value); }
+
+    /// <summary>The log on disk; null in tests.</summary>
+    public StudioLog? LogFile => _file;
     public string OutputToolTip => UsesObs
         ? "Open the OBS program output as a 1920×1080 window, or bring the open one back to that size. Share this window in Google Meet (Present now → A window), never the entire screen."
         : "Open the students' view: a 1920×1080 window with exactly what students see. If it is open, this brings it back to that size. Share this window in Google Meet (Present now → A window), never the entire screen.";
@@ -190,8 +211,15 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public async Task StartAsync()
     {
         Log(UsesObs
-            ? "Teaching Studio started. Students only ever see the OBS program output (1920×1080)."
-            : "Teaching Studio started. Students only ever see the students' view (1920×1080), which Teaching Studio builds itself: no OBS needed.");
+            ? $"Teaching Studio {AppInfo.Version} started. Students only ever see OBS's program output."
+            : $"Teaching Studio {AppInfo.Version} started. Students only ever see the students' view.");
+        if (_studio.Config.Panel.SeenVersion != AppInfo.Version)
+        {
+            // The first start of this version. A new user has the setup guide open and needs no news.
+            if (_studio.Config.SetupCompleted) Log("This version is new. Settings, About lists what has changed.", LogLevel.Success);
+            _studio.Config.Panel.SeenVersion = AppInfo.Version;
+            try { _studio.SaveConfig(); } catch (IOException) { /* said again next time */ }
+        }
         _inkLayer.Show();
         RegisterHotkeys();
         await StartEngineAsync();
@@ -248,6 +276,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         _previewTimer.Stop();
         Tools.Stop();
         Tools.Dispose();
+        KeepAwake.Set(false);
         _compositor.Stop();
         _hotkeys.Dispose();
         _penHotkeys.Dispose();
@@ -289,7 +318,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private void OnEngineChanged()
     {
         OnPropertyChanged(nameof(UsesObs));
-        OnPropertyChanged(nameof(HeaderText));
+        OnPropertyChanged(nameof(LiveHint));
         OnPropertyChanged(nameof(OutputToolTip));
         OnPropertyChanged(nameof(IsStudioReady));
         OnPropertyChanged(nameof(IsConnected));
@@ -306,9 +335,16 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     {
         if (UsesObs) return;
         OnPropertyChanged(nameof(IsStudentViewOpen));
+        OnPropertyChanged(nameof(LiveHint));
+        KeepScreenOn();
         CommandManager.InvalidateRequerySuggested();
     }
 
+    /// <summary>
+    /// The screen neither turns off nor locks while students watch or a recording runs: Windows would stop drawing, and
+    /// they would see a frozen picture.
+    /// </summary>
+    private void KeepScreenOn() => KeepAwake.Set(IsStudentViewOpen || Recording.IsRecording);
     /// <summary>Rebuilds everything derived from studio.json (after Sources or Settings edits).</summary>
     public void ConfigChanged()
     {
@@ -559,9 +595,35 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         var live = Tools.CoverName is null && _studio.IsReady ? _studio.CurrentProgramScene : "";
         foreach (var tile in AllTiles) tile.IsLive = !string.IsNullOrEmpty(live) && tile.ObsName == live;
         Share.Refresh();
-        if (!UsesObs && _studio.Config.PreviewEnabled)
-            PreviewCaption = Tools.CoverName is { } cover ? $"What students see · {cover}"
-                : string.IsNullOrEmpty(live) ? "No scene is live" : $"What students see · {live}";
+        if (!UsesObs && _studio.Config.PreviewEnabled) PreviewCaption = "No scene is live";
+        LiveName = Tools.CoverName ?? AllTiles.FirstOrDefault(t => t.IsLive)?.DisplayName ?? "Nothing is live";
+        if (Tools.CoverName is not null || AllTiles.Any(t => t.IsLive)) Journal.Add(JournalKind.Scene, LiveName, DateTime.Now);
+        LiveProblem = FindLiveProblem();
+        RefreshLiveCamera();
+    }
+
+    private void RefreshLiveCamera()
+    {
+        foreach (var name in new[] { nameof(LiveCameraOn), nameof(LiveHasCamera), nameof(LiveCameraText) }) OnPropertyChanged(name);
+    }
+
+    /// <summary>Students see less than the scene should show: a window that is not open, or is minimized.</summary>
+    private string? FindLiveProblem()
+    {
+        if (UsesObs && !IsConnected) return "Teaching Studio is not connected to OBS.";
+        if (Tools.CoverName is not null || _studio.LiveScene is not { } scene) return null;
+        var windows = scene.Items.Where(scene.IsItemVisible)
+            .Select(i => (Source: _studio.Config.FindSource(i.SourceId), Status: _studio.LastStatuses.FirstOrDefault(s => s.SourceId == i.SourceId)))
+            .Where(x => x is { Source: { Enabled: true, Kind: SourceKind.Window } s, Status: not null } && s.Adapter != SourceAdapter.ScreenOverlay)
+            .ToList();
+        var missing = windows.Where(x => x.Status!.State is SourceState.Missing or SourceState.Unassigned).ToList();
+        if (missing.Count > 0)
+            return missing.Count == windows.Count
+                ? $"Students see an empty picture. {missing[0].Status!.Detail}"
+                : $"{missing[0].Source!.DisplayName} is missing in the picture. {missing[0].Status!.Detail}";
+        return windows.FirstOrDefault(x => x.Status!.State == SourceState.Warning).Status is { } warning
+            ? warning.Window is { IsMinimized: true } ? $"{warning.Name} is minimized: students see its last picture. Restore it." : warning.Detail
+            : null;
     }
 
     private void BuildSceneTiles()
@@ -658,6 +720,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public void RefreshSceneCameras()
     {
         foreach (var tile in AllTiles) tile.RefreshCamera();
+        RefreshLiveCamera();
     }
 
     private async Task ToggleLiveCameraAsync()
@@ -839,6 +902,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
                 row.Update(status, config, _studio.CurrentProgramScene);
             }
             Share.Refresh();
+            LiveProblem = FindLiveProblem();
             if (_output is { IsLoaded: true, IsMinimized: true } && !_warnedMinimized)
             {
                 _warnedMinimized = true;
@@ -956,7 +1020,10 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             _dispatcher.BeginInvoke(() => Log(message, level));
             return;
         }
-        LogEntries.Insert(0, new LogEntry(DateTime.Now, message, level));
+        var entry = new LogEntry(DateTime.Now, message, level);
+        _file?.Write(level.ToString(), message, entry.Time);
+        LogEntries.Insert(0, entry);
+        LastLog = entry;
         while (LogEntries.Count > MaxLogEntries) LogEntries.RemoveAt(LogEntries.Count - 1);
     }
 }

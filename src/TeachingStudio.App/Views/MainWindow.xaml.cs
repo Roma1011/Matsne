@@ -28,6 +28,17 @@ public partial class MainWindow : Window
         };
     }
 
+    /// <summary>The program was started a second time, or something needs the panel: it comes to the front.</summary>
+    public void ComeToFront()
+    {
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Show();
+        // Windows lets a program in the background only blink in the taskbar; a moment on top is allowed.
+        Topmost = true;
+        Activate();
+        Topmost = false;
+    }
+
     // ------------------------------------------------------------------ windows
 
     /// <summary>Shows a window over the panel, or brings the one that is already open to the front.</summary>

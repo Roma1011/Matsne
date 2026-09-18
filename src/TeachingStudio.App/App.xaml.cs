@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
-using System.Windows.Media;
 using TeachingStudio.App.Services;
 using TeachingStudio.App.ViewModels;
 using TeachingStudio.App.Views;
@@ -11,66 +10,109 @@ namespace TeachingStudio.App;
 
 public partial class App : Application
 {
+    private const string InstanceName = @"Local\TeachingStudio.ControlPanel";
+
     private Mutex? _singleInstance;
+    private EventWaitHandle? _showRequest;
+    private StudioLog? _log;
     private MainViewModel? _main;
+    private DateTime _lastErrorShown;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
         // One instance only: global hotkeys can be registered by a single process.
-        _singleInstance = new Mutex(true, @"Local\TeachingStudio.ControlPanel", out var first);
+        // --data <folder>: settings of its own (a demonstration, support, tests), beside the user's own studio.
+        var data = ArgumentAfter(e.Args, "--data");
+        var instance = InstanceName + (data is null ? "" : ".Data");
+        _singleInstance = new Mutex(true, instance, out var first);
+        _showRequest = new EventWaitHandle(false, EventResetMode.AutoReset, instance + ".Show");
         if (!first)
         {
-            MessageBox.Show("Teaching Studio is already running.", "Teaching Studio", MessageBoxButton.OK, MessageBoxImage.Information);
+            // Started again (the desktop shortcut): the one that runs comes to the front.
+            _showRequest.Set();
             Shutdown();
             return;
         }
 
+        try
+        {
+            var store = new StudioConfigStore(data);
+            _log = new StudioLog(store.Folder);
+            _log.Write("Info", $"---- {AppInfo.Name} {AppInfo.Version} starts ----");
+            CatchErrors();
+
+            var controller = new StudioController(store);
+            PanelThemes.Apply(controller.Config.Panel.Theme);
+            // --allow-capture: show the panel in screenshots for this run (documentation, support).
+            CaptureGuard.Enabled = controller.Config.HideControlPanelFromCapture &&
+                                   !e.Args.Contains("--allow-capture", StringComparer.OrdinalIgnoreCase);
+            _main = new MainViewModel(controller, _log);
+            var window = new MainWindow { DataContext = _main };
+            MainWindow = window;
+            window.Show();
+            ShowWhenAsked(window);
+            // The very first start opens the setup guide; afterwards it is in the menu.
+            if (!controller.Config.SetupCompleted) _main.OpenSetupGuideCommand.Execute(null);
+            await _main.StartAsync();
+        }
+        catch (Exception ex)
+        {
+            _log?.Write(ex, "Start");
+            MessageBox.Show(
+                $"Teaching Studio could not start.\n\n{ex.Message}\n\n" +
+                (_log is null ? "" : $"What happened is written in {_log.FileOf(DateTime.Now)}."),
+                AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown(1);
+        }
+    }
+
+    /// <summary>
+    /// Errors nobody handled are written to the log. Those of the user interface do not end the program: a lesson goes
+    /// on, and students keep seeing the picture.
+    /// </summary>
+    private void CatchErrors()
+    {
         DispatcherUnhandledException += (_, args) =>
         {
-            _main?.Log("Unexpected error: " + args.Exception.Message, LogLevel.Error);
             args.Handled = true;
+            _log?.Write(args.Exception, "Unexpected error");
+            // The same error may come with every picture drawn: not a line each time.
+            if (DateTime.Now - _lastErrorShown < TimeSpan.FromSeconds(5)) return;
+            _lastErrorShown = DateTime.Now;
+            _main?.Log($"Unexpected error: {args.Exception.Message} Details are in the log (Settings, About).", LogLevel.Error);
         };
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            if (args.ExceptionObject is Exception ex) _log?.Write(ex, "Teaching Studio ends because of an error");
+        };
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            args.SetObserved();
+            _log?.Write(args.Exception, "Error in the background");
+        };
+    }
 
-        var controller = new StudioController(new StudioConfigStore());
-        // --allow-capture: show the panel in screenshots for this run (documentation, support).
-        CaptureGuard.Enabled = controller.Config.HideControlPanelFromCapture &&
-                               !e.Args.Contains("--allow-capture", StringComparer.OrdinalIgnoreCase);
-        _main = new MainViewModel(controller);
-        var window = new MainWindow { DataContext = _main };
-        MainWindow = window;
-        window.Show();
-        // The very first start opens the setup guide; afterwards it is in the toolbar.
-        if (!controller.Config.SetupCompleted) _main.OpenSetupGuideCommand.Execute(null);
-        await _main.StartAsync();
+    private void ShowWhenAsked(MainWindow window) =>
+        ThreadPool.RegisterWaitForSingleObject(_showRequest!, (_, _) => Dispatcher.BeginInvoke(window.ComeToFront), null, Timeout.Infinite, executeOnlyOnce: false);
+
+    private static string? ArgumentAfter(string[] args, string name)
+    {
+        var at = Array.FindIndex(args, a => a.Equals(name, StringComparison.OrdinalIgnoreCase));
+        return at >= 0 && at + 1 < args.Length ? args[at + 1] : null;
     }
 
     protected override async void OnExit(ExitEventArgs e)
     {
-        if (_main is not null) await _main.DisposeAsync();
+        if (_main is not null)
+        {
+            await _main.DisposeAsync();
+            _log?.Write("Info", $"---- {AppInfo.Name} ends ----");
+        }
         _singleInstance?.Dispose();
         base.OnExit(e);
     }
-}
-
-/// <summary>Maps a source/scene state name to its status colour.</summary>
-public sealed class StateToBrushConverter : IValueConverter
-{
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
-        var key = value?.ToString() switch
-        {
-            "Live" or "Ready" or "Connected" => "LiveBrush",
-            "Warning" or "Missing" or "Unassigned" or "Connecting" => "WarnBrush",
-            "Error" or "NotInObs" or "Disconnected" => "ErrorBrush",
-            _ => "MutedBrush",
-        };
-        return Application.Current.TryFindResource(key) as Brush ?? Brushes.Gray;
-    }
-
-    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        throw new NotSupportedException();
 }
 
 public sealed class InverseBoolToVisibilityConverter : IValueConverter
