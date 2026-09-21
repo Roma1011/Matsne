@@ -144,6 +144,21 @@ public sealed class StageCompositor
         foreach (var item in _boardViews) _board.Children.Add(item.Element);
     }
 
+    /// <summary>The picture as students see it at this moment, in full size.</summary>
+    public BitmapSource Snapshot()
+    {
+        Refresh();
+        var visual = new DrawingVisual();
+        RenderOptions.SetBitmapScalingMode(visual, BitmapScalingMode.HighQuality);
+        using (var draw = visual.RenderOpen()) draw.DrawImage(Preview, new Rect(CanvasSize));
+        var picture = new RenderTargetBitmap((int)_stage.Width, (int)_stage.Height, 96, 96, PixelFormats.Pbgra32);
+        picture.Render(visual);
+        // Opaque: programs that ignore transparency would show a black or white veil.
+        var opaque = new FormatConvertedBitmap(picture, PixelFormats.Bgr24, null, 0);
+        opaque.Freeze();
+        return opaque;
+    }
+
     /// <summary>Shows a key combination to the students for a moment.</summary>
     public void ShowKeys(IReadOnlyList<string> keys) => _keys.Show(keys, DateTime.UtcNow);
 

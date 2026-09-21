@@ -23,10 +23,11 @@ public static class Product
     /// <summary>What this version brings, shown when Setup updates an older version.</summary>
     public static readonly string[] WhatsNew =
     [
-        "Setup guide: fits Teaching Studio to any camera and screen (button at the top of the control panel).",
-        "Shapes in the Drawing card: rectangle, ellipse, line and arrow; move, resize and recolour them.",
-        "The built-in pen replaces LiveDraw.",
-        "New Teaching Studio logo.",
+        "Lessons with a plan: parts with their minutes, what students see, and your notes.",
+        "A timer, a message, a link with its QR code and a picked student over the students' picture.",
+        "Snapshots, chapters for recordings, and a summary page for the students.",
+        "A check before the lesson, and a compact bar for teaching on one screen.",
+        "A new panel with live pictures of every scene, in dark and light.",
     ];
 
     /// <summary>This Setup's version (the version of the files it installs), e.g. 1.1.0.</summary>

@@ -82,6 +82,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         StartObsCommand = new RelayCommand(StartObs);
         OpenSourcesCommand = new RelayCommand(() => OpenSourcesRequested?.Invoke());
         OpenSettingsCommand = new RelayCommand(() => OpenSettingsRequested?.Invoke());
+        SnapshotCommand = new AsyncCommand(TakeSnapshotAsync, OnError, () => !UsesObs && _compositor!.IsRunning);
         OpenSetupGuideCommand = new RelayCommand(() => OpenSetupGuideRequested?.Invoke());
         DismissErrorCommand = new RelayCommand(() => ErrorText = null);
         OpenBackupsCommand = new RelayCommand(() => OpenFolder(ObsConfigFiles.BackupRoot));
@@ -197,6 +198,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public ICommand StartObsCommand { get; }
     public ICommand OpenSourcesCommand { get; }
     public ICommand OpenSettingsCommand { get; }
+    /// <summary>Saves the picture students see, and puts it on the clipboard.</summary>
+    public ICommand SnapshotCommand { get; }
     /// <summary>Opens the setup guide (OBS, screens, studio, camera).</summary>
     public ICommand OpenSetupGuideCommand { get; }
     public ICommand DismissErrorCommand { get; }
@@ -406,12 +409,16 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         Tools.BreakHotkey = Tool(_studio.Config.BreakHotkey, "Break hotkey", () => Tools.IsBreak = !Tools.IsBreak);
         Recording.Hotkey = Tool(_studio.Config.RecordHotkey, "Record hotkey", () => Recording.ToggleCommand.Execute(null));
         Recording.RefreshToolTip();
+        SnapshotHotkey = Tool(_studio.Config.SnapshotHotkey, "Snapshot hotkey", () => Press(SnapshotCommand));
 
         static void Press(ICommand command)
         {
             if (command.CanExecute(null)) command.Execute(null);
         }
     }
+
+    public string SnapshotHotkey { get; private set; } = "";
+    public string SnapshotToolTip => "Save a picture of what students see now and copy it. It is also in the lesson's summary page." + (SnapshotHotkey.Length == 0 ? "" : $" Hotkey: {SnapshotHotkey}.");
 
     private void HotkeyFails(string problem)
     {
@@ -655,6 +662,30 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         if (scene is not null) Log($"Live: {scene.ObsName}");
     }
 
+    /// <summary>
+    /// Saves the students' picture as a PNG file and copies it, so it can be pasted into a chat at once. It holds
+    /// exactly what students see: nothing of the desktop.
+    /// </summary>
+    public async Task TakeSnapshotAsync()
+    {
+        var picture = _compositor.Snapshot();
+        var now = DateTime.Now;
+        var name = "Snapshot";
+        var path = OutputFiles.New(_studio.Config.Recording.FolderOrDefault, $"{name} {now:yyyy-MM-dd HH-mm-ss}", ".png", Log);
+        await Task.Run(() =>
+        {
+            using var file = File.Create(path);
+            new PngBitmapEncoder { Frames = { BitmapFrame.Create(picture) } }.Save(file);
+        });
+        Journal.Add(JournalKind.Snapshot, LiveName, now, path);
+        var copied = true;
+        try { CopyPicture(picture); }
+        catch (System.Runtime.InteropServices.ExternalException) { copied = false; } // another program holds the clipboard
+        Log($"Snapshot saved{(copied ? " and copied" : "")}: {path}", LogLevel.Success);
+    }
+
+    /// <summary>Puts a snapshot on the clipboard (tests leave the teacher's clipboard alone).</summary>
+    public Action<BitmapSource> CopyPicture { get; set; } = Clipboard.SetImage;
     internal Task ShowSceneAsync(string key) => SwitchSceneAsync(key);
 
     /// <summary>Brings the shared window to the front on the teacher's screen (tests leave the screen alone).</summary>
@@ -866,12 +897,15 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         }
     }
 
-    private static void OpenFolder(string path)
+    internal static void OpenFolder(string path)
     {
         Directory.CreateDirectory(path);
         Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true });
     }
 
+    /// <summary>Opens a file's folder with the file selected (tests leave the screen alone).</summary>
+    public Action<string> ShowInFolder { get; set; } = path =>
+        Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
     // ------------------------------------------------------------------ loops
 
     public async Task SyncAsync(bool force = false)

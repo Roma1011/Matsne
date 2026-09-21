@@ -339,6 +339,54 @@ The Samsung G9 is 5120×1440, so a 1920×1080 window fits with plenty of room le
 
 ---
 
+## Lessons
+
+A lesson is a list of parts. Each has a title, its minutes, what students see when it starts (a scene, the whiteboard, a
+break with a countdown, or no change) and notes for yourself. Click **Prepare** in the *Lesson* tab to write one;
+**Edit as text** takes a whole plan at once, one part on each line with its minutes at the end:
+
+```
+Homework review 10
+Inner and outer joins 25
+Break 10
+```
+
+**Start lesson** starts the clock and shows the first part. The tab then has the time left in the part, its notes, what comes
+next, and whether you are ahead or behind, with the time the lesson will end. **Next part** (or Ctrl+Alt+Shift+F11) goes on and
+switches the picture; a click on a part goes straight to it. Nothing moves on by itself: when the time of a part is over, it
+only says so. A lesson can also be started without a plan, for the clock alone.
+
+**Mark** notes a moment; it becomes a chapter of the recording. Marks and notes are never shown to students and are not in the
+summary.
+
+After **End lesson**, **Save summary for students** writes one HTML page with the topics and their minutes, the snapshots, and the
+links and messages you showed. Look through it, then send it or put it online; it needs no other files.
+
+## On screen
+
+The *On screen* tab puts cards over the students' picture. Your own screen stays as it is.
+
+| Card | What students see |
+|---|---|
+| **Timer** | The time left for an exercise, small in a corner or large in the middle. Pause it, or add a minute. When it is over, they see that the time is up until you stop it. |
+| **Message** | One or two sentences at the bottom. |
+| **Link** | The address with a QR code to scan. |
+| **Pick a student** | A name from your list. Everyone gets a turn before anyone gets a second one. |
+
+The words around them (*Time left*, *Your turn*) and those of the break and the summary are in the language chosen under
+**Settings**, *Students' picture*. The names stay on this computer, and are never written to the log.
+
+## The panel
+
+- **Search** (Ctrl+K): type what you want to do, for example *break* or *zoom 3*, and press Enter.
+- **Compact bar** (Ctrl+Alt+Shift+F8): a narrow bar that stays in front of your slides, with the picture, all scenes and the
+  most used tools. For teaching on one screen. It never takes the keyboard from PowerPoint, and students cannot see it.
+- **Snapshot** (Ctrl+Alt+Shift+F10): saves the students' picture as a PNG file and copies it.
+- **Colours**: dark, light, or the same as Windows (**Settings**, *General*).
+- While a lesson, a recording or the students' view is on, Windows does not switch the screen off.
+
+---
+
 ## Teaching tools
 
 The **Teaching tools** card sits under the scene tiles. The tools change **only the students' picture**; your own
