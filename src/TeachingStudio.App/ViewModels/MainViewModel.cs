@@ -98,6 +98,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         };
         Tools.CoverChanged += UpdateLiveScene;
         Recording = new RecordingViewModel(this, StudentViewForRecordingAsync);
+        Cards = new CardsViewModel(this, _compositor, Journal);
 
         Share = new FreeShareViewModel(this, ShareTile());
         BuildSceneTiles();
@@ -134,6 +135,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public RecordingViewModel Recording { get; }
     /// <summary>What happened in the lesson: for the chapters of a recording and the summary page.</summary>
     public LessonJournal Journal { get; } = new();
+    /// <summary>The On screen tab: timer, message, link and names over the picture.</summary>
+    public CardsViewModel Cards { get; }
     public bool IsConnected => _studio.IsConnected;
     /// <summary>OBS builds the students' picture (otherwise Teaching Studio's own engine does).</summary>
     public bool UsesObs => _studio.UsesObs;
@@ -265,6 +268,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         }
         await Recording.StopAsync();
         _output?.Close();
+        Cards.HideAll();
         Tools.Stop();
         _compositor.Stop();
         _studio.StopBuiltIn();
@@ -277,6 +281,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         _connectTimer.Stop();
         _syncTimer.Stop();
         _previewTimer.Stop();
+        Cards.HideAll();
         Tools.Stop();
         Tools.Dispose();
         KeepAwake.Set(false);
@@ -315,6 +320,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         }
         if (UsesObs && _studio.Config.Connection.AutoConnect) _connectTimer.Start(); else _connectTimer.Stop();
         ConfigChanged();
+        Cards.ShowAgain(); // the students' language may be another one
     }
 
     /// <summary>Everything the panel shows differently for the two engines.</summary>
@@ -410,6 +416,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         Recording.Hotkey = Tool(_studio.Config.RecordHotkey, "Record hotkey", () => Recording.ToggleCommand.Execute(null));
         Recording.RefreshToolTip();
         SnapshotHotkey = Tool(_studio.Config.SnapshotHotkey, "Snapshot hotkey", () => Press(SnapshotCommand));
+        Cards.Hotkey = Tool(_studio.Config.TimerHotkey, "Timer hotkey", Cards.ToggleTimer);
 
         static void Press(ICommand command)
         {

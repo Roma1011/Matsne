@@ -1210,6 +1210,10 @@ public sealed class StudioController : IAsyncDisposable
 
     // ------------------------------------------------------------------ cameras
 
+    /// <summary>The corner as it is now: the live scene's, else the first scene's that has one.</summary>
+    public Box? CameraCorner => (LiveScene?.Items.FirstOrDefault(i => i.CameraCorner) ??
+                                 Config.Scenes.SelectMany(s => s.Items).FirstOrDefault(i => i.CameraCorner))?.Box;
+
     public sealed record CameraDevice(string Name, bool Connected, bool Selected);
 
     /// <summary>Cameras OBS can use for this camera source (OBS's own virtual camera excluded), and which one is selected.</summary>

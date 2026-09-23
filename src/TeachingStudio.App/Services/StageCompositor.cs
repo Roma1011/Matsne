@@ -44,6 +44,7 @@ public sealed class StageCompositor
     private readonly ZoomCamera _zoom = new();
     private readonly PointerLayer _pointer = new();
     private readonly KeysLayer _keys = new();
+    private readonly CardsLayer _cards = new();
     private readonly BreakLayer _break = new();
     private readonly List<ItemView> _views = [];
     private readonly List<ItemView> _boardViews = [];
@@ -72,7 +73,7 @@ public sealed class StageCompositor
         _world.RenderTransform = new TransformGroup { Children = { _worldScale, _worldMove } };
         _world.Children.Add(_scene);
         _world.Children.Add(_board);
-        foreach (var layer in new[] { _world, _pointer.Element, _corners, _keys.Element, _break.Element }) _stage.Children.Add(layer);
+        foreach (var layer in new[] { _world, _pointer.Element, _corners, _keys.Element, _cards.Element, _break.Element }) _stage.Children.Add(layer);
         // The whole stage, exactly: not the bounds of whatever it shows at the moment.
         _previewBrush = new VisualBrush(_stage) { Stretch = Stretch.Fill, ViewboxUnits = BrushMappingMode.Absolute };
         _previewArea = new RectangleGeometry();
@@ -144,6 +145,21 @@ public sealed class StageCompositor
         foreach (var item in _boardViews) _board.Children.Add(item.Element);
     }
 
+    /// <summary>The exercise timer over the picture, or null for none.</summary>
+    public void ShowTimer(TimerCard? card) => _cards.ShowTimer(card);
+    /// <summary>A message at the bottom of the picture, or null for none.</summary>
+    public void ShowMessage(string? text) => _cards.ShowMessage(text);
+    /// <summary>A link with its QR code at the bottom right (left when the camera is there), or null for none.</summary>
+    public void ShowLink(string? link, string title)
+    {
+        var camera = _studio.CameraCorner;
+        _cards.ShowLink(link, title, onTheLeft: camera is not null && camera.X > _stage.Width / 2 && camera.Y > _stage.Height / 2);
+    }
+
+    /// <summary>A picked student's name in the middle of the picture, or null for none.</summary>
+    public void ShowName(string? name, string title) => _cards.ShowName(name, title);
+    /// <summary>The cards on show, for tests.</summary>
+    public string CardsShown => _cards.Shown;
     /// <summary>The picture as students see it at this moment, in full size.</summary>
     public BitmapSource Snapshot()
     {
@@ -174,6 +190,7 @@ public sealed class StageCompositor
         ShowPointer = false;
         ResetView();
         _keys.Clear();
+        _cards.Clear();
         Cover = StageCover.None;
     }
 
@@ -199,6 +216,7 @@ public sealed class StageCompositor
         _lastFrame = ticks;
         var now = DateTime.UtcNow;
         _keys.Update(now);
+        _keys.Lift(_cards.BottomTaken);
 
         Point? mouse = null;
         if (ShowPointer || Spotlight || _zoom.Target > 1) mouse = MouseOnCanvas();
@@ -352,6 +370,7 @@ public sealed class StageCompositor
         }
         _pointer.Size(_stage.Width, _stage.Height);
         _keys.Size(_stage.Width, _stage.Height);
+        _cards.Size(_stage.Width, _stage.Height);
         _break.Size(_stage.Width, _stage.Height);
         var area = new Rect(0, 0, _stage.Width, _stage.Height);
         if (_previewBrush.Viewbox != area) _previewBrush.Viewbox = area;

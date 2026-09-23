@@ -170,12 +170,13 @@ internal sealed class KeysLayer
 {
     private static readonly TimeSpan Shown = TimeSpan.FromSeconds(1.8), FadeOut = TimeSpan.FromSeconds(0.35);
     private const int MaxShown = 3;
+    private const double Bottom = 54;
 
     private readonly Grid _host = new() { IsHitTestVisible = false };
     private readonly StackPanel _row = new()
     {
         Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center,
-        VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 54),
+        VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, Bottom),
     };
     private readonly List<Entry> _entries = [];
 
@@ -199,6 +200,12 @@ internal sealed class KeysLayer
     {
         _host.Width = width;
         _host.Height = height;
+    }
+
+    /// <summary>Raises the keys above whatever lies at the bottom of the picture.</summary>
+    public void Lift(double by)
+    {
+        if (_row.Margin.Bottom != Bottom + by) _row.Margin = new Thickness(0, 0, 0, Bottom + by);
     }
 
     public void Show(IReadOnlyList<string> keys, DateTime now)
