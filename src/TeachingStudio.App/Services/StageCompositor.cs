@@ -389,7 +389,7 @@ public sealed class StageCompositor
             .Where(x => x.Source is { Enabled: true })
             .ToList();
 
-        var signature = new StringBuilder(FormattableString.Invariant($"{config.Canvas.Width}x{config.Canvas.Height}|{scene?.Key}"));
+        var signature = new StringBuilder(FormattableString.Invariant($"{config.Canvas.Width}x{config.Canvas.Height}|{scene?.Key}|{config.CameraShape}"));
         foreach (var (item, source, box) in items)
             signature.Append(FormattableString.Invariant($"|{source!.Id}:{source.Kind}:{source.Adapter}:{item.OverlayOf}:{box.X},{box.Y},{box.W},{box.H}:{source.Mirror}:{source.Color}:{item.CameraCorner}"));
         if (signature.ToString() == _signature) return;
@@ -403,7 +403,7 @@ public sealed class StageCompositor
             ItemView? view = source!.Kind switch
             {
                 SourceKind.Color => new ColorView(box, source.Color),
-                SourceKind.Camera => new CameraView(source.Id, box, source.Mirror),
+                SourceKind.Camera => new CameraView(source.Id, box, source.Mirror, item.CameraCorner ? config.CameraShape : CameraShape.Rounded),
                 SourceKind.Window when source.Adapter == SourceAdapter.ScreenOverlay =>
                     item.OverlayOf is not null && StudioDefaults.IsBuiltInInk(source) && windows.TryGetValue(item.OverlayOf, out var target)
                         ? new InkView(target, _ink)
@@ -599,17 +599,19 @@ public sealed class StageCompositor
         private readonly Image _image = new() { Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         private readonly FrameBitmap _frame = new();
 
-        public CameraView(string sourceId, Box box, bool mirror)
+        public CameraView(string sourceId, Box box, bool mirror, CameraShape shape)
         {
             _sourceId = sourceId;
             _image.RenderTransformOrigin = new Point(0.5, 0.5);
             if (mirror) _image.RenderTransform = new ScaleTransform(-1, 1);
             var fullFrame = box.W >= 1280;
-            var radius = fullFrame ? 0 : Math.Round(Math.Min(box.W, box.H) * 0.06);
+            var radius = fullFrame || shape == CameraShape.Square ? 0 : Math.Round(Math.Min(box.W, box.H) * 0.06);
+            var circle = Math.Min(box.W, box.H) / 2;
             _border = new Border
             {
                 Width = box.W, Height = box.H, ClipToBounds = true, Child = _image, Visibility = Visibility.Hidden,
-                Clip = radius > 0 ? new RectangleGeometry(new Rect(0, 0, box.W, box.H), radius, radius) : null,
+                Clip = !fullFrame && shape == CameraShape.Circle ? new EllipseGeometry(new Point(box.W / 2, box.H / 2), circle, circle)
+                    : radius > 0 ? new RectangleGeometry(new Rect(0, 0, box.W, box.H), radius, radius) : null,
             };
             Canvas.SetLeft(_border, box.X);
             Canvas.SetTop(_border, box.Y);

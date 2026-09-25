@@ -138,7 +138,7 @@
                                         <ColumnDefinition Width="48" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <Border Width="34" Height="34" CornerRadius="10" Background="{StaticResource AccentSoftBrush}"
+                                    <Border Width="34" Height="34" CornerRadius="10" Background="{DynamicResource AccentSoftBrush}"
                                             HorizontalAlignment="Left" VerticalAlignment="Center">
                                         <TextBlock Style="{StaticResource Icon}" Text="{Binding Icon}" FontSize="16" Foreground="{StaticResource AccentBrush}"
                                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -348,8 +348,8 @@
                                   Visibility="{Binding BlurAvailable, Converter={StaticResource BoolToVisibility}}" />
                     </StackPanel>
                     <StackPanel Grid.Column="2" Width="420">
-                        <TextBlock Text="WHAT STUDENTS SEE OF THE CAMERA" Style="{StaticResource SectionTitle}" />
-                        <Border Background="Black" Height="236" CornerRadius="12" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+                        <TextBlock Text="What students see of the camera" Style="{StaticResource SectionTitle}" />
+                        <Border Background="Black" Height="236" CornerRadius="12" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
                             <Grid>
                                 <TextBlock Text="No picture" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
                                            Visibility="{Binding HasPreview, Converter={StaticResource InverseBoolToVisibility}}" />

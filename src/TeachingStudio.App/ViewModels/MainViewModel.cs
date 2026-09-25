@@ -99,6 +99,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         Tools.CoverChanged += UpdateLiveScene;
         Recording = new RecordingViewModel(this, StudentViewForRecordingAsync);
         Cards = new CardsViewModel(this, _compositor, Journal);
+        Corner = new CameraCornerViewModel(this);
 
         Share = new FreeShareViewModel(this, ShareTile());
         BuildSceneTiles();
@@ -137,6 +138,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public LessonJournal Journal { get; } = new();
     /// <summary>The On screen tab: timer, message, link and names over the picture.</summary>
     public CardsViewModel Cards { get; }
+    /// <summary>Place, size and shape of the camera corner.</summary>
+    public CameraCornerViewModel Corner { get; }
     public bool IsConnected => _studio.IsConnected;
     /// <summary>OBS builds the students' picture (otherwise Teaching Studio's own engine does).</summary>
     public bool UsesObs => _studio.UsesObs;
@@ -619,6 +622,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private void RefreshLiveCamera()
     {
         foreach (var name in new[] { nameof(LiveCameraOn), nameof(LiveHasCamera), nameof(LiveCameraText) }) OnPropertyChanged(name);
+        Corner.Refresh();
     }
 
     /// <summary>Students see less than the scene should show: a window that is not open, or is minimized.</summary>
