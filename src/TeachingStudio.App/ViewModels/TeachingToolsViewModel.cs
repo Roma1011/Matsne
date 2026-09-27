@@ -28,8 +28,10 @@ public sealed class TeachingToolsViewModel : ObservableObject, IDisposable
     private readonly KeyMonitor _keyMonitor = new();
     private readonly DispatcherTimer _breakTimer;
     private WhiteboardWindow? _board;
-    /// <summary>Where on the drawing layer the board was when its ink was last placed.</summary>
-    private System.Windows.Rect? _boardOnLayer;
+    /// <summary>Where on the drawing layer the board was when the ink of each of its pages was last placed.</summary>
+    private readonly Dictionary<InkPage, System.Windows.Rect> _boardOnLayer = [];
+    /// <summary>The page of the whiteboard that is open, from 0, and how many there are.</summary>
+    private int _boardPage, _boardPages = 1;
     private DateTime _breakEnds;
     private bool _penBeforeBoard, _inkVisibleBeforeBoard = true;
     private string _breakCountdown = "";
@@ -194,6 +196,14 @@ public sealed class TeachingToolsViewModel : ObservableObject, IDisposable
                 Save();
                 SetPaper();
             };
+            _board.PatternChosen += pattern =>
+            {
+                Settings.BoardPattern = pattern;
+                Save();
+                SetPaper();
+            };
+            _board.PageTurned += by => TurnBoard(_boardPage + by);
+            _board.SetPages(_boardPage, _boardPages);
         }
         SetPaper();
         _board.Open(_studio.LiveWindowOnScreen());
@@ -221,20 +231,42 @@ public sealed class TeachingToolsViewModel : ObservableObject, IDisposable
     private void FollowBoard()
     {
         if (!IsWhiteboard || _board?.BoardOnScreen is not { Width: > 0 } area || _layer.ScreenToInk(area) is not { } now) return;
-        if (_boardOnLayer is { } before && before != now)
+        if (_boardOnLayer.TryGetValue(_layer.Page, out var before) && before != now)
         {
             // One pixel of size is rounding. The old size is kept, so that a slow resize adds up instead of getting lost.
             if (Math.Abs(now.Width - before.Width) < 1.5) now = new System.Windows.Rect(now.TopLeft, before.Size);
             _layer.MoveInk(before, now);
         }
-        _boardOnLayer = now;
+        _boardOnLayer[_layer.Page] = now;
     }
 
+    private const int MaxBoardPages = 30;
+    /// <summary>
+    /// Another page of the whiteboard; the one after the last is a new, empty one. Every page keeps its ink and its undo
+    /// until Teaching Studio is closed.
+    /// </summary>
+    public void TurnBoard(int page)
+    {
+        if (!IsWhiteboard || page < 0 || page >= MaxBoardPages) return;
+        // An empty last page is not followed by another empty one.
+        if (page >= _boardPages && !_layer.HasInk)
+        {
+            _log("This page is still empty. Draw on it before you open another one.", LogLevel.Info);
+            return;
+        }
+        _boardPage = page;
+        _boardPages = Math.Max(_boardPages, page + 1);
+        _layer.Page = BoardInk;
+        FollowBoard(); // the board may have been moved while another page was open
+        _board?.SetPages(_boardPage, _boardPages);
+    }
+
+    private InkPage BoardInk => InkPage.Whiteboard + _boardPage;
     private void SetPaper()
     {
         if (_board is null) return;
-        _board.SetPaper(Settings.DarkWhiteboard);
-        _picture.SetWhiteboard(_board, Settings.DarkWhiteboard ? WhiteboardWindow.Dark : WhiteboardWindow.White);
+        _board.SetPaper(Settings.DarkWhiteboard, Settings.BoardPattern);
+        _picture.SetWhiteboard(_board, BoardPaper.Brush(Settings.DarkWhiteboard, Settings.BoardPattern, 1));
     }
 
     // ------------------------------------------------------------------ break
@@ -322,7 +354,7 @@ public sealed class TeachingToolsViewModel : ObservableObject, IDisposable
             _ink.IsInkVisible = _inkVisibleBeforeBoard; // ink hidden before stays hidden
         }
         ResetView();
-        if (cover == StageCover.Whiteboard) _layer.Page = InkPage.Whiteboard;
+        if (cover == StageCover.Whiteboard) _layer.Page = BoardInk;
         if (cover == StageCover.Break) _ink.IsDrawing = false;
         _picture.Cover = cover;
         _studio.CameraPaused = cover == StageCover.Break;

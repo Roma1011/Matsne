@@ -134,8 +134,8 @@ public sealed class StageCompositor
     /// <summary>Texts of the break screen (the countdown as mm:ss).</summary>
     public void SetBreak(string title, string time, string note) => _break.Show(title, time, note);
 
-    /// <summary>The whiteboard whose ink is drawn while it covers the scene, and the colour of its paper.</summary>
-    public void SetWhiteboard(IWhiteboard board, Color paper)
+    /// <summary>The whiteboard whose ink is drawn while it covers the scene, and its paper.</summary>
+    public void SetWhiteboard(IWhiteboard board, Brush paper)
     {
         _board.Children.Clear();
         _boardViews.Clear();
@@ -582,9 +582,9 @@ public sealed class StageCompositor
     }
 
     /// <summary>The whiteboard: paper over the whole picture. The ink on it is taken from the whiteboard's window.</summary>
-    private sealed class BoardView(IWhiteboard board, Box box, Color paper) : ItemView, ISurface
+    private sealed class BoardView(IWhiteboard board, Box box, Brush paper) : ItemView, ISurface
     {
-        public override UIElement Element { get; } = new Rectangle { Width = box.W, Height = box.H, Fill = new SolidColorBrush(paper) };
+        public override UIElement Element { get; } = new Rectangle { Width = box.W, Height = box.H, Fill = paper };
         public IntPtr Window => board.Handle;
         public Box Box => box;
         public Rect Drawn => new(0, 0, box.W, box.H);

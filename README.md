@@ -428,7 +428,8 @@ The board opens over the window students were looking at, and the pen turns on. 
 - Students see only the board, never the buttons above it.
 - The board has ink of its own: what you drew on the slides is not on it and is still there afterwards. The board's ink is kept for
   the next time, until you click **Clear** or close Teaching Studio.
-- **White** or **Dark** paper. Drag or resize the window as you like; the ink goes along.
+- **Pages**: the arrows turn to the page before and to the next one; after the last comes a new page. Every page keeps its ink.
+- **White** or **Dark** paper, plain, with a grid, dots or lines. Drag or resize the window as you like; the ink goes along.
 - **Close whiteboard**, the window's X, minimizing it, the hotkey, or any scene brings the scene back.
 - During a break it does not open: it would end the break and switch the camera on.
 

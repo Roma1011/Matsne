@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using TeachingStudio.App.Services;
+using TeachingStudio.Core.Studio;
 using TeachingStudio.Core.Windowing;
 
 namespace TeachingStudio.App.Views;
@@ -25,11 +26,13 @@ public interface IWhiteboard
 public sealed class WhiteboardWindow : Window, IWhiteboard
 {
     public const string WindowTitle = "Teaching Studio — whiteboard";
-    public static readonly Color White = Color.FromRgb(0xFF, 0xFF, 0xFF);
-    public static readonly Color Dark = Color.FromRgb(0x12, 0x18, 0x24);
 
     private readonly Border _board;
-    private readonly Button _white, _dark;
+    private readonly Button _white, _dark, _previous, _next;
+    private readonly TextBlock _page;
+    private readonly Dictionary<BoardPattern, Button> _patterns = [];
+    private bool _isDark;
+    private BoardPattern _pattern;
     private bool _allowClose;
 
     public WhiteboardWindow()
@@ -39,7 +42,7 @@ public sealed class WhiteboardWindow : Window, IWhiteboard
         Style = (Style)Application.Current.FindResource("StudioWindow");
         Width = 1100;
         Height = 700;
-        MinWidth = 640;
+        MinWidth = 900;
         MinHeight = 420;
         // Opened over the slides while PowerPoint keeps the keyboard.
         ShowActivated = false;
@@ -48,7 +51,13 @@ public sealed class WhiteboardWindow : Window, IWhiteboard
 
         _white = ToolButton("White", () => PaperChosen?.Invoke(false));
         _dark = ToolButton("Dark", () => PaperChosen?.Invoke(true));
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { _white, _dark, ToolButton("Clear", () => ClearRequested?.Invoke()) } };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { _white, _dark, Gap() } };
+        foreach (var pattern in Enum.GetValues<BoardPattern>())
+            buttons.Children.Add(_patterns[pattern] = ToolButton(pattern.ToString(), () => PatternChosen?.Invoke(pattern)));
+        _previous = IconButton("\uE76B", "Page before", () => PageTurned?.Invoke(-1));
+        _next = IconButton("\uE76C", "Next page", () => PageTurned?.Invoke(1));
+        _page = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 4, 0), MinWidth = 34, TextAlignment = TextAlignment.Center };
+        foreach (var part in new UIElement[] { Gap(), _previous, _page, _next, Gap(), ToolButton("Clear", () => ClearRequested?.Invoke()) }) buttons.Children.Add(part);
         var back = ToolButton("Close whiteboard", Close);
         back.Style = (Style)FindResource("AccentToolButton");
         var hint = new TextBlock
@@ -72,7 +81,11 @@ public sealed class WhiteboardWindow : Window, IWhiteboard
             _board.Width = width;
             _board.Height = width * 9 / 16;
         };
-        _board.SizeChanged += (_, _) => BoardMoved?.Invoke();
+        _board.SizeChanged += (_, _) =>
+        {
+            DrawPaper(); // the squares grow with the board
+            BoardMoved?.Invoke();
+        };
         LocationChanged += (_, _) => BoardMoved?.Invoke();
         // A minimized board has no place on the screen to take the ink from: minimizing it closes it.
         StateChanged += (_, _) => { if (WindowState == WindowState.Minimized) Dispatcher.BeginInvoke(() => Dismissed?.Invoke()); };
@@ -85,6 +98,9 @@ public sealed class WhiteboardWindow : Window, IWhiteboard
 
     /// <summary>White (false) or dark (true) paper was chosen on the board.</summary>
     public event Action<bool>? PaperChosen;
+    public event Action<BoardPattern>? PatternChosen;
+    /// <summary>One page on (1) or back (-1).</summary>
+    public event Action<int>? PageTurned;
     public event Action? ClearRequested;
     /// <summary>The window was dragged or resized.</summary>
     public event Action? BoardMoved;
@@ -104,11 +120,22 @@ public sealed class WhiteboardWindow : Window, IWhiteboard
         }
     }
 
-    public void SetPaper(bool dark)
+    public void SetPaper(bool dark, BoardPattern pattern)
     {
-        _board.Background = new SolidColorBrush(dark ? Dark : White);
-        foreach (var (button, active) in new[] { (_white, !dark), (_dark, dark) })
+        (_isDark, _pattern) = (dark, pattern);
+        DrawPaper();
+        foreach (var (button, active) in _patterns.Select(p => (p.Value, p.Key == pattern)).Concat([(_white, !dark), (_dark, dark)]))
             button.Style = (Style)FindResource(active ? "AccentToolButton" : "ToolButton");
+    }
+
+    private void DrawPaper() => _board.Background = BoardPaper.Brush(_isDark, _pattern, _board.ActualWidth > 0 ? _board.ActualWidth / 1920 : 1);
+
+    /// <summary>Which page is open, from 0, and how many there are. Next on the last page opens a new one.</summary>
+    public void SetPages(int page, int count)
+    {
+        _page.Text = $"{page + 1} / {count}";
+        _previous.IsEnabled = page > 0;
+        _next.ToolTip = page + 1 < count ? "Next page" : "New page";
     }
 
     /// <summary>
@@ -173,6 +200,17 @@ public sealed class WhiteboardWindow : Window, IWhiteboard
         button.Click += (_, _) => click();
         return button;
     }
+
+    private Button IconButton(string icon, string name, Action click)
+    {
+        var button = ToolButton("", click);
+        button.Content = new TextBlock { Text = icon, Style = (Style)FindResource("Icon"), FontSize = 12 };
+        button.ToolTip = name;
+        System.Windows.Automation.AutomationProperties.SetName(button, name);
+        return button;
+    }
+
+    private static Border Gap() => new() { Width = 14 };
 
     private static readonly IntPtr HwndTopmost = new(-1), HwndNotTopmost = new(-2);
     private const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10;
