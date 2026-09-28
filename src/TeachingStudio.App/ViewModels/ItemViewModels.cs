@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using System.Windows.Media;
 using TeachingStudio.App.Mvvm;
 using TeachingStudio.Core.Obs;
 using TeachingStudio.Core.Studio;
@@ -17,6 +18,7 @@ public sealed record LogEntry(DateTime Time, string Message, LogLevel Level)
 public sealed class SceneTileViewModel(SceneDefinition scene, ICommand switchCommand, ICommand cameraCommand) : ObservableObject
 {
     private bool _isLive;
+    private ImageSource? _picture;
     private string _hotkey = scene.Hotkey;
     private string? _hotkeyProblem;
     private string _cameraHotkey = "";
@@ -34,6 +36,9 @@ public sealed class SceneTileViewModel(SceneDefinition scene, ICommand switchCom
     public string Hotkey { get => _hotkey; set => Set(ref _hotkey, value); }
     public string? HotkeyProblem { get => _hotkeyProblem; set => Set(ref _hotkeyProblem, value); }
     public bool IsLive { get => _isLive; set => Set(ref _isLive, value); }
+    /// <summary>What students see, or would see, in this scene; null while none of its windows is open.</summary>
+    public ImageSource? Picture { get => _picture; set { if (Set(ref _picture, value)) OnPropertyChanged(nameof(HasPicture)); } }
+    public bool HasPicture => Picture is not null;
 
     public bool HasCameraSwitch => Scene.HasCameraSwitch;
     public bool CameraOn => Scene.CameraOn;

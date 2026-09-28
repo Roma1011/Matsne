@@ -26,6 +26,14 @@ public partial class MainWindow : Window
             vm.Share.ChooseRequested += () => ShowSharePicker(vm);
             vm.SplitChooseRequested += () => ShowSplitPicker(vm);
         };
+        // The small pictures are drawn only while somebody can see them.
+        StateChanged += (_, _) => TellVisible();
+        IsVisibleChanged += (_, _) => TellVisible();
+    }
+
+    private void TellVisible()
+    {
+        if (DataContext is MainViewModel vm) vm.PanelVisible = IsVisible && WindowState != WindowState.Minimized;
     }
 
     /// <summary>The program was started a second time, or something needs the panel: it comes to the front.</summary>

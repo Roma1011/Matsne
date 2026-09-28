@@ -40,6 +40,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private readonly DispatcherTimer _connectTimer;
     private readonly DispatcherTimer _syncTimer;
     private readonly DispatcherTimer _previewTimer;
+    private readonly DispatcherTimer _thumbnailTimer;
+    private readonly SceneThumbnails _thumbnails;
 
     private bool _connecting;
     private bool _syncing;
@@ -61,6 +63,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private string _liveName = "";
     private string? _liveProblem;
     private LogEntry? _lastLog;
+    private bool _panelVisible = true;
 
     /// <param name="studio">The studio.</param>
     /// <param name="file">The log on disk; none in tests.</param>
@@ -100,6 +103,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         Recording = new RecordingViewModel(this, StudentViewForRecordingAsync);
         Cards = new CardsViewModel(this, _compositor, Journal);
         Corner = new CameraCornerViewModel(this);
+        _thumbnails = new SceneThumbnails(_studio);
 
         Share = new FreeShareViewModel(this, ShareTile());
         BuildSceneTiles();
@@ -110,6 +114,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         _syncTimer.Tick += async (_, _) => await SyncAsync();
         _previewTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(Math.Max(250, _studio.Config.PreviewIntervalMs)) };
         _previewTimer.Tick += async (_, _) => await RefreshPreviewAsync();
+
+        _thumbnailTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
+        _thumbnailTimer.Tick += (_, _) => UpdateThumbnails();
 
         _studio.ConnectionChanged += (connected, text) => _dispatcher.BeginInvoke(() => OnConnectionChanged(connected, text));
         _studio.ProgramSceneChanged += _ => _dispatcher.BeginInvoke(UpdateLiveScene);
@@ -166,6 +173,17 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     /// <summary>The log on disk; null in tests.</summary>
     public StudioLog? LogFile => _file;
+    /// <summary>The panel is on the screen: its small pictures are kept up to date.</summary>
+    public bool PanelVisible
+    {
+        get => _panelVisible;
+        set
+        {
+            _panelVisible = value;
+            RunThumbnails();
+        }
+    }
+
     public string OutputToolTip => UsesObs
         ? "Open the OBS program output as a 1920×1080 window, or bring the open one back to that size. Share this window in Google Meet (Present now → A window), never the entire screen."
         : "Open the students' view: a 1920×1080 window with exactly what students see. If it is open, this brings it back to that size. Share this window in Google Meet (Present now → A window), never the entire screen.";
@@ -253,6 +271,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         _studio.StartBuiltIn();
         _compositor.Start();
         Tools.Start();
+        RunThumbnails();
         UpdateBuiltInStatus();
         UpdateStudioState();
         ApplyPreviewSetting();
@@ -272,6 +291,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         await Recording.StopAsync();
         _output?.Close();
         Cards.HideAll();
+        _thumbnailTimer.Stop();
+        _thumbnails.Clear();
+        foreach (var tile in AllTiles) tile.Picture = null;
         Tools.Stop();
         _compositor.Stop();
         _studio.StopBuiltIn();
@@ -284,6 +306,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         _connectTimer.Stop();
         _syncTimer.Stop();
         _previewTimer.Stop();
+        _thumbnailTimer.Stop();
         Cards.HideAll();
         Tools.Stop();
         Tools.Dispose();
@@ -357,6 +380,25 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     /// they would see a frozen picture.
     /// </summary>
     private void KeepScreenOn() => KeepAwake.Set(IsStudentViewOpen || Recording.IsRecording);
+    private void RunThumbnails()
+    {
+        if (_panelVisible && !UsesObs && _compositor.IsRunning)
+        {
+            _thumbnailTimer.Start();
+            UpdateThumbnails();
+        }
+        else
+        {
+            _thumbnailTimer.Stop();
+        }
+    }
+
+    private void UpdateThumbnails()
+    {
+        _thumbnails.Update();
+        foreach (var tile in AllTiles) tile.Picture = _thumbnails.Of(tile.Key);
+    }
+
     /// <summary>Rebuilds everything derived from studio.json (after Sources or Settings edits).</summary>
     public void ConfigChanged()
     {
