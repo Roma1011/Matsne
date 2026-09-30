@@ -3,6 +3,8 @@ using System.IO;
 using System.Windows.Input;
 using System.Windows.Threading;
 using TeachingStudio.App.Mvvm;
+using TeachingStudio.App.Services;
+using TeachingStudio.Core.Lessons;
 using TeachingStudio.Core.Studio;
 using TeachingStudio.Engine;
 
@@ -22,6 +24,10 @@ public sealed class RecordingViewModel : ObservableObject
     private bool _busy;
     private bool _toldAudio;
     private string? _lastFile;
+    private DateTime _startedAt;
+
+    /// <summary>Recording started or ended.</summary>
+    public event Action? StateChanged;
 
     /// <param name="main">The control panel.</param>
     /// <param name="studentView">Opens the students' view if needed and returns its window.</param>
@@ -42,6 +48,9 @@ public sealed class RecordingViewModel : ObservableObject
 
     /// <summary>On the button: "Record", or the time recorded so far.</summary>
     public string ButtonText => _recorder is { } r ? $"{r.Elapsed:hh\\:mm\\:ss}" : "Record";
+
+    /// <summary>What the button does now, for screen readers and the compact bar.</summary>
+    public string ActionText => IsRecording ? "Stop recording" : "Start recording";
 
     /// <summary>The microphone is heard: 0 to 1, for the small level bar.</summary>
     public double Level => _recorder?.AudioLevel ?? 0;
@@ -80,7 +89,7 @@ public sealed class RecordingViewModel : ObservableObject
         {
             var window = await _studentView();
             var settings = _studio.Config.Recording;
-            var path = WritablePath(settings.FolderOrDefault, $"Lecture {DateTime.Now:yyyy-MM-dd HH-mm}");
+            var path = OutputFiles.New(settings.FolderOrDefault, FileName(DateTime.Now), ".mp4", _main.Log);
             var recorder = new LectureRecorder(window, path, (int)_studio.Config.Canvas.Width, (int)_studio.Config.Canvas.Height,
                 settings.RecordMicrophone ? settings.Microphone : null);
             await recorder.StartAsync();
@@ -90,8 +99,9 @@ public sealed class RecordingViewModel : ObservableObject
                 throw new InvalidOperationException("Recording could not start: " + (recorder.Error ?? "unknown reason."));
             }
             _recorder = recorder;
+            _startedAt = DateTime.Now - recorder.Elapsed;
             _toldAudio = false;
-            _main.Log($"Recording: {Path.GetFileName(path)} · " + (recorder.MicrophoneName is { } mic ? $"sound: {mic}" : "no sound"),
+            _main.Log($"Recording to {Path.GetFileName(path)}, " + (recorder.MicrophoneName is { } mic ? $"with sound from {mic}." : "without sound."),
                 LogLevel.Success);
             TellAudioProblem();
             _timer.Start();
@@ -143,11 +153,41 @@ public sealed class RecordingViewModel : ObservableObject
         if (size > 0)
         {
             _lastFile = recorder.Path;
-            _main.Log($"Recording saved: {recorder.Path} ({recorder.Elapsed:hh\\:mm\\:ss}, {size / 1048576.0:0} MB)" +
-                      (recorder.FramesDropped > recorder.FramesWritten / 50 ? $" · {recorder.FramesDropped} frames skipped because the computer was busy" : ""),
+            _main.Log($"Recording saved: {recorder.Path} ({recorder.Elapsed:hh\\:mm\\:ss}, {Math.Max(1, size / 1048576.0):0} MB)." +
+                      (recorder.FramesDropped > recorder.FramesWritten / 50 ? $" {recorder.FramesDropped} frames were skipped because the computer was busy." : ""),
                 LogLevel.Success);
+            SaveChapters(recorder.Path, recorder.Elapsed);
+        }
+        else if (recorder.Error is null)
+        {
+            _main.Log($"The recording is gone: {recorder.Path} was moved or deleted while it was being written.", LogLevel.Error);
         }
         Changed();
+    }
+
+    /// <summary>"SQL joins 2026-12-23 18-05" while a lesson with a plan is taught, else "Lecture 2026-12-23 18-05".</summary>
+    private string FileName(DateTime now) =>
+        $"{(_main.Lesson is { IsRunning: true, Run.Plan.Name: { Length: > 0 } name } ? name : "Lecture")} {now:yyyy-MM-dd HH-mm}";
+
+    /// <summary>
+    /// Writes the chapters beside the recording: paste them into the description of the video and YouTube shows them in
+    /// its timeline.
+    /// </summary>
+    private void SaveChapters(string recording, TimeSpan length)
+    {
+        if (!_studio.Config.Recording.SaveChapters) return;
+        var chapters = RecordingChapters.Of(_main.Journal.Entries, _startedAt, _startedAt + length);
+        if (chapters.Count < 2) return; // one chapter is no help
+        var path = Path.ChangeExtension(recording, ".chapters.txt");
+        try
+        {
+            File.WriteAllText(path, RecordingChapters.ToText(chapters));
+            _main.Log($"{chapters.Count} chapters saved beside it, in {Path.GetFileName(path)}.", LogLevel.Success);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _main.Log("The chapters could not be saved: " + e.Message, LogLevel.Warning);
+        }
     }
 
     /// <summary>Says once that the recording has no sound, and why.</summary>
@@ -161,8 +201,9 @@ public sealed class RecordingViewModel : ObservableObject
 
     private void Changed()
     {
-        foreach (var name in new[] { nameof(IsRecording), nameof(ButtonText), nameof(Level), nameof(HasSoundProblem), nameof(ToolTip) })
+        foreach (var name in new[] { nameof(IsRecording), nameof(ActionText), nameof(ButtonText), nameof(Level), nameof(HasSoundProblem), nameof(ToolTip) })
             OnPropertyChanged(name);
+        StateChanged?.Invoke();
         CommandManager.InvalidateRequerySuggested();
     }
 
@@ -175,59 +216,5 @@ public sealed class RecordingViewModel : ObservableObject
         // The last recording is selected; otherwise the folder opens.
         var arguments = _lastFile is not null && File.Exists(_lastFile) ? $"/select,\"{_lastFile}\"" : $"\"{folder}\"";
         Process.Start(new ProcessStartInfo("explorer.exe", arguments) { UseShellExecute = true });
-    }
-
-    /// <summary>
-    /// A new file in <paramref name="folder"/>, which is created when it is missing. When Windows does not let Teaching
-    /// Studio write there, the recording goes to <see cref="RecordingSettings.FallbackFolder"/> and the log says why.
-    /// </summary>
-    private string WritablePath(string folder, string name)
-    {
-        if (TryWritable(folder, name, out var path, out var problem)) return path;
-        var fallback = RecordingSettings.FallbackFolder;
-        var why = IsBlockedByWindows(problem)
-            ? $"Windows Security does not let Teaching Studio write to {folder} (Controlled folder access protects Videos, Documents, Pictures and the Desktop). " +
-              "To record there: Windows Security → Virus & threat protection → Ransomware protection → Allow an app through Controlled folder access → add TeachingStudio.exe."
-            : $"{folder} can't be used: {problem!.Message}";
-        if (!string.Equals(Path.GetFullPath(folder).TrimEnd('\\'), Path.GetFullPath(fallback).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) &&
-            TryWritable(fallback, name, out path, out _))
-        {
-            _main.Log($"{why} This recording is saved in {fallback}.", LogLevel.Warning);
-            return path;
-        }
-        throw new InvalidOperationException(why + " Choose another folder in Settings → Recording.");
-    }
-
-    /// <summary>Creates the folder if needed and checks that a file can be made there (an empty one, removed again).</summary>
-    private static bool TryWritable(string folder, string name, out string path, out Exception? problem)
-    {
-        path = "";
-        problem = null;
-        try
-        {
-            Directory.CreateDirectory(folder);
-            path = UniquePath(folder, name);
-            using (new FileStream(path, FileMode.CreateNew, FileAccess.Write)) { }
-            File.Delete(path);
-            return true;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        {
-            problem = e;
-            return false;
-        }
-    }
-
-    /// <summary>Controlled folder access says "not found" or "access denied" to the apps it blocks.</summary>
-    private static bool IsBlockedByWindows(Exception? e) =>
-        e is UnauthorizedAccessException or FileNotFoundException or DirectoryNotFoundException ||
-        e?.HResult is unchecked((int)0x80070002) or unchecked((int)0x80070003) or unchecked((int)0x80070005);
-
-    /// <summary>A new file name: an existing recording is never overwritten.</summary>
-    private static string UniquePath(string folder, string name)
-    {
-        var path = Path.Combine(folder, name + ".mp4");
-        for (var i = 2; File.Exists(path); i++) path = Path.Combine(folder, $"{name} ({i}).mp4");
-        return path;
     }
 }

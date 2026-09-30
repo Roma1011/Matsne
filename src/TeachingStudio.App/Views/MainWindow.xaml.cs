@@ -12,6 +12,7 @@ public partial class MainWindow : Window
     private SetupGuideWindow? _guide;
     private SharePickerWindow? _sharePicker;
     private SplitPickerWindow? _splitPicker;
+    private LessonWindow? _lessons;
 
     public MainWindow()
     {
@@ -25,6 +26,7 @@ public partial class MainWindow : Window
             vm.OpenSetupGuideRequested += () => ShowSetupGuide(vm);
             vm.Share.ChooseRequested += () => ShowSharePicker(vm);
             vm.SplitChooseRequested += () => ShowSplitPicker(vm);
+            vm.Lesson.EditRequested += () => ShowLessons(vm);
         };
         // The small pictures are drawn only while somebody can see them.
         StateChanged += (_, _) => TellVisible();
@@ -77,6 +79,7 @@ public partial class MainWindow : Window
     private void ShowSettings(MainViewModel vm) => _settings = Open(_settings, () => new SettingsWindow(vm));
 
     private void ShowSetupGuide(MainViewModel vm) => _guide = Open(_guide, () => new SetupGuideWindow(new SetupGuideViewModel(vm)));
+    private void ShowLessons(MainViewModel vm) => _lessons = Open(_lessons, () => new LessonWindow(new LessonEditorViewModel(vm)));
 
     private void ShowSharePicker(MainViewModel vm)
     {
@@ -112,7 +115,7 @@ public partial class MainWindow : Window
             Close();
             return;
         }
-        foreach (var window in new Window?[] { _sources, _settings, _guide, _sharePicker, _splitPicker }) window?.Close();
+        foreach (var window in new Window?[] { _sources, _settings, _guide, _sharePicker, _splitPicker, _lessons }) window?.Close();
         base.OnClosing(e);
     }
 }

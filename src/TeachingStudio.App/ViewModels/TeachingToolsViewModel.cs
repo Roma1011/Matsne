@@ -285,10 +285,19 @@ public sealed class TeachingToolsViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void StartBreak()
+    /// <param name="minutes">How long, when a lesson plan says so; otherwise as chosen beside the Break button.</param>
+    public void StartBreak(int? minutes = null)
     {
         if (IsBreak || !_picture.IsRunning) return;
         _breakEnds = DateTime.Now.AddMinutes(Settings.BreakMinutes);
+        if (IsBreak)
+        {
+            if (minutes is null) return;
+            _breakEnds = DateTime.Now.AddMinutes(minutes.Value);
+            CountDown();
+            return;
+        }
+        _breakEnds = DateTime.Now.AddMinutes(minutes ?? Settings.BreakMinutes);
         CountDown();
         SetCover(StageCover.Break);
         _log($"Break until {_breakEnds:HH:mm}: students see only the countdown, and the camera is off. Mute your microphone in Meet yourself.", LogLevel.Success);
@@ -316,10 +325,13 @@ public sealed class TeachingToolsViewModel : ObservableObject, IDisposable
         if (_breakCountdown == time) return;
         _breakCountdown = time;
         OnPropertyChanged(nameof(BreakText));
+        OnPropertyChanged(nameof(BreakTime));
         OnPropertyChanged(nameof(StatusText));
     }
 
-    public string BreakText => IsBreak ? $"End break · {_breakCountdown}" : "Break";
+    public string BreakText => IsBreak ? $"End break, {_breakCountdown}" : "Break";
+    /// <summary>The time left of the break, "" without one.</summary>
+    public string BreakTime => IsBreak ? _breakCountdown : "";
 
     // ------------------------------------------------------------------ what students see instead of the scene
 
@@ -360,7 +372,7 @@ public sealed class TeachingToolsViewModel : ObservableObject, IDisposable
         _studio.CameraPaused = cover == StageCover.Break;
         if (cover == StageCover.Break) _breakTimer.Start();
         else _breakTimer.Stop();
-        foreach (var name in new[] { nameof(IsWhiteboard), nameof(IsBreak), nameof(BreakText), nameof(StatusText) }) OnPropertyChanged(name);
+        foreach (var name in new[] { nameof(IsWhiteboard), nameof(IsBreak), nameof(BreakText), nameof(BreakTime), nameof(StatusText) }) OnPropertyChanged(name);
         CoverChanged?.Invoke();
     }
 

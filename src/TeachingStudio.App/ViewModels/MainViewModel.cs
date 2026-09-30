@@ -101,6 +101,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         };
         Tools.CoverChanged += UpdateLiveScene;
         Recording = new RecordingViewModel(this, StudentViewForRecordingAsync);
+        Recording.StateChanged += KeepScreenOn;
+        Lesson = new LessonViewModel(this, Journal);
         Cards = new CardsViewModel(this, _compositor, Journal);
         Corner = new CameraCornerViewModel(this);
         _thumbnails = new SceneThumbnails(_studio);
@@ -143,6 +145,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public RecordingViewModel Recording { get; }
     /// <summary>What happened in the lesson: for the chapters of a recording and the summary page.</summary>
     public LessonJournal Journal { get; } = new();
+    /// <summary>The Lesson tab.</summary>
+    public LessonViewModel Lesson { get; }
     /// <summary>The On screen tab: timer, message, link and names over the picture.</summary>
     public CardsViewModel Cards { get; }
     /// <summary>Place, size and shape of the camera corner.</summary>
@@ -462,6 +466,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         Recording.RefreshToolTip();
         SnapshotHotkey = Tool(_studio.Config.SnapshotHotkey, "Snapshot hotkey", () => Press(SnapshotCommand));
         Cards.Hotkey = Tool(_studio.Config.TimerHotkey, "Timer hotkey", Cards.ToggleTimer);
+        NextPartHotkey = RegisterGlobal(_studio.Config.NextPartHotkey, "Next part hotkey", () => Press(Lesson.IsRunning ? Lesson.NextCommand : Lesson.StartCommand));
 
         static void Press(ICommand command)
         {
@@ -470,6 +475,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     }
 
     public string SnapshotHotkey { get; private set; } = "";
+    public string NextPartHotkey { get; private set; } = "";
     public string SnapshotToolTip => "Save a picture of what students see now and copy it. It is also in the lesson's summary page." + (SnapshotHotkey.Length == 0 ? "" : $" Hotkey: {SnapshotHotkey}.");
 
     private void HotkeyFails(string problem)
@@ -715,6 +721,30 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         if (scene is not null) Log($"Live: {scene.ObsName}");
     }
 
+    /// <summary>What a part of the lesson plan puts on air: a scene, the whiteboard, or a break of its length.</summary>
+    internal async Task ShowPlannedAsync(string show, int minutes)
+    {
+        if (show is LessonPlan.Whiteboard or LessonPlan.Break && UsesObs)
+        {
+            Log("The whiteboard and the break need the built-in engine; the scene stays.", LogLevel.Warning);
+            return;
+        }
+        switch (show)
+        {
+            case LessonPlan.Whiteboard:
+                if (Tools.IsBreak) Tools.IsBreak = false;
+                Tools.IsWhiteboard = true;
+                break;
+            case LessonPlan.Break:
+                Tools.StartBreak(minutes);
+                break;
+            default:
+                if (_studio.Config.FindScene(show) is null) Log("The scene planned for this part is no longer there; the live one stays.", LogLevel.Warning);
+                else if (CanControlScenes) await SwitchSceneAsync(show);
+                break;
+        }
+    }
+
     /// <summary>
     /// Saves the students' picture as a PNG file and copies it, so it can be pasted into a chat at once. It holds
     /// exactly what students see: nothing of the desktop.
@@ -723,7 +753,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     {
         var picture = _compositor.Snapshot();
         var now = DateTime.Now;
-        var name = "Snapshot";
+        var name = Lesson is { IsRunning: true, Run.Plan.Name: { Length: > 0 } plan } ? plan : "Snapshot";
         var path = OutputFiles.New(_studio.Config.Recording.FolderOrDefault, $"{name} {now:yyyy-MM-dd HH-mm-ss}", ".png", Log);
         await Task.Run(() =>
         {
