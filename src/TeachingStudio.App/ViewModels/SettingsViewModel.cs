@@ -3,12 +3,13 @@ using System.Diagnostics;
 using System.Windows.Input;
 using TeachingStudio.App.Mvvm;
 using TeachingStudio.App.Services;
+using TeachingStudio.Core.Lessons;
 using TeachingStudio.Core.Obs;
 using TeachingStudio.Core.Studio;
 
 namespace TeachingStudio.App.ViewModels;
 
-/// <summary>Engine, connection, password, hotkeys, quality and demo browser settings.</summary>
+/// <summary>The pages of Settings. Nothing is changed until Save, except the theme, which can be seen at once.</summary>
 public sealed class SettingsViewModel : ObservableObject
 {
     private readonly MainViewModel _main;
@@ -32,58 +33,141 @@ public sealed class SettingsViewModel : ObservableObject
         BrowserPath = c.DemoBrowser.BrowserPath;
         StartUrl = c.DemoBrowser.StartUrl;
         AppMode = c.DemoBrowser.AppMode;
-        foreach (var scene in c.Scenes)
-            Hotkeys.Add(scene.Key == StudioDefaults.ShareScene
-                ? new HotkeyBindingViewModel(scene.Key, "FREE SHARE (choose a window)", scene.Hotkey)
-                : new HotkeyBindingViewModel(scene));
-        Hotkeys.Add(new HotkeyBindingViewModel(CameraHotkeyKey, "Camera on/off (live scene)", c.CameraHotkey ?? ""));
-        Hotkeys.Add(new HotkeyBindingViewModel(DrawHotkeyKey, "Pen on/off", c.DrawHotkey ?? ""));
-        Hotkeys.Add(new HotkeyBindingViewModel(ClearInkHotkeyKey, "Clear all ink", c.ClearInkHotkey ?? ""));
-        Hotkeys.Add(new HotkeyBindingViewModel(ZoomHotkeyKey, "Zoom on/off", c.ZoomHotkey ?? ""));
-        Hotkeys.Add(new HotkeyBindingViewModel(SpotlightHotkeyKey, "Spotlight on/off", c.SpotlightHotkey ?? ""));
-        Hotkeys.Add(new HotkeyBindingViewModel(WhiteboardHotkeyKey, "Whiteboard on/off", c.WhiteboardHotkey ?? ""));
-        Hotkeys.Add(new HotkeyBindingViewModel(BreakHotkeyKey, "Break on/off", c.BreakHotkey ?? ""));
-        BreakTitle = c.Tools.BreakTitle;
-        BreakNote = c.Tools.BreakNote;
-        BreakOver = c.Tools.BreakOver;
+        foreach (var scene in c.Scenes.Where(x => x.Key != StudioDefaults.ShareScene)) Hotkeys.Add(new HotkeyBindingViewModel(scene.Key, scene.DisplayName, scene.Hotkey));
+        if (c.FindScene(StudioDefaults.ShareScene) is { } share) Hotkeys.Add(new HotkeyBindingViewModel(share.Key, "Free share: choose a window", share.Hotkey));
+        foreach (var key in ToolKeys) Hotkeys.Add(new HotkeyBindingViewModel(key.Key, key.Name, key.Get(c) ?? "") { Heading = key.Heading });
+        Hotkeys[0].Heading = "What students see";
+        RecordFolder = c.Recording.Folder;
+        RecordFolderHint = $"Leave it empty for {new RecordingSettings().FolderOrDefault}. If Windows Security does not let Teaching Studio write there, " +
+                           $"files go to {RecordingSettings.FallbackFolder}.";
+        RecordMicrophone = c.Recording.RecordMicrophone;
+        SaveChapters = c.Recording.SaveChapters;
+        _theme = c.Panel.Theme;
+        _language = StudentTexts.For(c.Tools.StudentLanguage);
+        Microphones.Add(new MicrophoneChoice("", "Windows' default microphone"));
+        try
+        {
+            foreach (var mic in TeachingStudio.Engine.LectureRecorder.ListMicrophones())
+                Microphones.Add(new MicrophoneChoice(mic.Id, mic.Name + (mic.IsDefault ? " (default now)" : "")));
+        }
+        catch (Exception e)
+        {
+            MicrophoneProblem = "The microphones could not be listed: " + e.Message;
+        }
+        if (c.Recording.Microphone.Length > 0 && Microphones.All(m => m.Id != c.Recording.Microphone))
+            Microphones.Add(new MicrophoneChoice(c.Recording.Microphone, (c.Recording.MicrophoneName ?? "Microphone") + " (not connected)"));
+        SelectedMicrophone = Microphones.First(m => m.Id == c.Recording.Microphone);
+        _breakTitle = c.Tools.BreakTitle;
+        _breakNote = c.Tools.BreakNote;
+        _breakOver = c.Tools.BreakOver;
 
         var ws = ObsConfigFiles.ReadWebSocketConfig();
         ObsServerText = ws is null
             ? "OBS WebSocket settings were not found for this Windows user."
-            : $"OBS WebSocket server: {(ws.ServerEnabled ? "enabled" : "DISABLED")} · port {ws.Port} · authentication {(ws.AuthRequired ? "on" : "OFF")}";
+            : $"OBS's WebSocket server is {(ws.ServerEnabled ? "on" : "off")}, on port {ws.Port}, {(ws.AuthRequired ? "with a password" : "without a password")}.";
         if (ws is { AuthRequired: false })
-            ObsServerText += " — turn authentication on in OBS (Tools → WebSocket Server Settings).";
+            ObsServerText += " Turn authentication on in OBS: Tools, WebSocket Server Settings.";
         RefreshPasswordStatus();
 
         UseObsPasswordCommand = new RelayCommand(UseObsPassword);
         OpenConfigFolderCommand = new RelayCommand(() => Open(_studio.Store.Folder));
         OpenBackupsCommand = new RelayCommand(() => Open(ObsConfigFiles.BackupRoot));
+        OpenRecordingsCommand = new RelayCommand(() => Open(new RecordingSettings { Folder = RecordFolder }.FolderOrDefault));
+        OpenLogsCommand = new RelayCommand(() => { if (_main.LogFile is { } log) Open(log.Folder); }, () => _main.LogFile is not null);
+        SaveReportCommand = new AsyncCommand(SaveReportAsync, e => ReportText = "The report could not be saved: " + e.Message, () => _main.LogFile is not null);
         ResetHotkeysCommand = new RelayCommand(() =>
         {
-            var defaults = StudioDefaults.Create().Scenes;
+            var defaults = StudioDefaults.Create();
             foreach (var h in Hotkeys)
-                h.Gesture = h.Key switch
-                {
-                    CameraHotkeyKey => StudioDefaults.CameraHotkey,
-                    DrawHotkeyKey => StudioDefaults.DrawHotkey,
-                    ClearInkHotkeyKey => StudioDefaults.ClearInkHotkey,
-                    ZoomHotkeyKey => StudioDefaults.ZoomHotkey,
-                    SpotlightHotkeyKey => StudioDefaults.SpotlightHotkey,
-                    WhiteboardHotkeyKey => StudioDefaults.WhiteboardHotkey,
-                    BreakHotkeyKey => StudioDefaults.BreakHotkey,
-                    _ => defaults.FirstOrDefault(d => d.Key == h.Key)?.Hotkey ?? "",
-                };
+                h.Gesture = ToolKeys.FirstOrDefault(k => k.Key == h.Key) is { } tool ? tool.Get(defaults) ?? "" : defaults.FindScene(h.Key)?.Hotkey ?? "";
         });
     }
 
-    /// <summary>Row keys of the hotkeys that are not scene keys.</summary>
-    private const string CameraHotkeyKey = "#camera-switch";
-    private const string DrawHotkeyKey = "#pen";
-    private const string ClearInkHotkeyKey = "#clear-ink";
-    private const string ZoomHotkeyKey = "#zoom";
-    private const string SpotlightHotkeyKey = "#spotlight";
-    private const string WhiteboardHotkeyKey = "#whiteboard";
-    private const string BreakHotkeyKey = "#break";
+    /// <summary>A hotkey that is not a scene's: its row, and where the settings keep it.</summary>
+    private sealed record ToolKey(string Key, string Name, Func<StudioConfig, string?> Get, Action<StudioConfig, string> Set, string? Heading = null);
+
+    private static readonly ToolKey[] ToolKeys =
+    [
+        new("#whiteboard", "Whiteboard", c => c.WhiteboardHotkey, (c, k) => c.WhiteboardHotkey = k),
+        new("#break", "Break", c => c.BreakHotkey, (c, k) => c.BreakHotkey = k),
+        new("#camera-switch", "Camera in the live scene", c => c.CameraHotkey, (c, k) => c.CameraHotkey = k),
+        new("#pen", "Pen", c => c.DrawHotkey, (c, k) => c.DrawHotkey = k, "Tools"),
+        new("#clear-ink", "Clear all ink", c => c.ClearInkHotkey, (c, k) => c.ClearInkHotkey = k),
+        new("#zoom", "Zoom", c => c.ZoomHotkey, (c, k) => c.ZoomHotkey = k),
+        new("#spotlight", "Spotlight", c => c.SpotlightHotkey, (c, k) => c.SpotlightHotkey = k),
+        new("#timer", "Exercise timer", c => c.TimerHotkey, (c, k) => c.TimerHotkey = k),
+        new("#snapshot", "Snapshot", c => c.SnapshotHotkey, (c, k) => c.SnapshotHotkey = k),
+        new("#record", "Record", c => c.RecordHotkey, (c, k) => c.RecordHotkey = k),
+        new("#next-part", "Start lesson, then next part", c => c.NextPartHotkey, (c, k) => c.NextPartHotkey = k, "Lesson and panel"),
+        new("#compact", "Compact bar", c => c.CompactHotkey, (c, k) => c.CompactHotkey = k),
+    ];
+
+    // ------------------------------------------------------------------ general
+
+    private PanelTheme _theme;
+    public bool IsDark { get => _theme == PanelTheme.Dark; set { if (value) Try(PanelTheme.Dark); } }
+    public bool IsLight { get => _theme == PanelTheme.Light; set { if (value) Try(PanelTheme.Light); } }
+    public bool IsWindows { get => _theme == PanelTheme.Windows; set { if (value) Try(PanelTheme.Windows); } }
+
+    /// <summary>The colours change at once, so they can be judged; <see cref="Forget"/> brings the old ones back.</summary>
+    private void Try(PanelTheme theme)
+    {
+        _theme = theme;
+        PanelThemes.Apply(theme);
+        foreach (var name in new[] { nameof(IsDark), nameof(IsLight), nameof(IsWindows) }) OnPropertyChanged(name);
+    }
+
+    /// <summary>The window closes: what was tried and not saved is undone.</summary>
+    public void Forget() => PanelThemes.Apply(_studio.Config.Panel.Theme);
+
+    // ------------------------------------------------------------------ what students read
+
+    private StudentTexts _language;
+    private string _breakTitle, _breakNote, _breakOver;
+
+    public IReadOnlyList<StudentTexts> Languages => StudentTexts.All;
+    public StudentTexts Language
+    {
+        get => _language;
+        set
+        {
+            if (value is null || !Set(ref _language, value)) return;
+            // The texts below follow, except those the teacher wrote.
+            var draft = new StudioConfig { Tools = new TeachingToolsSettings { BreakTitle = BreakTitle, BreakNote = BreakNote, BreakOver = BreakOver } };
+            StudioDefaults.SetStudentLanguage(draft, value);
+            (BreakTitle, BreakNote, BreakOver) = (draft.Tools.BreakTitle, draft.Tools.BreakNote, draft.Tools.BreakOver);
+        }
+    }
+
+    // ------------------------------------------------------------------ about
+
+    private string? _reportText;
+    public string VersionText => $"Version {AppInfo.Version}";
+    public string Copyright => AppInfo.Copyright;
+    public IReadOnlyList<string> News { get; } =
+    [
+        "Lessons with a plan: parts with their minutes, the picture that belongs to each, and your notes.",
+        "Exercise timer, message, link with a QR code, and a picked student, right over the students' picture.",
+        "Snapshots, chapters for recordings, and a summary page to send to the students.",
+        "A check before the lesson: students' view, windows, camera, microphone and free space.",
+        "A compact bar that stays in front of your slides, for teaching on one screen.",
+        "Search with Ctrl+K: type what you want to do.",
+        "The camera corner moves to any corner, in three sizes and three shapes.",
+        "Whiteboard with pages and with squared, dotted or lined paper.",
+        "A new panel with live pictures of every scene, in dark and light.",
+    ];
+    /// <summary>What became of the problem report.</summary>
+    public string? ReportText { get => _reportText; private set => Set(ref _reportText, value); }
+
+    private async Task SaveReportAsync()
+    {
+        var path = OutputFiles.New(_studio.Config.Recording.FolderOrDefault, $"Teaching Studio report {DateTime.Now:yyyy-MM-dd HH-mm}", ".zip", _main.Log);
+        await Task.Run(() => _main.LogFile!.SaveReport(path, _studio.Store, $"{AppInfo.Name} {AppInfo.Version}"));
+        ReportText = $"Saved as {path}";
+        _main.ShowInFolder(path);
+    }
+
+    // ------------------------------------------------------------------ the other pages
 
     /// <summary>Teaching Studio builds the students' picture itself (otherwise OBS does).</summary>
     public bool UseBuiltInEngine { get; set; }
@@ -104,9 +188,21 @@ public sealed class SettingsViewModel : ObservableObject
     public string StartUrl { get; set; }
     public bool AppMode { get; set; }
     /// <summary>Texts of the break screen, as students read them.</summary>
-    public string BreakTitle { get; set; }
-    public string BreakNote { get; set; }
-    public string BreakOver { get; set; }
+    public string BreakTitle { get => _breakTitle; set => Set(ref _breakTitle, value); }
+    public string BreakNote { get => _breakNote; set => Set(ref _breakNote, value); }
+    public string BreakOver { get => _breakOver; set => Set(ref _breakOver, value); }
+    /// <summary>Where recordings go; empty for the default folder.</summary>
+    public string RecordFolder { get => _recordFolder; set => Set(ref _recordFolder, value); }
+    private string _recordFolder = "";
+    /// <summary>The folder as it would be used now; one that exists, for the dialog to begin with.</summary>
+    public string CurrentFolder => new RecordingSettings { Folder = RecordFolder }.FolderOrDefault is var f && System.IO.Directory.Exists(f)
+        ? f : Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
+    public string RecordFolderHint { get; }
+    public bool RecordMicrophone { get; set; }
+    public bool SaveChapters { get; set; }
+    public ObservableCollection<MicrophoneChoice> Microphones { get; } = [];
+    public MicrophoneChoice SelectedMicrophone { get; set; }
+    public string? MicrophoneProblem { get; }
     public string ObsServerText { get; }
     public string PasswordStatus { get => _passwordStatus; private set => Set(ref _passwordStatus, value); }
     public ObservableCollection<HotkeyBindingViewModel> Hotkeys { get; } = [];
@@ -114,7 +210,10 @@ public sealed class SettingsViewModel : ObservableObject
     public ICommand UseObsPasswordCommand { get; }
     public ICommand OpenConfigFolderCommand { get; }
     public ICommand OpenBackupsCommand { get; }
+    public ICommand OpenRecordingsCommand { get; }
     public ICommand ResetHotkeysCommand { get; }
+    public ICommand OpenLogsCommand { get; }
+    public ICommand SaveReportCommand { get; }
 
     /// <summary>A new password typed in the PasswordBox; null = unchanged.</summary>
     public string? NewPassword { get; set; }
@@ -124,10 +223,10 @@ public sealed class SettingsViewModel : ObservableObject
         var password = _studio.Secrets.ResolvePassword(out var source);
         var stored = !string.IsNullOrEmpty(_studio.Secrets.LoadPassword());
         PasswordStatus = string.IsNullOrEmpty(password)
-            ? "No password available — OBS authentication is off or the WebSocket server has never been configured."
+            ? "There is no password: OBS works without one, or its WebSocket server was never set up."
             : stored
-                ? "Password: saved in Teaching Studio, encrypted with Windows DPAPI for your account only. It is never shown."
-                : "Password: read from OBS's own WebSocket settings when connecting. Teaching Studio does not copy or show it.";
+                ? "The password is saved in Teaching Studio, encrypted for your Windows account only. It is never shown."
+                : "The password is read from OBS's own settings when connecting. Teaching Studio does not copy or show it.";
     }
 
     private void UseObsPassword()
@@ -143,11 +242,16 @@ public sealed class SettingsViewModel : ObservableObject
         Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true });
     }
 
+    /// <summary>The page the error of <see cref="SaveAsync"/> is about.</summary>
+    public string ErrorPage { get; private set; } = "";
+
     /// <summary>Validates and writes the settings. Returns an error to show, or null on success.</summary>
     public async Task<string?> SaveAsync()
     {
-        if (string.IsNullOrWhiteSpace(Host)) return "Host is required (normally 127.0.0.1).";
-        if (Port is < 1 or > 65535) return "Port must be between 1 and 65535.";
+        ErrorPage = "Engine";
+        if (string.IsNullOrWhiteSpace(Host)) return "Enter the host of OBS, normally 127.0.0.1.";
+        if (Port is < 1 or > 65535) return "The port must be between 1 and 65535.";
+        ErrorPage = "Hotkeys";
 
         var parsed = new Dictionary<string, HotkeyGesture>();
         foreach (var h in Hotkeys)
@@ -156,7 +260,8 @@ public sealed class SettingsViewModel : ObservableObject
             catch (FormatException ex) { return ex.Message; }
         }
         var duplicate = parsed.Values.Where(g => !g.IsEmpty).GroupBy(g => g).FirstOrDefault(g => g.Count() > 1);
-        if (duplicate is not null) return $"{duplicate.Key} is assigned more than once.";
+        if (duplicate is not null)
+            return $"{duplicate.Key} is used twice: for {string.Join(" and ", Hotkeys.Where(h => parsed[h.Key].Equals(duplicate.Key)).Select(h => h.Name))}.";
 
         var c = _studio.Config;
         var connectionChanged = !string.Equals(c.Connection.Host, Host.Trim(), StringComparison.OrdinalIgnoreCase) ||
@@ -178,20 +283,22 @@ public sealed class SettingsViewModel : ObservableObject
         c.DemoBrowser.BrowserPath = BrowserPath.Trim();
         c.DemoBrowser.StartUrl = StartUrl.Trim();
         c.DemoBrowser.AppMode = AppMode;
+        c.Recording.Folder = RecordFolder.Trim();
+        c.Recording.RecordMicrophone = RecordMicrophone;
+        c.Recording.SaveChapters = SaveChapters;
+        c.Panel.Theme = _theme;
+        c.Tools.StudentLanguage = Language.Code;
+        c.Recording.Microphone = SelectedMicrophone.Id;
+        c.Recording.MicrophoneName = SelectedMicrophone.Id.Length == 0 ? null : SelectedMicrophone.Name.Replace(" (default now)", "").Replace(" (not connected)", "");
         c.Tools.BreakTitle = BreakTitle.Trim();
         c.Tools.BreakNote = BreakNote.Trim();
         c.Tools.BreakOver = BreakOver.Trim();
         foreach (var h in Hotkeys)
         {
-            switch (h.Key)
+            if (ToolKeys.FirstOrDefault(k => k.Key == h.Key) is { } tool)
             {
-                case CameraHotkeyKey: c.CameraHotkey = parsed[h.Key].ToString(); continue;
-                case DrawHotkeyKey: c.DrawHotkey = parsed[h.Key].ToString(); continue;
-                case ClearInkHotkeyKey: c.ClearInkHotkey = parsed[h.Key].ToString(); continue;
-                case ZoomHotkeyKey: c.ZoomHotkey = parsed[h.Key].ToString(); continue;
-                case SpotlightHotkeyKey: c.SpotlightHotkey = parsed[h.Key].ToString(); continue;
-                case WhiteboardHotkeyKey: c.WhiteboardHotkey = parsed[h.Key].ToString(); continue;
-                case BreakHotkeyKey: c.BreakHotkey = parsed[h.Key].ToString(); continue;
+                tool.Set(c, parsed[h.Key].ToString());
+                continue;
             }
             var scene = c.FindScene(h.Key);
             if (scene is not null) scene.Hotkey = parsed[h.Key].ToString();
@@ -203,14 +310,16 @@ public sealed class SettingsViewModel : ObservableObject
     }
 }
 
+/// <summary>A microphone in Settings; an empty id is Windows' default microphone.</summary>
+public sealed record MicrophoneChoice(string Id, string Name)
+{
+    public override string ToString() => Name;
+}
+
 public sealed class HotkeyBindingViewModel : ObservableObject
 {
     private string _gesture;
     private string? _warning;
-
-    public HotkeyBindingViewModel(SceneDefinition scene) : this(scene.Key, scene.ObsName, scene.Hotkey)
-    {
-    }
 
     public HotkeyBindingViewModel(string key, string name, string gesture)
     {
@@ -223,6 +332,8 @@ public sealed class HotkeyBindingViewModel : ObservableObject
 
     public string Key { get; }
     public string Name { get; }
+    /// <summary>The title above this row, when a group begins with it.</summary>
+    public string? Heading { get; set; }
     public ICommand ClearCommand { get; }
 
     public string Gesture
@@ -239,7 +350,7 @@ public sealed class HotkeyBindingViewModel : ObservableObject
         {
             var g = HotkeyGesture.Parse(Gesture);
             Warning = g.CollidesWithAppShortcuts
-                ? $"{g} is taken away from every app while Teaching Studio runs (PowerPoint F5 = start slide show, editors F5 = debug). Add Ctrl+Alt to keep them working."
+                ? $"While Teaching Studio runs, {g} no longer reaches any other app: in PowerPoint F5 starts the slide show, in editors the program. Add Ctrl+Alt."
                 : null;
         }
         catch (FormatException ex)

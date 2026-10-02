@@ -18,8 +18,21 @@ public partial class SettingsWindow : Window
         _main = main;
         _vm = new SettingsViewModel(main);
         DataContext = _vm;
-        Closed += (_, _) => _main.SuspendHotkeys(false);
+        Closed += (_, _) =>
+        {
+            _main.SuspendHotkeys(false);
+            _vm.Forget();
+        };
     }
+
+    /// <summary>Opens a page by its name in the list on the left.</summary>
+    public void ShowPage(string name)
+    {
+        foreach (var page in Pages.Children.OfType<RadioButton>())
+            if (page.Content as string == name) page.IsChecked = true;
+    }
+
+    private void OnPageChosen(object sender, RoutedEventArgs e) => Scroller?.ScrollToTop();
 
     private void OnPasswordChanged(object sender, RoutedEventArgs e) =>
         _vm.NewPassword = PasswordInput.Password.Length == 0 ? null : PasswordInput.Password;
@@ -56,6 +69,7 @@ public partial class SettingsWindow : Window
         if (error is not null)
         {
             ErrorLine.Text = error;
+            ShowPage(_vm.ErrorPage);
             return;
         }
         CaptureGuard.Enabled = _main.Studio.Config.HideControlPanelFromCapture;
@@ -65,4 +79,10 @@ public partial class SettingsWindow : Window
     }
 
     private void OnCancel(object sender, RoutedEventArgs e) => Close();
+
+    private void OnChooseFolder(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Folder for recordings", InitialDirectory = _vm.CurrentFolder };
+        if (dialog.ShowDialog(this) == true) _vm.RecordFolder = dialog.FolderName;
+    }
 }

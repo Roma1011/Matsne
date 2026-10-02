@@ -22,7 +22,7 @@ public partial class MainWindow : Window
         {
             if (DataContext is not MainViewModel vm) return;
             vm.OpenSourcesRequested += () => ShowSources(vm);
-            vm.OpenSettingsRequested += () => ShowSettings(vm);
+            vm.OpenSettingsRequested += page => ShowSettings(vm, page);
             vm.OpenSetupGuideRequested += () => ShowSetupGuide(vm);
             vm.Share.ChooseRequested += () => ShowSharePicker(vm);
             vm.SplitChooseRequested += () => ShowSplitPicker(vm);
@@ -76,7 +76,11 @@ public partial class MainWindow : Window
     private void ShowSources(MainViewModel vm) =>
         _sources = Open(_sources, () => new SourceManagerWindow { DataContext = new SourceManagerViewModel(vm) });
 
-    private void ShowSettings(MainViewModel vm) => _settings = Open(_settings, () => new SettingsWindow(vm));
+    private void ShowSettings(MainViewModel vm, string? page)
+    {
+        _settings = Open(_settings, () => new SettingsWindow(vm));
+        if (page is not null) _settings.ShowPage(page);
+    }
 
     private void ShowSetupGuide(MainViewModel vm) => _guide = Open(_guide, () => new SetupGuideWindow(new SetupGuideViewModel(vm)));
     private void ShowLessons(MainViewModel vm) => _lessons = Open(_lessons, () => new LessonWindow(new LessonEditorViewModel(vm)));

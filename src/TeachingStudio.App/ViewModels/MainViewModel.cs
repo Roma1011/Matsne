@@ -84,7 +84,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         LaunchBrowserCommand = new RelayCommand(() => Run(() => Log(_studio.LaunchDemoBrowser(), LogLevel.Success)));
         StartObsCommand = new RelayCommand(StartObs);
         OpenSourcesCommand = new RelayCommand(() => OpenSourcesRequested?.Invoke());
-        OpenSettingsCommand = new RelayCommand(() => OpenSettingsRequested?.Invoke());
+        OpenSettingsCommand = new RelayCommand(page => OpenSettingsRequested?.Invoke(page as string));
         SnapshotCommand = new AsyncCommand(TakeSnapshotAsync, OnError, () => !UsesObs && _compositor!.IsRunning);
         OpenSetupGuideCommand = new RelayCommand(() => OpenSetupGuideRequested?.Invoke());
         DismissErrorCommand = new RelayCommand(() => ErrorText = null);
@@ -225,7 +225,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public ICommand LaunchBrowserCommand { get; }
     public ICommand StartObsCommand { get; }
     public ICommand OpenSourcesCommand { get; }
+    /// <summary>Opens Settings (parameter: the page, or nothing).</summary>
     public ICommand OpenSettingsCommand { get; }
+    public ICommand SettingsPageCommand(string page) => new RelayCommand(() => OpenSettingsRequested?.Invoke(page));
     /// <summary>Saves the picture students see, and puts it on the clipboard.</summary>
     public ICommand SnapshotCommand { get; }
     /// <summary>Opens the setup guide (OBS, screens, studio, camera).</summary>
@@ -234,7 +236,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public ICommand OpenBackupsCommand { get; }
 
     public event Action? OpenSourcesRequested;
-    public event Action? OpenSettingsRequested;
+    public event Action<string?>? OpenSettingsRequested;
     public event Action? OpenSetupGuideRequested;
 
     // ------------------------------------------------------------------ lifecycle

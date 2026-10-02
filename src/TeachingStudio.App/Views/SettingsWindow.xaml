@@ -5,187 +5,247 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:TeachingStudio.App.ViewModels"
         mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:SettingsViewModel}"
-        Title="Teaching Studio · Settings" Width="900" Height="860" MinWidth="760" MinHeight="600"
+        Title="Teaching Studio: Settings" Width="980" Height="760" MinWidth="820" MinHeight="520"
         WindowStartupLocation="CenterOwner" Style="{StaticResource StudioWindow}">
 
     <Window.Resources>
-        <Style x:Key="FieldLabel" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Margin" Value="0,0,12,0" />
+        <Style x:Key="Page" TargetType="RadioButton" BasedOn="{StaticResource TabChoice}">
+            <Setter Property="GroupName" Value="Pages" />
+            <Setter Property="Padding" Value="12,9" />
+            <Setter Property="Margin" Value="0,0,0,2" />
+            <EventSetter Event="Checked" Handler="OnPageChosen" />
+        </Style>
+        <Style x:Key="Hint" TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Margin" Value="0,4,0,0" />
+        </Style>
+        <Style x:Key="CheckHint" TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+            <Setter Property="Margin" Value="28,1,0,14" />
+        </Style>
+        <Style x:Key="Title" TargetType="TextBlock" BasedOn="{StaticResource PageTitle}">
+            <Setter Property="Margin" Value="0,0,0,18" />
+        </Style>
+        <Style x:Key="Group" TargetType="TextBlock" BasedOn="{StaticResource SectionTitle}">
+            <Setter Property="Margin" Value="0,22,0,8" />
+        </Style>
+        <Style x:Key="Label" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,12,0,5" />
         </Style>
     </Window.Resources>
 
-    <DockPanel Margin="20,16,20,18">
-        <!-- Footer -->
-        <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <Button Style="{StaticResource ToolButton}" Content="Cancel" IsCancel="True" Click="OnCancel" MinWidth="96" />
-                <Button Style="{StaticResource AccentToolButton}" Content="Save" IsDefault="True" Click="OnSave" MinWidth="96" />
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="210" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0" Padding="12,16">
+            <StackPanel>
+                <TextBlock Text="Settings" Style="{StaticResource PageTitle}" FontSize="19" Margin="12,0,0,12" />
+                <StackPanel x:Name="Pages">
+                    <RadioButton x:Name="GeneralPage" Style="{StaticResource Page}" Content="General" IsChecked="True" />
+                    <RadioButton x:Name="PicturePage" Style="{StaticResource Page}" Content="Students' picture" />
+                    <RadioButton x:Name="HotkeysPage" Style="{StaticResource Page}" Content="Hotkeys" />
+                    <RadioButton x:Name="RecordingPage" Style="{StaticResource Page}" Content="Recording" />
+                    <RadioButton x:Name="BrowserPage" Style="{StaticResource Page}" Content="Demo browser" />
+                    <RadioButton x:Name="EnginePage" Style="{StaticResource Page}" Content="Engine" />
+                    <RadioButton x:Name="AboutPage" Style="{StaticResource Page}" Content="About" />
+                </StackPanel>
             </StackPanel>
-            <TextBlock x:Name="ErrorLine" Foreground="{StaticResource ErrorBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
-        </DockPanel>
+        </Border>
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="0,0,8,0">
-                <!-- Engine -->
-                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
-                    <StackPanel>
-                        <TextBlock Text="WHAT BUILDS THE STUDENTS' PICTURE" Style="{StaticResource SectionTitle}" />
-                        <RadioButton GroupName="Engine" IsChecked="{Binding UseBuiltInEngine}" Margin="0,2,0,0">
-                            <StackPanel>
-                                <TextBlock Text="Teaching Studio (built-in engine) — recommended" FontWeight="SemiBold" />
-                                <TextBlock Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"
-                                           Text="Captures your slides, editor and camera itself and draws the 1920×1080 students' view, with the pen's ink in it. No OBS, no WebSocket, no password." />
-                            </StackPanel>
-                        </RadioButton>
-                        <RadioButton GroupName="Engine" IsChecked="{Binding UseObsEngine}" Margin="0,10,0,0">
-                            <StackPanel>
-                                <TextBlock Text="OBS Studio" FontWeight="SemiBold" />
-                                <TextBlock Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"
-                                           Text="Teaching Studio switches the scenes of its own OBS scene collection; students see OBS's program output. Needed for recording or streaming with OBS." />
-                            </StackPanel>
-                        </RadioButton>
-                        <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="0,10,0,0" TextWrapping="Wrap"
-                                   Text="Switching takes effect when you click Save. Scenes, hotkeys, sources and the pen are the same with both. Switching never changes OBS's own settings." />
+        <DockPanel Grid.Column="1">
+            <!-- Footer -->
+            <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="28,12,24,14">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button Style="{StaticResource ToolButton}" Content="Cancel" IsCancel="True" Click="OnCancel" MinWidth="96" />
+                        <Button Style="{StaticResource AccentToolButton}" Content="Save" IsDefault="True" Click="OnSave" MinWidth="96" />
                     </StackPanel>
-                </Border>
+                    <TextBlock x:Name="ErrorLine" Foreground="{DynamicResource ErrorBrush}" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+                </DockPanel>
+            </Border>
 
-                <!-- Connection -->
-                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
-                    <StackPanel>
-                        <TextBlock Text="OBS CONNECTION (OBS WEBSOCKET 5, AUTHENTICATED) · ONLY FOR THE OBS ENGINE" Style="{StaticResource SectionTitle}" />
-                        <TextBlock Text="{Binding ObsServerText}" TextWrapping="Wrap" Margin="0,0,0,10" />
+            <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False">
+                <Grid Margin="28,20,28,24" MaxWidth="680" HorizontalAlignment="Left">
+
+                    <!-- General -->
+                    <StackPanel Visibility="{Binding IsChecked, ElementName=GeneralPage, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="General" Style="{StaticResource Title}" />
+                        <TextBlock Text="Colours of the panel" Style="{StaticResource Group}" Margin="0,0,0,8" />
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="Host" Style="{StaticResource FieldLabel}" />
-                            <TextBox Text="{Binding Host}" Width="180" />
-                            <TextBlock Text="Port" Style="{StaticResource FieldLabel}" Margin="20,0,12,0" />
-                            <TextBox Text="{Binding Port}" Width="90" />
-                            <CheckBox Content="Connect automatically" IsChecked="{Binding AutoConnect}" Margin="20,0,0,0" VerticalAlignment="Center" />
+                            <RadioButton GroupName="Theme" Content="Dark" IsChecked="{Binding IsDark}" />
+                            <RadioButton GroupName="Theme" Content="Light" IsChecked="{Binding IsLight}" Margin="20,0,0,0" />
+                            <RadioButton GroupName="Theme" Content="Same as Windows" IsChecked="{Binding IsWindows}" Margin="20,0,0,0" />
                         </StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                            <TextBlock Text="New password" Style="{StaticResource FieldLabel}" />
-                            <PasswordBox x:Name="PasswordInput" Width="260" PasswordChanged="OnPasswordChanged" />
-                            <Button Style="{StaticResource ToolButton}" Margin="12,0,0,0" Content="Use password from OBS settings"
-                                    Command="{Binding UseObsPasswordCommand}"
-                                    ToolTip="Forget any password saved here and read it from OBS's own WebSocket settings for this Windows account" />
-                        </StackPanel>
-                        <TextBlock Text="{Binding PasswordStatus}" Style="{StaticResource Muted}" FontSize="12" Margin="0,8,0,0" />
-                        <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="0,4,0,0"
-                                   Text="Leave the password empty to keep the current one. A typed password is encrypted with Windows DPAPI for your account only; it is never written to studio.json." />
+                        <TextBlock Text="Privacy" Style="{StaticResource Group}" />
+                        <CheckBox Content="Hide Teaching Studio's own windows from every screen capture" IsChecked="{Binding HideFromCapture}" />
+                        <TextBlock Style="{StaticResource CheckHint}" Text="Recommended. Even if you shared a whole screen by mistake, students would not see the panel, your notes or the list of names." />
+                        <TextBlock Text="Large picture in the panel" Style="{StaticResource Group}" />
+                        <CheckBox Content="Show what students see" IsChecked="{Binding PreviewEnabled}" />
+                        <TextBlock Style="{StaticResource CheckHint}" Text="Turn it off only if this computer is too slow. Students notice no difference." />
+                        <Button Style="{StaticResource ToolButton}" Margin="0,8,0,0" HorizontalAlignment="Left" Content="Open settings folder" Command="{Binding OpenConfigFolderCommand}" />
                     </StackPanel>
-                </Border>
 
-                <!-- Hotkeys -->
-                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
-                    <StackPanel>
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Content="Restore defaults" Command="{Binding ResetHotkeysCommand}" />
-                            <TextBlock Text="GLOBAL SCENE HOTKEYS" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" />
+                    <!-- Students' picture -->
+                    <StackPanel Visibility="{Binding IsChecked, ElementName=PicturePage, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="Students' picture" Style="{StaticResource Title}" />
+                        <TextBlock Text="Language of your lessons" Style="{StaticResource Label}" Margin="0,0,0,5" />
+                        <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" DisplayMemberPath="Language" Width="260" HorizontalAlignment="Left" AutomationProperties.Name="Language of your lessons" />
+                        <TextBlock Style="{StaticResource Hint}" Text="For the words Teaching Studio shows to students: break, timer, link, picked name and the summary page. The panel stays in English." />
+                        <TextBlock Text="Break" Style="{StaticResource Group}" />
+                        <TextBlock Text="Above the countdown" Style="{StaticResource Label}" Margin="0,0,0,5" />
+                        <TextBox Text="{Binding BreakTitle}" MaxLength="60" AutomationProperties.Name="Above the countdown" />
+                        <TextBlock Text="Below it" Style="{StaticResource Label}" />
+                        <TextBox Text="{Binding BreakNote}" MaxLength="120" AutomationProperties.Name="Below the countdown" />
+                        <TextBlock Style="{StaticResource Hint}" Text="{}{time} becomes the time the break ends, for example 19:45." />
+                        <TextBlock Text="When the time is up" Style="{StaticResource Label}" />
+                        <TextBox Text="{Binding BreakOver}" MaxLength="120" AutomationProperties.Name="When the time is up" />
+                        <TextBlock Text="Sharp text" Style="{StaticResource Group}" />
+                        <CheckBox Content="Resize a window to its place in the picture when its scene goes live" IsChecked="{Binding PixelPerfectOnSwitch}" />
+                        <TextBlock Style="{StaticResource CheckHint}" Text="Students then get its text pixel for pixel. Off, a window is resized only when you click Fit in the Sources tab." />
+                    </StackPanel>
+
+                    <!-- Hotkeys -->
+                    <StackPanel Visibility="{Binding IsChecked, ElementName=HotkeysPage, Converter={StaticResource BoolToVisibility}}">
+                        <DockPanel Margin="0,0,0,10">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Content="Restore defaults" Command="{Binding ResetHotkeysCommand}" VerticalAlignment="Top" AutomationProperties.Name="Restore default hotkeys" />
+                            <TextBlock Text="Hotkeys" Style="{StaticResource Title}" Margin="0" />
                         </DockPanel>
-                        <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="0,4,0,10"
-                                   Text="Click a box and press the key combination. Backspace clears it. Hotkeys work in every app, including during a PowerPoint slide show. Zoom, spotlight, whiteboard and break work with the built-in engine only. The defaults all use Ctrl+Alt, so they leave F5 (start slide show / debug) untouched." />
-                        <ItemsControl ItemsSource="{Binding Hotkeys}">
+                        <TextBlock Style="{StaticResource Muted}"
+                                   Text="They work in every program, also during a slide show. Click a box and press the keys; Backspace empties it." />
+                        <ItemsControl ItemsSource="{Binding Hotkeys}" Focusable="False">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:HotkeyBindingViewModel}">
-                                    <StackPanel Margin="0,3">
-                                        <Grid>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Heading}" Style="{StaticResource Group}" Visibility="{Binding Heading, Converter={StaticResource NullToCollapsed}}" />
+                                        <Grid Margin="0,3">
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="240" />
-                                                <ColumnDefinition Width="220" />
+                                                <ColumnDefinition Width="250" />
+                                                <ColumnDefinition Width="210" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontWeight="SemiBold" />
-                                            <TextBox Grid.Column="1" Text="{Binding Gesture, Mode=TwoWay}" IsReadOnly="True" IsReadOnlyCaretVisible="False"
-                                                     FontFamily="Cascadia Mono, Consolas" PreviewKeyDown="OnHotkeyKeyDown"
-                                                     GotKeyboardFocus="OnHotkeyFocus" LostKeyboardFocus="OnHotkeyBlur" Cursor="Hand"
-                                                     ToolTip="Click, then press the new key combination" />
-                                            <Button Grid.Column="2" Style="{StaticResource ToolButton}" Content="Clear" Command="{Binding ClearCommand}" Margin="8,0,0,0" />
+                                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                            <TextBox Grid.Column="1" Text="{Binding Gesture, Mode=TwoWay}" IsReadOnly="True" IsReadOnlyCaretVisible="False" PreviewKeyDown="OnHotkeyKeyDown"
+                                                     GotKeyboardFocus="OnHotkeyFocus" LostKeyboardFocus="OnHotkeyBlur" Cursor="Hand" ToolTip="Click, then press the new keys"
+                                                     AutomationProperties.Name="{Binding Name}" />
+                                            <Button Grid.Column="2" Style="{StaticResource QuietButton}" Command="{Binding ClearCommand}" ToolTip="No hotkey" AutomationProperties.Name="{Binding Name, StringFormat=No hotkey for {0}}">
+                                                <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="12" />
+                                            </Button>
                                         </Grid>
-                                        <TextBlock Text="{Binding Warning}" Foreground="{StaticResource WarnBrush}" FontSize="12" TextWrapping="Wrap" Margin="240,4,0,0"
+                                        <TextBlock Text="{Binding Warning}" Foreground="{DynamicResource WarnBrush}" FontSize="12" TextWrapping="Wrap" Margin="250,2,0,4"
                                                    Visibility="{Binding Warning, Converter={StaticResource NullToCollapsed}}" />
                                     </StackPanel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </StackPanel>
-                </Border>
 
-                <!-- Break screen -->
-                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
-                    <StackPanel>
-                        <TextBlock Text="BREAK SCREEN (WHAT STUDENTS READ)" Style="{StaticResource SectionTitle}" />
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="170" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <TextBlock Text="Above the countdown" Style="{StaticResource FieldLabel}" />
-                            <TextBox Grid.Column="1" Text="{Binding BreakTitle}" />
-                            <TextBlock Grid.Row="1" Text="Below it" Style="{StaticResource FieldLabel}" Margin="0,10,12,0" />
-                            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding BreakNote}" Margin="0,10,0,0" />
-                            <TextBlock Grid.Row="2" Text="When the time is up" Style="{StaticResource FieldLabel}" Margin="0,10,12,0" />
-                            <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding BreakOver}" Margin="0,10,0,0" />
-                        </Grid>
-                        <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="0,8,0,0"
-                                   Text="{}{time} is replaced by the time the break ends, for example 19:45." />
+                    <!-- Recording -->
+                    <StackPanel Visibility="{Binding IsChecked, ElementName=RecordingPage, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="Recording" Style="{StaticResource Title}" />
+                        <TextBlock Style="{StaticResource Muted}" Text="A recording holds exactly what students see, as a 1920×1080 MP4 file with your voice. Never your desktop, other windows or notifications." />
+                        <TextBlock Text="Folder" Style="{StaticResource Label}" Margin="0,18,0,5" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Content="Open" Command="{Binding OpenRecordingsCommand}" AutomationProperties.Name="Open the folder" />
+                            <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Content="Choose…" Click="OnChooseFolder" AutomationProperties.Name="Choose the folder" />
+                            <TextBox Text="{Binding RecordFolder}" AutomationProperties.Name="Folder" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding RecordFolderHint}" Style="{StaticResource Hint}" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Snapshots and summary pages go to the same folder." />
+                        <TextBlock Text="Sound" Style="{StaticResource Group}" />
+                        <CheckBox Content="Record the microphone" IsChecked="{Binding RecordMicrophone, Mode=TwoWay}" x:Name="WithMicrophone" />
+                        <ComboBox ItemsSource="{Binding Microphones}" SelectedItem="{Binding SelectedMicrophone}" DisplayMemberPath="Name" Margin="28,8,0,0" Width="420" HorizontalAlignment="Left"
+                                  IsEnabled="{Binding IsChecked, ElementName=WithMicrophone}" AutomationProperties.Name="Microphone" />
+                        <TextBlock Text="{Binding MicrophoneProblem}" Foreground="{DynamicResource WarnBrush}" TextWrapping="Wrap" Margin="28,4,0,0"
+                                   Visibility="{Binding MicrophoneProblem, Converter={StaticResource NullToCollapsed}}" />
+                        <TextBlock Style="{StaticResource CheckHint}" Margin="28,6,0,0" Text="Meet can use the same microphone at the same time." />
+                        <TextBlock Text="Chapters" Style="{StaticResource Group}" />
+                        <CheckBox Content="Save the chapters beside each recording" IsChecked="{Binding SaveChapters}" />
+                        <TextBlock Style="{StaticResource CheckHint}" Text="A small text file with the times of the parts, scenes and marks. Paste it into the description on YouTube and the video gets chapters." />
                     </StackPanel>
-                </Border>
 
-                <!-- Quality & privacy -->
-                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
-                    <StackPanel>
-                        <TextBlock Text="QUALITY AND PRIVACY" Style="{StaticResource SectionTitle}" />
-                        <CheckBox Content="Resize windows to fit their layout box when switching scenes (1:1 capture, sharpest text)" IsChecked="{Binding PixelPerfectOnSwitch}" />
-                        <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="28,2,0,10"
-                                   Text="Off by default: windows are only resized when you click Fit. Turn on if you always want pixel-perfect text and don't mind windows changing size." />
-                        <CheckBox Content="Hide Teaching Studio's own windows from all screen capture (recommended)" IsChecked="{Binding HideFromCapture}" />
-                        <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="28,2,0,10"
-                                   Text="Even if a whole screen were shared by mistake, the control panel would not appear." />
-                        <StackPanel Orientation="Horizontal">
-                            <CheckBox Content="Show program preview, refresh every" IsChecked="{Binding PreviewEnabled}" VerticalAlignment="Center" />
-                            <TextBox Text="{Binding PreviewIntervalMs}" Width="80" Margin="10,0" />
-                            <TextBlock Text="ms" Style="{StaticResource FieldLabel}" />
+                    <!-- Demo browser -->
+                    <StackPanel Visibility="{Binding IsChecked, ElementName=BrowserPage, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="Demo browser" Style="{StaticResource Title}" />
+                        <TextBlock Style="{StaticResource Muted}" Text="A second Edge or Chrome with an empty profile: no bookmarks, no sign-ins, no other tabs. The Browser demo scene shows only this one, never your own browser or the tab with the call." />
+                        <TextBlock Text="Start page" Style="{StaticResource Label}" Margin="0,18,0,5" />
+                        <TextBox Text="{Binding StartUrl}" AutomationProperties.Name="Start page" />
+                        <TextBlock Text="Browser" Style="{StaticResource Label}" />
+                        <TextBox Text="{Binding BrowserPath}" AutomationProperties.Name="Browser" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Leave it empty to use Edge or Chrome, whichever is installed." />
+                        <CheckBox Content="Only the page, without tabs and address bar" IsChecked="{Binding AppMode}" Margin="0,16,0,0" />
+                    </StackPanel>
+
+                    <!-- Engine -->
+                    <StackPanel Visibility="{Binding IsChecked, ElementName=EnginePage, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="Engine" Style="{StaticResource Title}" />
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,14" Text="What builds the students' picture. Scenes, hotkeys, sources and the pen are the same with both." />
+                        <RadioButton GroupName="Engine" IsChecked="{Binding UseBuiltInEngine}">
+                            <StackPanel>
+                                <TextBlock Text="Teaching Studio itself" FontWeight="SemiBold" />
+                                <TextBlock Style="{StaticResource Hint}" Margin="0" Text="Recommended. Nothing else to install, with zoom, whiteboard, timer, recording and everything else in this program." />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton GroupName="Engine" IsChecked="{Binding UseObsEngine}" Margin="0,12,0,0" x:Name="ObsChosen">
+                            <StackPanel>
+                                <TextBlock Text="OBS Studio" FontWeight="SemiBold" />
+                                <TextBlock Style="{StaticResource Hint}" Margin="0" Text="For those who already stream or record with OBS. Teaching Studio switches scenes in its own scene collection and leaves your other ones alone. The teaching tools and the timer are not available." />
+                            </StackPanel>
+                        </RadioButton>
+                        <StackPanel Visibility="{Binding IsChecked, ElementName=ObsChosen, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="Connection to OBS" Style="{StaticResource Group}" />
+                            <TextBlock Text="{Binding ObsServerText}" TextWrapping="Wrap" Margin="0,0,0,10" />
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Host" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding Host}" Width="180" AutomationProperties.Name="Host" />
+                                <TextBlock Text="Port" Style="{StaticResource FieldLabel}" Margin="20,0,12,0" />
+                                <TextBox Text="{Binding Port}" Width="90" AutomationProperties.Name="Port" />
+                            </StackPanel>
+                            <CheckBox Content="Connect by itself" IsChecked="{Binding AutoConnect}" Margin="0,10,0,0" />
+                            <TextBlock Text="Password" Style="{StaticResource Label}" />
+                            <StackPanel Orientation="Horizontal">
+                                <PasswordBox x:Name="PasswordInput" Width="260" PasswordChanged="OnPasswordChanged" AutomationProperties.Name="New password" />
+                                <Button Style="{StaticResource ToolButton}" Content="Read it from OBS" Command="{Binding UseObsPasswordCommand}" ToolTip="Forget the password saved here and read it from OBS's own settings for this Windows account" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding PasswordStatus}" Style="{StaticResource Hint}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="Leave the box empty to keep the current one." />
+                            <Button Style="{StaticResource ToolButton}" Margin="0,14,0,0" HorizontalAlignment="Left" Content="Open backups of OBS settings" Command="{Binding OpenBackupsCommand}" />
                         </StackPanel>
                     </StackPanel>
-                </Border>
 
-                <!-- Demo browser -->
-                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
-                    <StackPanel>
-                        <TextBlock Text="DEMO BROWSER (SEPARATE CLEAN PROFILE)" Style="{StaticResource SectionTitle}" />
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="110" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <TextBlock Text="Browser" Style="{StaticResource FieldLabel}" />
-                            <TextBox Grid.Column="1" Text="{Binding BrowserPath}" />
-                            <TextBlock Grid.Row="1" Text="Start page" Style="{StaticResource FieldLabel}" Margin="0,10,12,0" />
-                            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding StartUrl}" Margin="0,10,0,0" />
-                        </Grid>
-                        <CheckBox Content="App mode (no tabs and no address bar)" IsChecked="{Binding AppMode}" Margin="0,10,0,0" />
-                        <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="28,2,0,0"
-                                   Text="The BROWSER DEMO scene only captures this browser (matched by its private profile folder), never your personal browser or the Google Meet tab." />
+                    <!-- About -->
+                    <StackPanel Visibility="{Binding IsChecked, ElementName=AboutPage, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel Orientation="Horizontal">
+                            <Image Source="{StaticResource Logo}" Width="56" Height="56" RenderOptions.BitmapScalingMode="HighQuality" />
+                            <StackPanel Margin="16,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="Teaching Studio" Style="{StaticResource PageTitle}" />
+                                <TextBlock Text="{Binding VersionText}" Style="{StaticResource Muted}" />
+                            </StackPanel>
+                        </StackPanel>
+                        <TextBlock Text="New in this version" Style="{StaticResource Group}" />
+                        <ItemsControl ItemsSource="{Binding News}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,3">
+                                        <Ellipse Style="{StaticResource Dot}" Width="5" Height="5" Fill="{DynamicResource AccentTextBrush}" VerticalAlignment="Top" Margin="2,7,11,0" />
+                                        <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="When something goes wrong" Style="{StaticResource Group}" />
+                        <TextBlock Style="{StaticResource Muted}"
+                                   Text="A problem report is one ZIP file with the log of the last two weeks and your settings. Students' names, your lessons and passwords are left out; titles of windows you showed are in it. It is only saved on this computer. Sending it is up to you." />
+                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                            <Button Style="{StaticResource ToolButton}" Margin="0" Content="Save problem report" Command="{Binding SaveReportCommand}" />
+                            <Button Style="{StaticResource ToolButton}" Content="Open log" Command="{Binding OpenLogsCommand}" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding ReportText}" Style="{StaticResource Hint}" Margin="0,8,0,0" Visibility="{Binding ReportText, Converter={StaticResource NullToCollapsed}}" />
+                        <TextBlock Text="{Binding Copyright}" Style="{StaticResource Hint}" Margin="0,26,0,0" />
                     </StackPanel>
-                </Border>
-
-                <Border Style="{StaticResource Card}">
-                    <StackPanel Orientation="Horizontal">
-                        <Button Style="{StaticResource ToolButton}" Margin="0" Content="Open settings folder" Command="{Binding OpenConfigFolderCommand}" />
-                        <Button Style="{StaticResource ToolButton}" Content="Open OBS backups" Command="{Binding OpenBackupsCommand}" />
-                    </StackPanel>
-                </Border>
-            </StackPanel>
-        </ScrollViewer>
-    </DockPanel>
+                </Grid>
+            </ScrollViewer>
+        </DockPanel>
+    </Grid>
 </Window>
