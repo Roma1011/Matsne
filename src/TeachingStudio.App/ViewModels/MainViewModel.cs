@@ -42,6 +42,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private readonly DispatcherTimer _previewTimer;
     private readonly DispatcherTimer _thumbnailTimer;
     private readonly SceneThumbnails _thumbnails;
+    private readonly List<string> _hotkeyProblems = [];
 
     private bool _connecting;
     private bool _syncing;
@@ -85,6 +86,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         StartObsCommand = new RelayCommand(StartObs);
         OpenSourcesCommand = new RelayCommand(() => OpenSourcesRequested?.Invoke());
         OpenSettingsCommand = new RelayCommand(page => OpenSettingsRequested?.Invoke(page as string));
+        ReadyCheckCommand = new RelayCommand(() => ReadyCheckRequested?.Invoke());
         SnapshotCommand = new AsyncCommand(TakeSnapshotAsync, OnError, () => !UsesObs && _compositor!.IsRunning);
         OpenSetupGuideCommand = new RelayCommand(() => OpenSetupGuideRequested?.Invoke());
         DismissErrorCommand = new RelayCommand(() => ErrorText = null);
@@ -177,6 +179,11 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     /// <summary>The log on disk; null in tests.</summary>
     public StudioLog? LogFile => _file;
+    /// <summary>Hotkeys that do not work, and why.</summary>
+    public IReadOnlyList<string> HotkeyProblems => _hotkeyProblems;
+    /// <summary>The picture inside the students' view, in screen pixels.</summary>
+    public (int Width, int Height) StudentViewSize =>
+        _output is { IsLoaded: true } open && WindowGeometry.GetClientScreenRect(open.Handle) is { } r ? (r.Width, r.Height) : (0, 0);
     /// <summary>The panel is on the screen: its small pictures are kept up to date.</summary>
     public bool PanelVisible
     {
@@ -228,6 +235,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     /// <summary>Opens Settings (parameter: the page, or nothing).</summary>
     public ICommand OpenSettingsCommand { get; }
     public ICommand SettingsPageCommand(string page) => new RelayCommand(() => OpenSettingsRequested?.Invoke(page));
+    /// <summary>Opens the check before a lesson.</summary>
+    public ICommand ReadyCheckCommand { get; }
     /// <summary>Saves the picture students see, and puts it on the clipboard.</summary>
     public ICommand SnapshotCommand { get; }
     /// <summary>Opens the setup guide (OBS, screens, studio, camera).</summary>
@@ -237,6 +246,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     public event Action? OpenSourcesRequested;
     public event Action<string?>? OpenSettingsRequested;
+    public event Action? ReadyCheckRequested;
     public event Action? OpenSetupGuideRequested;
 
     // ------------------------------------------------------------------ lifecycle
@@ -427,6 +437,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private void RegisterHotkeys()
     {
         _hotkeys.UnregisterAll();
+        _hotkeyProblems.Clear();
         foreach (var tile in AllTiles)
         {
             tile.Hotkey = tile.Scene.Hotkey;
@@ -441,13 +452,13 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
                 if (problem is not null)
                 {
                     tile.HotkeyProblem = problem;
-                    Log($"Hotkey for {tile.DisplayName}: {problem}", LogLevel.Warning);
+                    HotkeyFails($"Hotkey for {tile.DisplayName}: {problem}");
                 }
             }
             catch (FormatException ex)
             {
                 tile.HotkeyProblem = ex.Message;
-                Log(ex.Message, LogLevel.Warning);
+                HotkeyFails(ex.Message);
             }
         }
 
@@ -482,6 +493,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     private void HotkeyFails(string problem)
     {
+        _hotkeyProblems.Add(problem);
         Log(problem, LogLevel.Warning);
     }
 
@@ -494,11 +506,11 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             var gesture = HotkeyGesture.Parse(hotkey);
             var problem = _hotkeys.Register(gesture, action);
             if (problem is null) return gesture.ToString();
-            Log($"{what}: {problem}", LogLevel.Warning);
+            HotkeyFails($"{what}: {problem}");
         }
         catch (FormatException ex)
         {
-            Log(ex.Message, LogLevel.Warning);
+            HotkeyFails(ex.Message);
         }
         return "";
     }
