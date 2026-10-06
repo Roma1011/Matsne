@@ -14,6 +14,7 @@ public partial class MainWindow : Window
     private SplitPickerWindow? _splitPicker;
     private LessonWindow? _lessons;
     private ReadyCheckWindow? _ready;
+    private CompactWindow? _compact;
 
     public MainWindow()
     {
@@ -22,6 +23,7 @@ public partial class MainWindow : Window
         DataContextChanged += (_, _) =>
         {
             if (DataContext is not MainViewModel vm) return;
+            WindowPlaces.Restore(this, vm.Studio.Config.Panel.Window);
             vm.OpenSourcesRequested += () => ShowSources(vm);
             vm.OpenSettingsRequested += page => ShowSettings(vm, page);
             vm.OpenSetupGuideRequested += () => ShowSetupGuide(vm);
@@ -29,6 +31,7 @@ public partial class MainWindow : Window
             vm.SplitChooseRequested += () => ShowSplitPicker(vm);
             vm.Lesson.EditRequested += () => ShowLessons(vm);
             vm.ReadyCheckRequested += () => ShowReadyCheck(vm);
+            vm.CompactRequested += () => ToggleCompact(vm);
         };
         // The small pictures are drawn only while somebody can see them.
         StateChanged += (_, _) => TellVisible();
@@ -43,6 +46,7 @@ public partial class MainWindow : Window
     /// <summary>The program was started a second time, or something needs the panel: it comes to the front.</summary>
     public void ComeToFront()
     {
+        if (_compact is not null) CloseCompact();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Show();
         // Windows lets a program in the background only blink in the taskbar; a moment on top is allowed.
@@ -98,6 +102,49 @@ public partial class MainWindow : Window
         if (!IsClosed) _splitPicker = Open(_splitPicker, () => new SplitPickerWindow(new SplitPickerViewModel(vm)));
     }
 
+    // ------------------------------------------------------------------ compact bar
+
+    private void ToggleCompact(MainViewModel vm)
+    {
+        if (IsClosed) return;
+        if (_compact is not null)
+        {
+            ComeToFront();
+            return;
+        }
+        _compact = new CompactWindow { DataContext = vm };
+        if (vm.Studio.Config.Panel.Bar.IsSet)
+        {
+            _compact.KeepPlace();
+            WindowPlaces.Restore(_compact, vm.Studio.Config.Panel.Bar);
+        }
+        _compact.PanelRequested += ComeToFront;
+        // Closed some other way (its taskbar button, Alt+F4): without the panel nothing of Teaching Studio would be left to click.
+        _compact.Closed += (_, _) =>
+        {
+            if (_compact is null || IsClosed) return;
+            _compact = null;
+            ComeToFront();
+        };
+        _compact.Show();
+        Hide();
+    }
+
+    private void CloseCompact()
+    {
+        if (_compact is not { } bar) return;
+        _compact = null;
+        if (DataContext is MainViewModel vm) WindowPlaces.Remember(bar, vm.Studio.Config.Panel.Bar);
+        bar.Close();
+        SavePlaces();
+    }
+
+    private void SavePlaces()
+    {
+        if (DataContext is not MainViewModel vm) return;
+        try { vm.Studio.SaveConfig(); } catch (System.IO.IOException) { /* the window opens where it was before */ }
+    }
+
     // ------------------------------------------------------------------ closing
 
     private bool _savingRecording, _recordingSaved;
@@ -122,6 +169,9 @@ public partial class MainWindow : Window
             Close();
             return;
         }
+        if (DataContext is MainViewModel main && IsVisible) WindowPlaces.Remember(this, main.Studio.Config.Panel.Window);
+        CloseCompact();
+        SavePlaces();
         foreach (var window in new Window?[] { _sources, _settings, _guide, _sharePicker, _splitPicker, _lessons, _ready }) window?.Close();
         base.OnClosing(e);
     }

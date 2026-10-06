@@ -87,6 +87,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         OpenSourcesCommand = new RelayCommand(() => OpenSourcesRequested?.Invoke());
         OpenSettingsCommand = new RelayCommand(page => OpenSettingsRequested?.Invoke(page as string));
         ReadyCheckCommand = new RelayCommand(() => ReadyCheckRequested?.Invoke());
+        CompactCommand = new RelayCommand(() => CompactRequested?.Invoke());
         SnapshotCommand = new AsyncCommand(TakeSnapshotAsync, OnError, () => !UsesObs && _compositor!.IsRunning);
         OpenSetupGuideCommand = new RelayCommand(() => OpenSetupGuideRequested?.Invoke());
         DismissErrorCommand = new RelayCommand(() => ErrorText = null);
@@ -237,6 +238,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public ICommand SettingsPageCommand(string page) => new RelayCommand(() => OpenSettingsRequested?.Invoke(page));
     /// <summary>Opens the check before a lesson.</summary>
     public ICommand ReadyCheckCommand { get; }
+    /// <summary>Swaps the panel for the compact bar and back.</summary>
+    public ICommand CompactCommand { get; }
     /// <summary>Saves the picture students see, and puts it on the clipboard.</summary>
     public ICommand SnapshotCommand { get; }
     /// <summary>Opens the setup guide (OBS, screens, studio, camera).</summary>
@@ -247,6 +250,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public event Action? OpenSourcesRequested;
     public event Action<string?>? OpenSettingsRequested;
     public event Action? ReadyCheckRequested;
+    public event Action? CompactRequested;
     public event Action? OpenSetupGuideRequested;
 
     // ------------------------------------------------------------------ lifecycle
@@ -480,6 +484,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         SnapshotHotkey = Tool(_studio.Config.SnapshotHotkey, "Snapshot hotkey", () => Press(SnapshotCommand));
         Cards.Hotkey = Tool(_studio.Config.TimerHotkey, "Timer hotkey", Cards.ToggleTimer);
         NextPartHotkey = RegisterGlobal(_studio.Config.NextPartHotkey, "Next part hotkey", () => Press(Lesson.IsRunning ? Lesson.NextCommand : Lesson.StartCommand));
+        CompactHotkey = RegisterGlobal(_studio.Config.CompactHotkey, "Compact bar hotkey", () => CompactRequested?.Invoke());
+        foreach (var name in new[] { nameof(SnapshotHotkey), nameof(NextPartHotkey), nameof(CompactHotkey), nameof(SnapshotToolTip), nameof(CompactToolTip) }) OnPropertyChanged(name);
 
         static void Press(ICommand command)
         {
@@ -489,7 +495,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     public string SnapshotHotkey { get; private set; } = "";
     public string NextPartHotkey { get; private set; } = "";
+    public string CompactHotkey { get; private set; } = "";
     public string SnapshotToolTip => "Save a picture of what students see now and copy it. It is also in the lesson's summary page." + (SnapshotHotkey.Length == 0 ? "" : $" Hotkey: {SnapshotHotkey}.");
+    public string CompactToolTip => "Swap the panel for a small bar that stays in front. Students never see it." + (CompactHotkey.Length == 0 ? "" : $" Hotkey: {CompactHotkey}.");
 
     private void HotkeyFails(string problem)
     {
