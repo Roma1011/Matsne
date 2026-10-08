@@ -89,6 +89,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         ReadyCheckCommand = new RelayCommand(() => ReadyCheckRequested?.Invoke());
         CompactCommand = new RelayCommand(() => CompactRequested?.Invoke());
         SnapshotCommand = new AsyncCommand(TakeSnapshotAsync, OnError, () => !UsesObs && _compositor!.IsRunning);
+        OpenSearchCommand = new RelayCommand(() => Search!.Open());
         OpenSetupGuideCommand = new RelayCommand(() => OpenSetupGuideRequested?.Invoke());
         DismissErrorCommand = new RelayCommand(() => ErrorText = null);
         OpenBackupsCommand = new RelayCommand(() => OpenFolder(ObsConfigFiles.BackupRoot));
@@ -108,6 +109,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         Lesson = new LessonViewModel(this, Journal);
         Cards = new CardsViewModel(this, _compositor, Journal);
         Corner = new CameraCornerViewModel(this);
+        Search = new PaletteViewModel(new PaletteItems(this).All);
         _thumbnails = new SceneThumbnails(_studio);
 
         Share = new FreeShareViewModel(this, ShareTile());
@@ -154,6 +156,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public CardsViewModel Cards { get; }
     /// <summary>Place, size and shape of the camera corner.</summary>
     public CameraCornerViewModel Corner { get; }
+    /// <summary>The search over everything (Ctrl+K).</summary>
+    public PaletteViewModel Search { get; }
     public bool IsConnected => _studio.IsConnected;
     /// <summary>OBS builds the students' picture (otherwise Teaching Studio's own engine does).</summary>
     public bool UsesObs => _studio.UsesObs;
@@ -242,6 +246,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public ICommand CompactCommand { get; }
     /// <summary>Saves the picture students see, and puts it on the clipboard.</summary>
     public ICommand SnapshotCommand { get; }
+    public ICommand OpenSearchCommand { get; }
     /// <summary>Opens the setup guide (OBS, screens, studio, camera).</summary>
     public ICommand OpenSetupGuideCommand { get; }
     public ICommand DismissErrorCommand { get; }
