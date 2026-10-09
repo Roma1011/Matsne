@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:TeachingStudio.App.ViewModels"
         mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:SplitPickerViewModel}"
-        Title="Teaching Studio · Split Screen" Width="1040" Height="720" MinWidth="720" MinHeight="460"
+        Title="Teaching Studio: Split Screen" Width="1040" Height="720" MinWidth="720" MinHeight="460"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Style="{StaticResource StudioWindow}">
 
     <Window.Resources>
@@ -29,16 +29,16 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
                         <Border x:Name="Root" CornerRadius="10" Padding="8" BorderThickness="2"
-                                Background="{StaticResource CardBrush}" BorderBrush="{StaticResource LineBrush}">
+                                Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource LineBrush}">
                             <ContentPresenter />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Root" Property="Background" Value="{StaticResource CardHoverBrush}" />
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource CardHoverBrush}" />
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
-                                <Setter TargetName="Root" Property="Background" Value="{StaticResource CardHoverBrush}" />
+                                <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource CardHoverBrush}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -60,7 +60,7 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <Border Width="96" Height="36" CornerRadius="6" Background="{StaticResource BgBrush}" Margin="0,0,10,0">
+                <Border Width="96" Height="36" CornerRadius="6" Background="{DynamicResource BgBrush}" Margin="0,0,10,0">
                     <TextBlock Style="{StaticResource Icon}" Text="{Binding Icon}" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -70,7 +70,7 @@
                             <Style TargetType="TextBlock" BasedOn="{StaticResource Muted}">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsMissing}" Value="True">
-                                        <Setter Property="Foreground" Value="{StaticResource WarnBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource WarnBrush}" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -86,7 +86,7 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <Border Width="96" Height="54" CornerRadius="6" Background="{StaticResource BgBrush}" ClipToBounds="True" Margin="0,0,10,0">
+                <Border Width="96" Height="54" CornerRadius="6" Background="{DynamicResource BgBrush}" ClipToBounds="True" Margin="0,0,10,0">
                     <Grid>
                         <TextBlock Text="{Binding Placeholder}" Style="{StaticResource Muted}" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         <Image Source="{Binding Picture}" Stretch="Uniform" StretchDirection="DownOnly" RenderOptions.BitmapScalingMode="HighQuality" />
@@ -132,8 +132,8 @@
 
         <DockPanel Grid.Row="1">
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="2,0,0,8">
-                <TextBlock Style="{StaticResource Icon}" Text="&#xE90D;" VerticalAlignment="Center" Foreground="{StaticResource AccentBrush}" />
-                <TextBlock Text="LEFT HALF" FontWeight="SemiBold" Margin="8,0,8,0" VerticalAlignment="Center" />
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE90D;" VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}" />
+                <TextBlock Text="Left half" FontWeight="SemiBold" Margin="8,0,8,0" VerticalAlignment="Center" />
                 <TextBlock Text="{Binding LeftName}" Style="{StaticResource Muted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="320" />
             </StackPanel>
             <ListBox x:Name="LeftList" ItemsSource="{Binding Source={StaticResource LeftChoices}}" SelectedItem="{Binding Left}"
@@ -148,12 +148,12 @@
 
         <DockPanel Grid.Row="1" Grid.Column="2">
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="2,0,0,8">
-                <TextBlock Style="{StaticResource Icon}" Text="&#xE90D;" VerticalAlignment="Center" Foreground="{StaticResource AccentBrush}" RenderTransformOrigin="0.5,0.5">
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE90D;" VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}" RenderTransformOrigin="0.5,0.5">
                     <TextBlock.RenderTransform>
                         <ScaleTransform ScaleX="-1" />
                     </TextBlock.RenderTransform>
                 </TextBlock>
-                <TextBlock Text="RIGHT HALF" FontWeight="SemiBold" Margin="8,0,8,0" VerticalAlignment="Center" />
+                <TextBlock Text="Right half" FontWeight="SemiBold" Margin="8,0,8,0" VerticalAlignment="Center" />
                 <TextBlock Text="{Binding RightName}" Style="{StaticResource Muted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="320" />
             </StackPanel>
             <ListBox x:Name="RightList" ItemsSource="{Binding Source={StaticResource RightChoices}}" SelectedItem="{Binding Right}"
@@ -178,7 +178,7 @@
                 </StackPanel>
             </Button>
             <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                <TextBlock Text="{Binding Problem}" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap"
+                <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource WarnBrush}" TextWrapping="Wrap"
                            Visibility="{Binding Problem, Converter={StaticResource NullToCollapsed}}" />
                 <TextBlock Text="{Binding Hint}" TextWrapping="Wrap">
                     <TextBlock.Style>

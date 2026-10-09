@@ -15,6 +15,9 @@
     <Resource Include="Assets\logo.png" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="TeachingStudio.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\TeachingStudio.Core\TeachingStudio.Core.csproj" />
   </ItemGroup>
 </Project>

@@ -52,7 +52,12 @@ public sealed class SourceManagerViewModel : ObservableObject
     public ObservableCollection<SourceEditorViewModel> Sources { get; } = [];
     public ObservableCollection<WindowCandidateViewModel> Windows { get; } = [];
     public ObservableCollection<SceneChoiceViewModel> SceneChoices { get; } = [];
-    public IReadOnlyList<WindowFallback> FallbackOptions { get; } = Enum.GetValues<WindowFallback>();
+    public IReadOnlyList<FallbackOption> FallbackOptions { get; } =
+    [
+        new(WindowFallback.ExactTitleOnly, "Show nothing"),
+        new(WindowFallback.SameExecutable, "Follow the same program"),
+        new(WindowFallback.SameClass, "Follow the same kind of window"),
+    ];
 
     public SourceEditorViewModel? Selected
     {
@@ -72,7 +77,7 @@ public sealed class SourceManagerViewModel : ObservableObject
             WindowHint = value is null ? null
                 : BrowserExecutables.Contains(value.Window.ExeName)
                     ? "Browser windows show their tab strip and address bar. Prefer the Demo Browser (own clean profile, launched from the main window) so personal tabs can never appear."
-                    : value.Window.IsMinimized ? "This window is minimized. Restore it before class — minimized windows cannot be captured." : null;
+                    : value.Window.IsMinimized ? "This window is minimized. Restore it before class: minimized windows cannot be shown." : null;
             if (value is not null && string.IsNullOrWhiteSpace(NewName))
                 NewName = SuggestName(value.Window);
             CommandManager.InvalidateRequerySuggested();
@@ -102,13 +107,13 @@ public sealed class SourceManagerViewModel : ObservableObject
         Sources.Clear();
         foreach (var source in _studio.Config.Sources)
             Sources.Add(new SourceEditorViewModel(source, _studio.Config, SetEnabledAsync, SetMirrorAsync, SetCameraAsync, SetBlurAsync));
-        Selected = Sources.FirstOrDefault(s => s.Id == selectId) ?? Sources.FirstOrDefault();
+        Selected = Sources.FirstOrDefault(s => s.Id == selectId) ?? Sources.FirstOrDefault(s => s.CanChooseWindow) ?? Sources.FirstOrDefault();
         _ = LoadCameraDevicesAsync();
 
         SceneChoices.Clear();
         // Free share shows one window and nothing else, so no source can be added to it.
         foreach (var scene in _studio.Config.Scenes.Where(s => s.Key != StudioDefaults.ShareScene))
-            SceneChoices.Add(new SceneChoiceViewModel(scene.Key, scene.ObsName) { IsChecked = scene.Key == "fullscreen" });
+            SceneChoices.Add(new SceneChoiceViewModel(scene.Key, scene.DisplayName) { IsChecked = scene.Key == "fullscreen" });
     }
 
     private void RefreshWindows()
@@ -140,7 +145,7 @@ public sealed class SourceManagerViewModel : ObservableObject
     {
         if (Selected is null || SelectedWindow is null) return;
         await _studio.BindSourceToWindowAsync(Selected.Id, SelectedWindow.Window, MatchTitle);
-        Done($"{Selected.Name} now follows {SelectedWindow.Window.ExeName} ({(MatchTitle ? "this exact title" : "any title")}).");
+        Done($"{Selected.Name} now follows {SelectedWindow.Program}{(MatchTitle ? ", only with this title" : "")}.");
     }
 
     private async Task AddSourceAsync()
@@ -157,7 +162,7 @@ public sealed class SourceManagerViewModel : ObservableObject
     {
         var old = editor.Source.ObsName;
         await _studio.RenameSourceAsync(editor.Id, editor.Name);
-        Done($"Renamed {old} → {editor.Source.ObsName}.", editor.Id);
+        Done($"{old} is now called {editor.Source.ObsName}.", editor.Id);
     }
 
     private async Task SetEnabledAsync(SourceEditorViewModel editor, bool enabled)
@@ -264,7 +269,7 @@ public sealed class SourceManagerViewModel : ObservableObject
         _studio.SaveConfig();
         if (_studio.UsesObs && _studio.IsConnected && _studio.IsStudioCollectionActive) await _studio.ApplySourceLayoutAsync(source.Id);
         else if (!_studio.UsesObs) await _studio.SyncAsync(force: true);
-        Done($"{source.ObsName}: capture settings applied.", source.Id);
+        Done($"{source.DisplayName}: the changes are in use.", source.Id);
     }
 
     private async Task ApplyBoxAsync(UsageViewModel usage)
@@ -309,6 +314,12 @@ public sealed class SourceManagerViewModel : ObservableObject
     }
 }
 
+/// <summary>What a source does while the window it follows is not there, in words.</summary>
+public sealed record FallbackOption(WindowFallback Value, string Text)
+{
+    public override string ToString() => Text;
+}
+
 /// <summary>Editable view of one source definition.</summary>
 public sealed class SourceEditorViewModel : ObservableObject
 {
@@ -350,7 +361,7 @@ public sealed class SourceEditorViewModel : ObservableObject
         {
             OverlayText = string.Join(Environment.NewLine, config.UsagesOf(source.Id)
                 .Where(u => u.Item.OverlayOf is not null)
-                .Select(u => $"{u.Scene.ObsName}{(u.Item.Variant is null ? "" : $" · {u.Item.Variant}")}: over {config.FindSource(u.Item.OverlayOf!)?.ObsName ?? u.Item.OverlayOf}"));
+                .Select(u => $"{u.Scene.DisplayName}{(u.Item.Variant is null ? "" : $", {u.Item.Variant}")}: over {config.FindSource(u.Item.OverlayOf!)?.DisplayName ?? u.Item.OverlayOf}"));
         }
     }
 
@@ -358,7 +369,7 @@ public sealed class SourceEditorViewModel : ObservableObject
     public string Id => Source.Id;
     public bool IsWindowSource => Source.Kind == SourceKind.Window;
     /// <summary>It follows a window chosen here. The window of Free share is chosen on the main window.</summary>
-    public bool CanChooseWindow => IsWindowSource && Source.Id != StudioDefaults.Share;
+    public bool CanChooseWindow => IsWindowSource && !StudioDefaults.IsPinned(Source.Id);
     public bool IsOverlay => Source.Adapter == SourceAdapter.ScreenOverlay;
     public bool IsCamera => Source.Kind == SourceKind.Camera;
     public bool HasPlacements => Usages.Count > 0;
@@ -374,7 +385,7 @@ public sealed class SourceEditorViewModel : ObservableObject
             _ => "A window",
         },
         SourceKind.Camera => "Camera",
-        _ => "Colour background",
+        _ => "A colour behind everything",
     };
     public string MatchLabel => Source.Kind switch { SourceKind.Window => "Follows: ", SourceKind.Camera => "Device: ", _ => "Colour: " };
     public string MatchText => Source.Kind switch
@@ -516,7 +527,8 @@ public sealed record CameraDeviceOption(string Name, bool Connected, bool IsSele
 public sealed class WindowCandidateViewModel(WindowInfo window)
 {
     public WindowInfo Window { get; } = window;
-    public string Exe => Window.ExeName;
+    public string Program => WindowMatchRule.ProgramName(Window.ExeName);
+    public override string ToString() => $"{Program}: {Title}";
     public string Title => string.IsNullOrWhiteSpace(Window.Title) ? "(untitled)" : Window.Title;
     public string Size => Window.IsMinimized ? "minimized" : $"{Window.ClientWidth}×{Window.ClientHeight}";
     public string ClassName => Window.ClassName;

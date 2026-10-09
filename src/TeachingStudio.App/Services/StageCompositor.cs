@@ -25,7 +25,7 @@ namespace TeachingStudio.App.Services;
 /// <para>
 /// The teaching tools work on this picture only, never on the teacher's screen. From back to front: the scene or the
 /// whiteboard (enlarged by Zoom), the spotlight and the circle around the mouse, the camera corner (never enlarged),
-/// the pressed keys, and the break screen over everything.
+/// the pressed keys, the cards (timer, message, link, name), and the break screen over everything.
 /// </para>
 /// </summary>
 public sealed class StageCompositor
@@ -147,8 +147,10 @@ public sealed class StageCompositor
 
     /// <summary>The exercise timer over the picture, or null for none.</summary>
     public void ShowTimer(TimerCard? card) => _cards.ShowTimer(card);
+
     /// <summary>A message at the bottom of the picture, or null for none.</summary>
     public void ShowMessage(string? text) => _cards.ShowMessage(text);
+
     /// <summary>A link with its QR code at the bottom right (left when the camera is there), or null for none.</summary>
     public void ShowLink(string? link, string title)
     {
@@ -158,8 +160,10 @@ public sealed class StageCompositor
 
     /// <summary>A picked student's name in the middle of the picture, or null for none.</summary>
     public void ShowName(string? name, string title) => _cards.ShowName(name, title);
+
     /// <summary>The cards on show, for tests.</summary>
     public string CardsShown => _cards.Shown;
+
     /// <summary>The picture as students see it at this moment, in full size.</summary>
     public BitmapSource Snapshot()
     {
@@ -591,7 +595,7 @@ public sealed class StageCompositor
         public ScreenRect? OnScreen() => board.BoardOnScreen;
     }
 
-    /// <summary>The camera, filling its box (rounded corners when it is a corner), mirrored if set.</summary>
+    /// <summary>The camera, filling its box (in the chosen shape when it is a corner), mirrored if set.</summary>
     private sealed class CameraView : ItemView
     {
         private readonly string _sourceId;

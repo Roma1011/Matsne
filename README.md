@@ -1,9 +1,9 @@
 # Teaching Studio
 
-A control panel for teaching C#/.NET live on Google Meet.
-You switch between six teaching scenes with one click or a hotkey, or show any other single window with
-[Free share](#free-share-any-one-window). Students only ever see one
-1920×1080 picture, the **students' view**: never your desktop, notifications, other browser tabs or private windows.
+A control panel for teaching live online, in Google Meet or any other call that can share a window. Students see one
+1920×1080 picture, the **students' view**, and nothing else: never your desktop, notifications, other browser tabs or
+private windows. You choose what is in it with one click or a hotkey: slides, code, a database, a browser, any other
+single window, a whiteboard or a break with a countdown.
 
 - **Lessons with a plan**: parts with their minutes, the picture that belongs to each, and notes only you see.
 - **Cards over the picture**: an exercise timer, a message, a link with its QR code, a student picked at random.
@@ -15,9 +15,9 @@ drive OBS Studio (Settings, *Engine*; see [Built-in engine and OBS](#built-in-en
 
 ```
  PowerPoint ─┐
- Rider/VS ───┤  window capture   ┌──────── Teaching Studio ────────┐   Students' view       ┌─ Google Meet ─┐
- SSMS ───────┼─────────────────► │ 1920×1080 · 6 scenes · pen      │ ─────────────────────► │ Present now → │
- Demo browser┤  (per window)     │ camera corner · hotkeys         │   exactly 1920×1080    │ A window      │
+ Editor ─────┤  window capture   ┌──────── Teaching Studio ────────┐   Students' view       ┌─── Meet ──────┐
+ Database ───┼─────────────────► │ scenes, pen, cards, whiteboard, │ ─────────────────────► │ Present now,  │
+ Demo browser┤  (per window)     │ camera corner, hotkeys          │   exactly 1920×1080    │ A window      │
  Camera ─────┘                   └─────────────────────────────────┘                        └───────────────┘
 ```
 
@@ -28,7 +28,7 @@ With the OBS engine, OBS builds the same scenes, Teaching Studio switches them o
 
 1. [One-time setup](#one-time-setup)
 2. [Before every class](#before-every-class)
-3. [The six scenes](#the-six-scenes)
+3. [Scenes](#scenes)
 4. [Hotkeys](#hotkeys)
 5. [Sharp, readable text](#sharp-readable-text)
 6. [Lessons](#lessons)
@@ -75,21 +75,21 @@ Run **TeachingStudioSetup.exe** and follow the wizard: **Welcome → Location �
 ### The setup guide
 
 The first time Teaching Studio starts, the **setup guide** opens by itself. It fits Teaching Studio to this
-computer's screens and camera in about five minutes. Reopen it any time with **Setup guide** at the top of
-the control panel. With the built-in engine it has four steps: **Welcome**, **Screens**, **Camera** and **Ready**
+computer's screens and camera in about five minutes. Reopen it any time with the **?** button at the top of
+the panel. With the built-in engine it has four steps: **Welcome**, **Screens**, **Camera** and **Ready**
 (the camera list then comes from Windows). With the OBS engine it has six:
 
 1. **Welcome**: what students will and won't see.
 2. **OBS**: checks that OBS Studio is installed and running, that its WebSocket server is on, and that
    Teaching Studio can connect. Buttons download OBS, start it or connect; the steps for the WebSocket
    server are shown when it is off (the same as step 1 below).
-3. **Screens**: shows your screens as a small map and picks the one for the student output. That screen
+3. **Screens**: shows your screens as a small map and picks the one for the students' view. That screen
    must fit a 1920×1080 window; with several screens, it suggests a screen other than the one you
    work on. **Identify screens** shows each screen's number on it for three seconds.
 4. **Studio**: runs **Set up studio** (step 2 below), or **Repair studio** when the studio already exists.
 5. **Camera**: lists the cameras OBS can see, with a live preview. Choose the one students should see,
    with mirroring and, where available, background blur, or choose **No camera**.
-6. **Ready**: a summary, the hotkeys, and a button that opens the student output on the chosen screen.
+6. **Ready**: a summary, the hotkeys, and a button that opens the students' view on the chosen screen.
 
 A green tick marks a finished step. You can jump to any step, go back, or close the guide and finish
 later. The sections below describe the same steps by hand. **Steps 1 and 2 are for the OBS engine only**;
@@ -145,7 +145,7 @@ never the editing window.
 
 ### 4. Choose the windows
 
-Open **Sources** in the panel. Each window source has rules that follow an application, not one
+Open the **Sources** tab of the panel and click **Manage**. Each window source has rules that follow an application, not one
 window handle, so restarting the app does not break the scene:
 
 | Source | Follows by default |
@@ -154,19 +154,19 @@ window handle, so restarting the app does not break the scene:
 | Code Editor | Rider, VS Code, VSCodium or Visual Studio: the most recently used one. |
 | Database Tool | SQL Server Management Studio or Azure Data Studio. |
 | Demo Browser | Only the browser started with **Launch** next to *Demo Browser* in the Sources list. It uses its own clean profile, so your personal browser and the Meet tab can never appear. |
-| Full Screen App | Nothing until you pick a window (Sources → choose a window → **Use selected window**). |
+| Full Screen App | Nothing until you pick a window (Sources → choose a window, then **Follow this window**). |
 | Shared Window | Exactly the window chosen with [Free share](#free-share-any-one-window), until it closes. |
 | Split Screen, left window and right window | Exactly the window chosen for that half of [Split Screen](#split-screen-choose-both-halves), until it closes. |
 | Camera | The camera chosen in **Sources → Camera → Device**. If it isn't connected when the camera is switched on, the first connected camera is used and the Camera row says so. |
 
-To point a source at a specific window: select the source, pick the window in **Window to capture**,
-and click **Use selected window**. Tick **Also require this exact window title** to lock it to one
+To point a source at a specific window: select the source, pick the window under **Window to follow**,
+and click **Follow this window**. Tick **Only while it has this exact title** to lock it to one
 document or project.
 
 The window list never offers OBS, Teaching Studio, the desktop, the taskbar or Google Meet. That rules
 out recursive capture. Apps from the Microsoft Store and Windows' own apps (Calculator, Photos…) are in it since version 1.4.
 
-The **Add window source** tab creates extra sources, such as a terminal or Postman, and places them in
+The **Add a window** tab creates extra sources, such as a terminal or Postman, and places them in
 the scenes you choose. On the **Sources** tab you can rename, enable or disable, crop, move or resize
 each source per scene, and remove it (after a confirmation).
 
@@ -176,28 +176,28 @@ each source per scene, and remove it (after a confirmation).
 
 1. **Start Teaching Studio.** With the OBS engine, start OBS first; the panel connects by itself and
    reconnects if OBS restarts.
-2. **Start the slide show** (windowed) and open your editor, SSMS and, if needed, the demo browser
-   (**Launch** next to *Demo Browser* in the Sources list; the button is there while the browser is closed).
-3. **Click Fit** next to *Slides* and *Code Editor* in the Sources list. The windows resize so they are
-   captured 1:1.
-4. **Click Open student output.** The window *Teaching Studio — students' view* opens, its content area
-   exactly 1920×1080, in the top-right corner of the chosen monitor (with the OBS engine: OBS's windowed
-   projector). Other windows may cover it. Minimizing it puts it behind your other windows and it stays live in
-   Meet (with the OBS engine, **do not minimize** the projector).
-5. **Turn on Windows Do Not Disturb** (click the clock → bell). It isn't strictly needed, since only the
-   output window is shared, but it keeps your own screen quiet.
-6. **Share the output in Google Meet:** **Present now → A window →** *Teaching Studio — students' view*
+2. **Start the slide show** (windowed) and open your editor, database tool and, if needed, the demo browser
+   (**Launch** next to *Demo Browser* in the Sources tab; the button is there while the browser is closed).
+3. **Click Fit** next to *Slides* and *Code Editor* in the Sources tab. The windows resize so they are
+   captured pixel for pixel.
+4. **Click Open students' view.** Its window opens, exactly 1920×1080, in the top-right corner of the chosen screen
+   (with the OBS engine: OBS's windowed projector). Other windows may cover it. Minimizing it puts it behind your
+   other windows and it stays live in Meet (with the OBS engine, **do not minimize** the projector).
+5. **Share it in Google Meet:** **Present now**, **A window**, *Teaching Studio — students' view*
    (with the OBS engine: *Windowed Projector (Program)*). Never choose *Entire screen*.
-7. **Teach.** Switch scenes with the tiles or hotkeys. The preview in the panel always shows exactly what
-   students see.
+6. **Click Check** at the top of the panel. It looks at the students' view, the windows of your scenes, the camera, the
+   microphone, the recording folder and the free space, and says what to do about each problem.
+7. **Teach.** Switch scenes with the tiles or hotkeys, or start a [lesson](#lessons) and go through its parts. The large
+   picture in the panel always shows exactly what students see.
 
 To end the class, stop presenting in Meet first, then close the output window.
 
 ---
 
-## The six scenes
+## Scenes
 
-(For any other program, use [Free share](#free-share-any-one-window) under the tiles.)
+For any other program, use [Free share](#free-share-any-one-window). The whiteboard and the break are among the
+[teaching tools](#teaching-tools). Every tile shows a small live picture of its scene.
 
 | # | Scene | Hotkey | Layout on the 1920×1080 canvas |
 |---|---|---|---|
@@ -208,7 +208,7 @@ To end the class, stop presenting in Meet first, then close the output window.
 | 5 | Split Screen | Ctrl+Alt+F5 | Two halves of 960×1080: slides left and code right, or [any two you choose](#split-screen-choose-both-halves). |
 | 6 | Full Screen Demo | Ctrl+Alt+F7 | Any one application you pick. |
 
-Ctrl+Alt+F6 is the [break screen](#break). Until version 1.2.3 it belonged to a separate PRESENTATION + CAMERA scene; now PRESENTATION
+Ctrl+Alt+F6 is the [break screen](#break). Until version 1.2.3 it belonged to a separate Presentation + Camera scene; now Presentation
 shows your camera with its own switch, like every other scene. Updating removes that scene from your studio and
 keeps a copy of the old settings (`studio.json.v8.bak`). With the OBS engine the old scene stays in OBS, unused;
 delete it there if you like.
@@ -216,26 +216,27 @@ delete it there if you like.
 Every scene has a dark background behind it, so an area a window doesn't fill is never transparent or
 garbage. Sources keep their aspect ratio inside their box (OBS "scale to inner bounds") and are never
 stretched. If an application is closed, its area simply shows the background. OBS never falls back to a
-different application's window. The Sources list in the panel says *Window not open* in amber.
+different application's window. The Sources tab says what is missing.
 
 ### Camera in any scene
 
-Every scene has its own **Camera off / Camera on** switch at the bottom right of its tile. Turned on, the scene
-shows your camera at the top right (304×171), above the window and the ink.
-Each scene remembers its own switch, so you can, for example, keep the camera on in BROWSER DEMO and
-DATABASE and off in LIVE CODING.
+Every scene has its own camera switch at the top right of its tile. Turned on, the scene
+shows your camera in a corner, above the window and the ink.
+Each scene remembers its own switch, so you can, for example, keep the camera on in Browser Demo and
+Database and off in Live Coding.
 
 - Click the switch on a tile, or press **Ctrl+Alt+F8** to switch the camera of the scene that is live.
 - The camera only runs while a live scene shows it, and is released otherwise (see [Camera conflicts](#camera-and-other-notes)).
-- The camera is mirrored by default (turn **Mirror** off in **Sources → Camera** if you prefer). Mirror and
+- The camera is mirrored by default (turn **Mirror** off in **Sources**, **Manage**, *Camera* if you prefer). Mirror and
   background blur apply to the corner too.
-- Move or resize the corner per scene in **Sources → Camera** (rows marked *corner*).
+- The arrow beside **Camera on/off** under the large picture opens the choice of corner (all four), size (three) and shape
+  (rectangle, rounded or circle), for all scenes at once. For one scene alone, use **Sources**, **Manage**, *Camera*.
 - No new **Set up studio** is needed: the first time you switch a scene's camera on, Teaching Studio adds the
   corner to that scene (with the OBS engine, in OBS, after backing up OBS's settings once).
 
 ### Free share: any one window
 
-The wide **Free share** button under the scene tiles shows students any single window, for example Calculator:
+The **Free share** tile shows students any single window, for example Calculator:
 
 1. Click **Free share**. A list of all open windows appears, each with a small picture. Windows you open or close
    while it is open appear and disappear by themselves.
@@ -257,7 +258,7 @@ Good to know:
 - **Windows that hide themselves** from screen capture (some password managers) are listed but can't be shared.
 - A small window is enlarged for students; it keeps its size on your screen. Zoom, spotlight, the pen and the camera
   switch work as in every scene.
-- It has no hotkey by default. Give it one in **Settings → Global scene hotkeys** (*FREE SHARE*); it opens the list.
+- It has no hotkey by default. Give it one in **Settings**, *Hotkeys* (*Free share*); it opens the list.
 - With the OBS engine, click **Set up studio** once after updating: it adds the *FREE SHARE* scene to OBS.
 
 ### Split Screen: choose both halves
@@ -306,7 +307,7 @@ PowerPoint would no longer start the slide show with F5, and Rider/Visual Studio
 with F5. **F2** (rename) and **F1** (help) would also break everywhere.
 
 Hotkeys work from any application, including during a full-screen slide show. Change them in
-**Settings → Global scene hotkeys** (the camera, pen, clear-ink and teaching tool hotkeys are the last rows): click a box and press the combination. Settings warns you when a
+**Settings**, *Hotkeys*: click a box and press the combination. Settings warns you when a
 choice would steal a key from other apps, and the tiles show a warning if another program already owns
 a combination.
 
@@ -323,12 +324,12 @@ Text stays crisp when OBS doesn't have to scale it. Teaching Studio sets this up
   wherever downscaling still happens.
 - **Fit (1:1 capture).** **Fit** sets a window's client area to exactly the size of its box: 1920×1080
   for full-frame scenes. For the slide show, it sets the window size that makes the slide itself
-  1920×1080. Each source row shows `1:1 · sharp`, or how much it is enlarged or shrunk.
+  1920×1080. Each source row says *Sharp, 1:1*, or how much it is enlarged or shrunk.
 - **Pixel-perfect scene switching** (Settings, off by default). It resizes windows to the box of the
   scene you switch to. Use it when you change often between Live Coding (code 1920×1080) and Split
   Screen (code 960×1080).
 - **The projector is exactly 1920×1080 client pixels**, so Meet receives the canvas 1:1. If the window
-  was resized, click **Open student output** again: it brings the open window back to that size.
+  was resized, click **Open students' view** again: it brings the open window back to that size.
 
 Recommended editor setup for students on laptops:
 
@@ -392,18 +393,18 @@ The words around them (*Time left*, *Your turn*) and those of the break and the 
 
 ## Teaching tools
 
-The **Teaching tools** card sits under the scene tiles. The tools change **only the students' picture**; your own
-screen stays as it is, and the panel's preview shows what students see. They need the built-in engine: with OBS the
-card is not there and its hotkeys stay free.
+The tools are under the large picture. They change **only the students' picture**; your own
+screen stays as it is, and the panel's large picture shows what students see. They need the built-in engine: with OBS they
+are not there and their hotkeys stay free.
 
 | Tool | Hotkey | What students see |
 |---|---|---|
-| **Zoom** 1.5× · 2× · 3× | Ctrl+Alt+F11 | The picture enlarged around your mouse. |
+| **Zoom** 1.5×, 2×, 3× | Ctrl+Alt+F11 | The picture enlarged around your mouse. |
 | **Mouse** | | A yellow circle around your mouse, and a ring for every click (orange: left, blue: right). |
 | **Spotlight** | Ctrl+Alt+F12 | Everything dark except the place around your mouse. |
 | **Keys** | | The key combinations you press, such as `Ctrl + S` or `F5`, at the bottom. |
 | **Whiteboard** | Ctrl+Alt+Shift+F9 | An empty board you draw on, instead of the scene. |
-| **Break** 5 · 10 · 15 min | Ctrl+Alt+F6 | A countdown instead of the scene, with the camera off. |
+| **Break** | Ctrl+Alt+F6 | A countdown instead of the scene, with the camera off. |
 
 Zoom, spotlight, whiteboard and break always start off. **Mouse** and **Keys** stay as you left them. Choosing another
 scene switches zoom and spotlight off.
@@ -470,8 +471,8 @@ overwritten.
 
 ## Drawing
 
-Teaching Studio has its own pen; no separate drawing app is needed. The **Drawing** card sits under the
-scene tiles. Draw on top of the slide show, the editor, SSMS or the demo browser, and students see the ink
+Teaching Studio has its own pen; no separate drawing app is needed. Its buttons are under the
+large picture. Draw on top of the slide show, the editor, SSMS or the demo browser, and students see the ink
 on the same spot of the slide or code.
 
 | Control | What it does |
@@ -494,7 +495,7 @@ While the pen is on:
   you type it), so the next slide is one key away. A mouse click on the slide draws; it does not advance the slide.
 - **Esc turns the pen off.** It does not end the slide show; a second Esc does. While a shape is
   selected, the first Esc lets go of it.
-- **Teaching Studio and the taskbar stay clickable.** You can change colour in the Drawing card at any
+- **Teaching Studio and the taskbar stay clickable.** You can change the colour in the panel at any
   time, even with the pen on.
 - **Ctrl+Z and Ctrl+Y undo and redo ink**, not the editor. They go back to the editor when the pen is off.
 
@@ -570,10 +571,12 @@ What to keep in mind:
 |---|---|
 | Desktop, taskbar or other apps visible | Meet receives only the students' view (or OBS's output window). Windows are captured one by one, never a display; there is no desktop or display capture anywhere. |
 | Notifications and toasts | They are drawn on the desktop, not inside the captured windows or the output window. |
-| Personal browser tabs | The BROWSER DEMO scene follows only the dedicated demo browser (its own profile folder). It never falls back to another window and ignores Meet tabs. |
-| OBS panels or the control panel | OBS and Teaching Studio are excluded from window pickers. The control panel also hides itself from all screen capture (Settings → Quality and privacy); the students' view is the only Teaching Studio window Meet can share. |
+| Personal browser tabs | The Browser Demo scene follows only the dedicated demo browser (its own profile folder). It never falls back to another window and ignores Meet tabs. |
+| OBS panels or the control panel | OBS and Teaching Studio are excluded from window pickers. The control panel also hides itself from all screen capture (Settings, *General*); the students' view is the only Teaching Studio window Meet can share. |
 | Drawing layer | Only the ink lying over a window that is on air is shown, never the rest of the screen. The built-in engine draws exactly that part into the students' view; with OBS, the layer is parked off-canvas where no window is captured. The drawing tools belong to the control panel and are never captured. |
 | Pressed keys | Off until you switch **Keys** on. Plain typing is dropped before anything sees it; only combinations and F-keys pressed in a window students see are shown. Nothing is stored or sent. |
+| Your plan, notes, marks and the list of names | They are only in the panel, which is hidden from every capture. A picked name is shown because you click for it. |
+| Files you send afterwards | The summary holds only what students saw. A problem report leaves out lessons, names, messages and passwords. |
 | Mouse, zoom, whiteboard, break | Drawn only into the students' view. The whiteboard's window is hidden from every capture like the control panel; students get only the board. |
 | Another window instead of the shared one | Free share shows one window, held by its own identity, not by its name. Nothing takes its place when it closes. |
 | Recursive "hall of mirrors" | OBS, its projector, the students' view and video-call windows (Meet, Zoom, Teams) can't be chosen as sources. A browser window that was chosen for another page is dropped as soon as it shows the call. |
@@ -592,7 +595,7 @@ Teaching Studio shows the students' view in a window (with OBS, the windowed pro
 
 Two things are needed for that:
 
-- **The window must be exactly 1920×1080.** That is what Open student output does, also for a
+- **The window must be exactly 1920×1080.** That is what **Open students' view** does, also for a
   window that is already open.
 - **The window must not be minimized.** Windows does not draw a minimized window, so Meet keeps its last picture.
   The students' view therefore never stays minimized: the minimize button puts it behind your other windows, where
@@ -611,7 +614,7 @@ You can still use your normal webcam as your Meet camera.
   Choose one:
   - Give Meet a different camera (or none) while you use the camera in a scene.
   - Or keep the camera switches off, and let Meet show your face tile.
-- **New or different camera.** Plug it in, then **Sources → Camera → Refresh** and pick it under
+- **New or different camera.** Plug it in, then **Sources**, **Manage**, *Camera*, **Refresh** and pick it under
   **Device** (with the OBS engine also `TeachingStudio.Cli camera` to list cameras and `camera "<name>"` to
   switch). The picture switches at once, and Teaching Studio remembers the choice. If the chosen camera is unplugged, the Camera row says so.
   With the built-in engine, switching the camera on then uses the first connected camera instead. A camera that is
@@ -619,7 +622,7 @@ You can still use your normal webcam as your Meet camera.
 - **A camera that is in use elsewhere.** If another app holds the camera (for example the Windows Camera app
   you opened to test it), students see no camera picture. The Camera row then turns amber, and Teaching Studio re-opens the
   camera every 10 seconds, so it appears as soon as you close the other app.
-- **Background blur.** Click **Blur: off/on** on the Camera row of the main window (or Sources → Camera →
+- **Background blur.** Click **Blur: off/on** on the Camera row of the Sources tab (or Manage, *Camera*,
   *Blur the background behind me*; with the OBS engine also `TeachingStudio.Cli blur on|off`). It runs on the
   NVIDIA RTX graphics card rather than the CPU, with NVIDIA's own component: directly in the built-in engine, or
   through OBS's NVIDIA Background Blur filter. Teaching Studio remembers your choice.
@@ -631,7 +634,7 @@ You can still use your normal webcam as your Meet camera.
   2. Under **Video Effects** (the block marked *Used in: OBS Studio*), download the installer for your card.
      For an RTX 3060: *For NVIDIA GeForce RTX 30 Series or NVIDIA RTX Ampere Generation GPUs*.
   3. Run it, then restart Teaching Studio (or OBS). Your NVIDIA driver must be 572.61 or newer.
-- **Mirror the camera.** In **Sources → Camera → Mirror (flip left-right)**, or `TeachingStudio.Cli mirror on`
+- **Mirror the camera.** In **Sources**, **Manage**, *Camera*, **Mirror**, or `TeachingStudio.Cli mirror on`
   (`off` to undo). It takes effect immediately in every scene that shows the camera, and the camera stays
   in its box. Mirrored, your movements match what you see in a mirror. Anything you hold up to the camera
   with writing on it then reads backwards for students.
@@ -657,11 +660,12 @@ collection in OBS's **Profile** and **Scene Collection** menus. Setup never chan
 2. Copy the backed-up `basic` folder (and the other files) back into `%APPDATA%\obs-studio\`.
 3. Start OBS.
 
-**Settings → Open OBS backups** opens the backup folder.
+**Settings**, *Engine*, has a button that opens the backup folder.
 
 Teaching Studio's own settings are in `%APPDATA%\TeachingStudio\studio.json`. A file that can't be
 read is kept as `studio.json.broken-<date>`, and defaults are used. Before an update changes its format, the old file is
-kept next to it (`studio.json.v11.bak` for version 1.4, which adds Free share and changes nothing else).
+kept next to it (`studio.json.v13.bak` for version 2.0, which adds lessons, cards, the look of the panel and five hotkeys, and
+leaves everything you had as it was).
 
 ---
 
@@ -677,7 +681,7 @@ sync [--watch]         Bind window sources to their current windows and apply cr
 scene <key|name>       Switch scene: presentation, coding, database, browser, split, fullscreen
 layout coding "<name>" Live Coding layout: "Code only", or "Code + slides" (adds a small slide, top right)
 fit <source> [scene]   Resize a source window for 1:1 capture (slides, code, database, browser, app)
-projector [snap]       Open the 1920x1080 student output window (or re-size the open one)
+projector [snap]       Open the 1920x1080 students' view (or re-size the open one)
 browser                Start the dedicated demo browser (clean profile)
 camera ["<name>"]      List cameras (* = in use), or switch to the one whose name contains <name>
 scene-camera [<scene|live> on|off|toggle]
@@ -689,8 +693,8 @@ windows                List capturable windows
 password [--from-obs]  Save the OBS WebSocket password (DPAPI-encrypted)
 ```
 
-The panel accepts `--allow-capture`. For that run, its windows appear in screenshots, for example to
-document it.
+The panel accepts `--allow-capture` (for that run, its windows appear in screenshots, for example to
+document it) and `--data <folder>` (it keeps its settings there and leaves your own alone, for trying something out).
 
 ---
 
@@ -715,18 +719,19 @@ document it.
 
 | Symptom | Fix |
 |---|---|
-| Banner *Turn on the OBS WebSocket server* | Follow [One-time setup, step 1](#1-turn-on-the-obs-websocket-server). |
+| Banner *Turn on the OBS WebSocket server* | Follow [One-time setup, step 1](#1-turn-on-the-obs-websocket-server-obs-engine-only). |
 | *Authentication failed* | The password changed in OBS. Settings → **Use password from OBS settings**, or type the new one. |
 | *Port mismatch* | Settings → Port must match OBS (Tools → WebSocket Server Settings). |
 | Scene tiles are greyed out | OBS engine: OBS isn't connected, or it's on another scene collection. Click **Set up studio**. |
 | Meet shows a frozen picture | With the OBS engine: the projector is minimized. Restore it; covering it with other windows is fine. With the built-in engine: the slides' or editor's own window is minimized (the students' view itself stays live since 1.2.5). |
 | Free share: the window isn't in the list | It must be open; a program only in the notification area has no window. OBS, Teaching Studio and video calls are left out on purpose. |
-| A source says *Window minimized* | A window updates only while it is on a screen. Restore it; it may stay behind other windows. |
-| Slides show the PowerPoint editor | That can't happen with the default rule. If the source shows *Window not open*, start the slide show. |
+| Something else is wrong | **Settings**, *About*, **Save problem report** makes one ZIP file with the log and your settings, without lessons, names or passwords. The log can hold titles of windows: look through it before you send it. |
+| A source says *Minimized* | A window updates only while it is on a screen. Restore it; it may stay behind other windows. |
+| Slides show the PowerPoint editor | That can't happen with the default rule. If the source says the slide show is not running, start the slide show. |
 | Slide has black bars | Click **Fit** next to *Slides*, or check the slide size (Design → Slide Size, 16:9). For 4:3 decks, set `SlideAspect` to `1.3333` in `studio.json`. |
-| Blurry text | Click **Fit**. The source row should read `1:1 · sharp`. |
+| Blurry text | Click **Fit**. The source row should then say *Sharp, 1:1*. |
 | Meet shows a black window | The output window is minimized. Restore it. |
-| The camera does not show | The Camera row says why. *“…” is not connected*: choose the camera you plugged in under **Sources → Camera → Device**. *Gives no picture*: another app (Windows Camera, Meet, WhatsApp…) has the camera; close it there and the camera appears within 10 seconds. See [Camera conflicts](#camera-and-other-notes). |
+| The camera does not show | The Camera row says why. *“…” is not connected*: choose the camera you plugged in under **Sources**, **Manage**, *Camera*. *Gives no picture*: another app (Windows Camera, Meet, WhatsApp…) has the camera; close it there and the camera appears within 10 seconds. See [Camera conflicts](#camera-and-other-notes). |
 | Ink doesn't appear for students | The *Annotations* row in Sources should be Live (*Teaching Studio pen*). Draw over a captured window (not the projector). Run **Set up studio** once if the source is listed as *Not in OBS*. Close LiveDraw if it still runs. |
 | The pen draws but you can't click your app | The pen is on. Press **Esc** or **Ctrl+Alt+F9**. |
 | Zoom or the circle doesn't follow the mouse | They follow it only over a window students see in the live scene. Another program's window under the mouse (Meet, the control panel) doesn't count. |
@@ -742,19 +747,23 @@ The project needs the .NET 10 SDK on Windows 10 2004 or later.
 
 ```
 dotnet build TeachingStudio.slnx
+dotnet run --project tests\TeachingStudio.Tests
 .\build-setup.ps1 -OutDir C:\TeachingStudio-setup
 ```
+
+The tests need no other package. `dotnet run --project tests\TeachingStudio.Tests -- --pictures <folder> dark` (or `light`) draws every
+window of the panel into PNG files, without showing it, for looking at a change in all sizes.
 
 `build-setup.ps1` publishes the app and the command line, zips them with this README and embeds the zip in
 **TeachingStudioSetup.exe**, a single file. Give that file to anyone who should install Teaching Studio. The
 version comes from `Directory.Build.props`.
 
-The solution has five projects:
+The solution has six projects:
 
 - **TeachingStudio.Core**: the OBS WebSocket 5 client (authentication, requests, events), window
   discovery and matching (Win32), slide-show geometry, studio configuration, provisioning, the built-in
   engine's live captures and the controller. It has no UI and no NuGet dependencies.
-- **TeachingStudio.App**: the WPF control panel (.NET 10, Fluent dark theme, MVVM). It contains the
+- **TeachingStudio.App**: the WPF control panel (.NET 10, dark and light, MVVM). It contains the
   view models, the hotkey service (RegisterHotKey on a message-only window) and the capture guard
   (SetWindowDisplayAffinity).
 - **TeachingStudio.Cli**: the command line for setup, diagnostics and automation.
@@ -762,12 +771,13 @@ The solution has five projects:
   closes a running Teaching Studio, registers in Installed apps and uninstalls only what it installed.
 - **TeachingStudio.Engine**: the built-in engine's capture: windows (Windows Graphics Capture) and cameras
   (Media Foundation), through COM directly, with no NuGet packages.
+- **TeachingStudio.Tests**: the tests, and the pictures of the windows.
 
 ---
 
 ## Built-in engine and OBS
 
-**Settings → What builds the students' picture** chooses the engine. Scenes, layouts, hotkeys, sources, crops,
+**Settings**, *Engine*, chooses it. Scenes, layouts, hotkeys, sources, crops,
 the camera corner and the pen are the same with both, and switching takes effect when you click Save.
 
 | | Built-in engine (default) | OBS engine |
@@ -775,7 +785,7 @@ the camera corner and the pen are the same with both, and switching takes effect
 | What Meet shares | *Teaching Studio — students' view* | OBS's *Windowed Projector (Program)* |
 | Needs | Teaching Studio only | OBS Studio 28+ with its WebSocket server on |
 | Pen, shapes and text | drawn into the picture | captured from the ink layer by OBS |
-| Teaching tools (zoom, spotlight, whiteboard, break…) | yes | no |
+| Teaching tools, cards, snapshots, live pictures on the tiles | yes | no |
 | Background blur | NVIDIA RTX, with NVIDIA's Video Effects runtime | the same, as an OBS filter |
 | Recording | yes, with chapters | in OBS itself |
 | Streaming | no | yes, with OBS |

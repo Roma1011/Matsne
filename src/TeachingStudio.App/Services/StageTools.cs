@@ -223,12 +223,12 @@ internal sealed class KeysLayer
         var caps = new StackPanel { Orientation = Orientation.Horizontal };
         for (var i = 0; i < keys.Count; i++)
         {
-            if (i > 0) caps.Children.Add(Label("+", 26, Color.FromRgb(0x8F, 0x98, 0xAB), new Thickness(9, 0, 9, 3)));
+            if (i > 0) caps.Children.Add(Label("+", 26, Color.FromRgb(0x9A, 0x97, 0xAE), new Thickness(9, 0, 9, 3)));
             caps.Children.Add(new Border
             {
                 MinWidth = 54, Padding = new Thickness(15, 5, 15, 8), CornerRadius = new CornerRadius(9),
-                Background = new SolidColorBrush(Color.FromRgb(0x2F, 0x38, 0x4D)),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(0x4A, 0x55, 0x70)), BorderThickness = new Thickness(1, 1, 1, 4),
+                Background = new SolidColorBrush(Color.FromRgb(0x31, 0x2E, 0x47)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(0x5A, 0x56, 0x78)), BorderThickness = new Thickness(1, 1, 1, 4),
                 Child = Label(keys[i], 30, Colors.White, default),
             });
         }
@@ -238,7 +238,7 @@ internal sealed class KeysLayer
         var pill = new Border
         {
             Margin = new Thickness(8, 0, 8, 0), Padding = new Thickness(16, 13, 16, 13), CornerRadius = new CornerRadius(18),
-            Background = new SolidColorBrush(Color.FromArgb(0xEB, 0x12, 0x16, 0x20)), Child = caps,
+            Background = new SolidColorBrush(Color.FromArgb(0xEB, 0x14, 0x13, 0x1D)), Child = caps,
         };
         _entries.Add(new Entry { Text = text, Element = pill, Counter = counter, Last = now });
         _row.Children.Add(pill);
@@ -280,11 +280,11 @@ internal sealed class BreakLayer
     private readonly Grid _host = new() { Visibility = Visibility.Collapsed, IsHitTestVisible = false };
     private readonly TextBlock _title = Line(78, FontWeights.SemiBold, Colors.White);
     private readonly TextBlock _time = Line(250, FontWeights.Bold, Colors.White);
-    private readonly TextBlock _note = Line(46, FontWeights.Normal, Color.FromRgb(0xB9, 0xC4, 0xDC));
+    private readonly TextBlock _note = Line(46, FontWeights.Normal, Color.FromRgb(0xC9, 0xC2, 0xE4));
 
     public BreakLayer()
     {
-        _host.Background = new LinearGradientBrush(Color.FromRgb(0x0B, 0x10, 0x20), Color.FromRgb(0x1D, 0x2A, 0x57), 55);
+        _host.Background = new LinearGradientBrush(Color.FromRgb(0x0D, 0x0C, 0x14), Color.FromRgb(0x33, 0x1C, 0x72), 55);
         // Digits of one width: the countdown does not jump from side to side.
         Typography.SetNumeralAlignment(_time, FontNumeralAlignment.Tabular);
         _time.Margin = new Thickness(0, 0, 0, 8);

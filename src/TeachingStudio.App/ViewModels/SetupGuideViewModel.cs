@@ -65,7 +65,7 @@ public sealed class SetupGuideViewModel : ObservableObject
 
     private int Index => Current.Number - 1;
     private bool IsLast => Index == Steps.Count - 1;
-    public string StepText => $"STEP {Current.Number} OF {Steps.Count}";
+    public string StepText => $"Step {Current.Number} of {Steps.Count}";
     public string NextText => IsLast ? "Finish" : "Next";
     public string? ErrorText { get => _errorText; set { if (Set(ref _errorText, value)) OnPropertyChanged(nameof(HasError)); } }
     public bool HasError => ErrorText is not null;
@@ -154,7 +154,7 @@ public sealed class SetupGuideViewModel : ObservableObject
             Studio.Config.SetupCompleted = true;
             Studio.SaveConfig();
         }
-        Main.Log("Setup guide closed. It is always available from Setup guide in the toolbar.");
+        Main.Log("Setup guide closed. The ? button at the top opens it again.");
     }
 
     public void OnError(Exception ex) =>
@@ -264,10 +264,10 @@ public sealed class WelcomeStepViewModel(SetupGuideViewModel guide) : GuideStepV
         ?
         [
             new("\uE7F4", "OBS", "Teaching Studio drives OBS Studio, which builds the student picture."),
-            new("\uE7F8", "Screens", "Choose the screen for the student output window that you share in Google Meet."),
+            new("\uE7F8", "Screens", "Choose the screen for the students' view, the window you share in Google Meet."),
             new("\uE90F", "Studio", "Builds the teaching scenes in OBS, in their own profile and scene collection."),
             new("\uE714", "Camera", "Pick your camera, look at yourself, mirror it if you like."),
-            new("\uE930", "Ready", "How to share the student output, and the hotkeys."),
+            new("\uE930", "Ready", "How to share the students' view, and the hotkeys."),
         ]
         :
         [
@@ -383,7 +383,7 @@ public sealed class MonitorOptionViewModel(int number, MonitorInfo monitor, bool
     public string Name { get; } = monitor.Name;
     public string Size { get; } = $"{monitor.Bounds.Width} × {monitor.Bounds.Height}";
     public string Details { get; } =
-        $"{monitor.Bounds.Width} × {monitor.Bounds.Height} · {monitor.ScalePercent} % scale{(monitor.IsPrimary ? " · main screen" : "")}";
+        $"{monitor.Bounds.Width} × {monitor.Bounds.Height}, scaled to {monitor.ScalePercent}%{(monitor.IsPrimary ? ", main screen" : "")}";
     public bool Fits { get; } = fits;
     public bool IsRecommended { get; } = recommended;
     public bool IsSelected { get => _isSelected; set => Set(ref _isSelected, value); }
@@ -403,8 +403,8 @@ public sealed class ScreensStepViewModel : GuideStepViewModel
     private double _mapHeight;
     private string _fitText = "";
 
-    public ScreensStepViewModel(SetupGuideViewModel guide) : base(guide, "Screens", "Where should the student output window go?",
-        "Students see the student output window, which you share in Google Meet (Present now → A window). It has to be " +
+    public ScreensStepViewModel(SetupGuideViewModel guide) : base(guide, "Screens", "Where should the students' view go?",
+        "Students see one window, the students' view. You share it in Google Meet: Present now, A window. It has to be " +
         "1920 × 1080 on screen, so text reaches students 1:1. It may lie behind your slides and editor: Meet still sends it. " +
         "Your slides, editor and the pen can be on any screen.")
     {
@@ -468,8 +468,8 @@ public sealed class ScreensStepViewModel : GuideStepViewModel
         _selected = option;
         var canvas = Studio.Config.Canvas;
         FitText = option.Fits
-            ? $"The student output window opens in the top-right corner of {option.Name} (screen {option.Number}), at {canvas.Width} × {canvas.Height}."
-            : $"{option.Name} has less room than the {canvas.Width} × {canvas.Height} student output window needs, so the window " +
+            ? $"The students' view opens in the top-right corner of {option.Name} (screen {option.Number}), at {canvas.Width} × {canvas.Height}."
+            : $"{option.Name} has less room than the {canvas.Width} × {canvas.Height} students' view needs, so the window " +
               "cannot be shown whole on it." + (HasSeveral ? " Choose a larger screen if you can." : " A larger or second screen is better for teaching.");
     }
 
@@ -480,7 +480,7 @@ public sealed class ScreensStepViewModel : GuideStepViewModel
         if (Studio.Config.OutputMonitor == monitor.Id) return;
         Studio.Config.OutputMonitor = monitor.Id;
         Studio.SaveConfig();
-        Main.Log($"Student output window: {monitor.Name} (screen {_selected.Number}).");
+        Main.Log($"Students' view: {monitor.Name} (screen {_selected.Number}).");
         // A student output window that is open already moves now.
         await Main.PlaceOpenOutputAsync();
     }
@@ -710,9 +710,9 @@ public sealed class CameraStepViewModel : GuideStepViewModel
         var shows = Main.UsesObs ? "OBS shows" : "Students see";
         PreviewCaption = string.IsNullOrEmpty(_restoreScene) || _restoreScene == scene.ObsName
             ? _cameraSwitchedOn is null
-                ? $"Live: {scene.ObsName}."
-                : $"{shows} the camera at the top right of {scene.ObsName} while this step is open. It goes off again when you leave this step."
-            : $"{shows} {scene.ObsName} while this step is open, so the camera is on. {_restoreScene} comes back when you leave this step.";
+                ? $"Live: {scene.DisplayName}."
+                : $"{shows} the camera at the top right of {scene.DisplayName} while this step is open. It goes off again when you leave this step."
+            : $"{shows} {scene.DisplayName} while this step is open, so the camera is on. {_restoreScene} comes back when you leave this step.";
     }
 
     private async Task RestoreSceneAsync()
@@ -774,16 +774,16 @@ public sealed class CameraStepViewModel : GuideStepViewModel
 
 public sealed class ReadyStepViewModel(SetupGuideViewModel guide) : GuideStepViewModel(guide, "Ready", "You are ready to teach",
     guide.Main.UsesObs
-        ? "Before each lecture: start OBS and Teaching Studio, open the student output, and share that window in Google Meet."
-        : $"Before each lecture: start Teaching Studio, click Open student output, and in Google Meet share the window “{Views.StudentOutputWindow.WindowTitle}”.")
+        ? "Before each lecture: start OBS and Teaching Studio, open the students' view, and share that window in Google Meet."
+        : $"Before each lecture: start Teaching Studio, click Open students' view, and in Google Meet share the window “{Views.StudentOutputWindow.WindowTitle}”.")
 {
     /// <summary>The window to pick in Google Meet, by the title Meet lists it with.</summary>
     public string ShareInMeet { get; } =
-        "Present now → A window → " + (guide.Main.UsesObs ? "Windowed Projector (Program)" : StudentOutputWindow.WindowTitle);
+        "Present now, A window, " + (guide.Main.UsesObs ? "Windowed Projector (Program)" : StudentOutputWindow.WindowTitle);
 
     public CheckItemViewModel ObsRow { get; } = new(guide.Main.UsesObs ? "OBS" : "Engine");
     public CheckItemViewModel StudioRow { get; } = new("Studio");
-    public CheckItemViewModel ScreenRow { get; } = new("Student output window");
+    public CheckItemViewModel ScreenRow { get; } = new("Students' view");
     public CheckItemViewModel CameraRow { get; } = new("Camera");
     public ObservableCollection<HotkeyLine> Hotkeys { get; } = [];
     public ICommand OpenProjectorCommand => Main.OpenProjectorCommand;
@@ -817,9 +817,9 @@ public sealed class ReadyStepViewModel(SetupGuideViewModel guide) : GuideStepVie
         }
         else
         {
-            ObsRow.Update(Main.IsConnected ? "Ready" : "Error", Main.IsConnected ? $"Connected: {Main.ConnectionText}." : "Not connected — see step 2.");
+            ObsRow.Update(Main.IsConnected ? "Ready" : "Error", Main.IsConnected ? $"Connected: {Main.ConnectionText}." : "Not connected. See step 2.");
             StudioRow.Update(Main.IsConnected && Studio.IsStudioCollectionActive ? "Ready" : "Error",
-                Main.IsConnected && Studio.IsStudioCollectionActive ? $"{config.Scenes.Count} scenes in “{config.SceneCollectionName}”." : "Not set up — see step 4.");
+                Main.IsConnected && Studio.IsStudioCollectionActive ? $"{config.Scenes.Count} scenes in “{config.SceneCollectionName}”." : "Not set up. See step 4.");
         }
 
         var monitor = Studio.OutputMonitor;

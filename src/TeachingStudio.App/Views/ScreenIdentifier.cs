@@ -73,7 +73,7 @@ public static class ScreenIdentifier
             });
             panel.Children.Add(new TextBlock
             {
-                Text = $"{monitor.Bounds.Width} × {monitor.Bounds.Height} · {monitor.ScalePercent} %", FontSize = 14, Foreground = muted,
+                Text = $"{monitor.Bounds.Width} × {monitor.Bounds.Height}, {monitor.ScalePercent}%", FontSize = 14, Foreground = muted,
                 HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0),
             });
             Content = new Border

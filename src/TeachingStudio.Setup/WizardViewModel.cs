@@ -150,7 +150,7 @@ public sealed class WizardViewModel : ObservableObject
         get
         {
             if (_payload is null || !_payload.HasApp)
-                return "This copy of Setup contains no program files (it was built without them). Use the TeachingStudioSetup.exe made by build-setup.ps1.";
+                return "This copy of Setup contains no program files (it was built without them). Download Setup again.";
             if (_installed is null)
                 return $"Setup installs Teaching Studio {Product.Version}. It builds the students' picture itself, so nothing else is needed. " +
                        "When it first starts, its setup guide helps you choose your screen and camera.";
@@ -238,7 +238,7 @@ public sealed class WizardViewModel : ObservableObject
 
     public string NextStepText => HasBackup
         ? "Your settings are kept. Teaching Studio now builds the students' picture itself: OBS is not needed (Settings can switch back to OBS). " +
-          "Click Open student output and share the window “Teaching Studio — students' view” in Google Meet."
+          "Click Open students' view and share that window in Google Meet."
         : "When it first starts, its setup guide walks you through your screens and your camera.";
 
     public bool IsLiveDrawRunning => SetupEngine.IsLiveDrawRunning();

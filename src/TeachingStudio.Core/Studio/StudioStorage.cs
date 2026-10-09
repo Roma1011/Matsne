@@ -32,6 +32,8 @@ public sealed class StudioConfigStore
         {
             var config = JsonSerializer.Deserialize<StudioConfig>(File.ReadAllText(ConfigPath), Options) ?? StudioDefaults.Create();
             var loadedVersion = config.Version;
+            // Made by a newer Teaching Studio: what this one does not know is lost when it saves, so the file is kept.
+            if (loadedVersion > StudioDefaults.CurrentVersion) File.Copy(ConfigPath, ConfigPath + $".v{loadedVersion}.bak", overwrite: true);
             if (StudioDefaults.Upgrade(config))
             {
                 File.Copy(ConfigPath, ConfigPath + $".v{loadedVersion}.bak", overwrite: true);

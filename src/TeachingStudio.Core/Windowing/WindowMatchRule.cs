@@ -39,12 +39,48 @@ public sealed class WindowMatchRule
     public string Describe()
     {
         if (IsEmpty) return "No window selected yet";
-        var exe = Executables.Count == 0 ? "any app" : string.Join(" / ", Executables);
-        var shapes = Patterns.Count == 0 ? "" : " · " + string.Join(" or ", Patterns.Select(p =>
+        var exe = Executables.Count == 0 ? "any app" : string.Join(" or ", Executables);
+        var shapes = Patterns.Count == 0 ? "" : ", " + string.Join(" or ", Patterns.Select(p =>
             string.Join(", ", new[] { p.ClassPattern is { Length: > 0 } c ? $"class {c}" : null,
                 p.TitlePattern is { Length: > 0 } t ? $"title {t}" : null }.Where(s => s is not null))));
         return exe + shapes;
     }
+
+    /// <summary>
+    /// The programs this rule follows, by the names people know them by: "Rider, Visual Studio Code or Visual Studio".
+    /// <see cref="Describe"/> is the exact rule, for the Sources window.
+    /// </summary>
+    public string Programs()
+    {
+        var names = Executables.Select(ProgramName).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return names.Count switch
+        {
+            0 => "any program",
+            1 => names[0],
+            _ => string.Join(", ", names.Take(names.Count - 1)) + " or " + names[^1],
+        };
+    }
+
+    /// <summary>The name people know a program by; the file name without ".exe" for one that is not known here.</summary>
+    public static string ProgramName(string exe) => exe.ToLowerInvariant() switch
+    {
+        "powerpnt.exe" => "PowerPoint",
+        "rider64.exe" => "Rider",
+        "code.exe" => "Visual Studio Code",
+        "vscodium.exe" => "VSCodium",
+        "devenv.exe" => "Visual Studio",
+        "ssms.exe" => "SQL Server Management Studio",
+        "azuredatastudio.exe" => "Azure Data Studio",
+        "msedge.exe" => "Edge",
+        "chrome.exe" => "Chrome",
+        "firefox.exe" => "Firefox",
+        "winword.exe" => "Word",
+        "excel.exe" => "Excel",
+        "acrobat.exe" or "acrord32.exe" => "Acrobat",
+        "windowsterminal.exe" => "Windows Terminal",
+        "applicationframehost.exe" => "a Windows app",
+        _ => Path.GetFileNameWithoutExtension(exe),
+    };
 
     /// <summary>
     /// Picks the window to capture. A currently bound window keeps priority while it still matches, so the

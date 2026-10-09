@@ -4,8 +4,9 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:TeachingStudio.App.ViewModels"
+        xmlns:services="clr-namespace:TeachingStudio.App.Services"
         mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:SetupGuideViewModel}"
-        Title="Teaching Studio · Setup guide" Width="1060" Height="740" MinWidth="920" MinHeight="620"
+        Title="Teaching Studio: Setup guide" Width="1060" Height="740" MinWidth="920" MinHeight="620"
         WindowStartupLocation="CenterOwner" Style="{StaticResource StudioWindow}">
 
     <Window.Resources>
@@ -21,7 +22,7 @@
 
         <!-- A step in the list on the left -->
         <Style x:Key="StepButton" TargetType="Button">
-            <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             <Setter Property="Margin" Value="0,0,0,4" />
@@ -34,11 +35,11 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Root" Property="Background" Value="{StaticResource CardHoverBrush}" />
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource CardHoverBrush}" />
                             </Trigger>
                             <DataTrigger Binding="{Binding IsCurrent}" Value="True">
-                                <Setter TargetName="Root" Property="Background" Value="{StaticResource AccentSoftBrush}" />
-                                <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
                             </DataTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -48,9 +49,9 @@
 
         <!-- A choice (a screen, a camera): highlighted when its IsSelected is true -->
         <Style x:Key="OptionCard" TargetType="Button">
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
-            <Setter Property="Background" Value="{StaticResource CardBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             <Setter Property="Margin" Value="0,0,0,8" />
@@ -64,11 +65,11 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Root" Property="Background" Value="{StaticResource CardHoverBrush}" />
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource CardHoverBrush}" />
                             </Trigger>
                             <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
-                                <Setter TargetName="Root" Property="Background" Value="{StaticResource AccentSoftBrush}" />
+                                <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
                                 <Setter TargetName="Root" Property="BorderThickness" Value="2" />
                                 <Setter TargetName="Root" Property="Padding" Value="14,10" />
                             </DataTrigger>
@@ -83,23 +84,23 @@
 
         <!-- A screen in the little map -->
         <Style x:Key="MapScreen" TargetType="Button">
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Root" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}"
+                        <Border x:Name="Root" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}"
                                 BorderThickness="2" CornerRadius="6">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Root" Property="Background" Value="{StaticResource CardHoverBrush}" />
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource CardHoverBrush}" />
                             </Trigger>
                             <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
-                                <Setter TargetName="Root" Property="Background" Value="{StaticResource AccentSoftBrush}" />
+                                <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
                             </DataTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -115,7 +116,7 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Border Width="24" Height="24" CornerRadius="12" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="0,1,0,0"
-                        Background="{Binding State, Converter={StaticResource StateToBrush}}">
+                        services:StateColor.Of="{Binding State}">
                     <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="12" Foreground="White"
                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
@@ -140,7 +141,7 @@
                                     </Grid.ColumnDefinitions>
                                     <Border Width="34" Height="34" CornerRadius="10" Background="{DynamicResource AccentSoftBrush}"
                                             HorizontalAlignment="Left" VerticalAlignment="Center">
-                                        <TextBlock Style="{StaticResource Icon}" Text="{Binding Icon}" FontSize="16" Foreground="{StaticResource AccentBrush}"
+                                        <TextBlock Style="{StaticResource Icon}" Text="{Binding Icon}" FontSize="16" Foreground="{DynamicResource AccentBrush}"
                                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -152,7 +153,7 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <Border Style="{StaticResource Card}" Margin="0,8,0,0" Padding="14,12" Background="{StaticResource LiveSoftBrush}" BorderBrush="Transparent">
+                <Border Style="{StaticResource Card}" Margin="0,8,0,0" Padding="14,12" Background="{DynamicResource LiveSoftBrush}" BorderBrush="Transparent">
                     <TextBlock Style="{StaticResource Body}" Text="{Binding SafetyText}" />
                 </Border>
             </StackPanel>
@@ -179,7 +180,7 @@
                 </Border>
                 <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding ShowWebSocketHelp, Converter={StaticResource BoolToVisibility}}">
                     <StackPanel>
-                        <TextBlock Text="TURN ON OBS'S WEBSOCKET SERVER (ONE TIME)" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="Turn on OBS's WebSocket server, once" Style="{StaticResource SectionTitle}" />
                         <TextBlock Style="{StaticResource Body}" Margin="0,0,0,4">1. In OBS open <Run FontWeight="SemiBold" Text="Tools → WebSocket Server Settings" />.</TextBlock>
                         <TextBlock Style="{StaticResource Body}" Margin="0,0,0,4">2. Tick <Run FontWeight="SemiBold" Text="Enable WebSocket server" />.</TextBlock>
                         <TextBlock Style="{StaticResource Body}" Margin="0,0,0,4">3. Keep <Run FontWeight="SemiBold" Text="Enable Authentication" /> ticked. OBS makes a strong password; you never type it here.</TextBlock>
@@ -204,7 +205,7 @@
                                     <TextBlock Text="Identify screens" Margin="8,0,0,0" />
                                 </StackPanel>
                             </Button>
-                            <TextBlock Text="YOUR SCREENS" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" Margin="2,0,0,0" />
+                            <TextBlock Text="Your screens" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" Margin="2,0,0,0" />
                         </DockPanel>
 
                         <ItemsControl ItemsSource="{Binding Monitors}" Width="{Binding MapWidth}" Height="{Binding MapHeight}"
@@ -254,13 +255,13 @@
                                                 <TextBlock Text="{Binding Details}" Style="{StaticResource MutedBody}" />
                                             </StackPanel>
                                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                                <Border Style="{StaticResource Badge}" Background="{StaticResource AccentSoftBrush}"
+                                                <Border Style="{StaticResource Badge}" Background="{DynamicResource AccentSoftBrush}"
                                                         Visibility="{Binding IsRecommended, Converter={StaticResource BoolToVisibility}}">
-                                                    <TextBlock Text="Recommended" FontSize="11" Foreground="{StaticResource AccentBrush}" />
+                                                    <TextBlock Text="Recommended" FontSize="11" Foreground="{DynamicResource AccentBrush}" />
                                                 </Border>
                                                 <Border Style="{StaticResource Badge}" Margin="6,0,0,0"
                                                         Visibility="{Binding Fits, Converter={StaticResource InverseBoolToVisibility}}">
-                                                    <TextBlock Text="Too small for the student output" FontSize="11" Foreground="{StaticResource WarnBrush}" />
+                                                    <TextBlock Text="Too small for the students' view" FontSize="11" Foreground="{DynamicResource WarnBrush}" />
                                                 </Border>
                                             </StackPanel>
                                         </Grid>
@@ -272,7 +273,7 @@
                     </StackPanel>
                 </Border>
                 <TextBlock Style="{StaticResource MutedBody}" Margin="4,12,0,0"
-                           Text="Teaching Studio never captures a whole screen: students only ever get the student output window, even if Meet shares it from a screen full of other windows." />
+                           Text="Teaching Studio never captures a whole screen: students only ever get the students' view, even if Meet shares it from a screen full of other windows." />
             </StackPanel>
         </DataTemplate>
 
@@ -292,7 +293,7 @@
                 </Border>
                 <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding HasLog, Converter={StaticResource BoolToVisibility}}">
                     <StackPanel>
-                        <TextBlock Text="WHAT WAS DONE" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="What was done" Style="{StaticResource SectionTitle}" />
                         <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto">
                             <ItemsControl ItemsSource="{Binding Log}">
                                 <ItemsControl.ItemTemplate>
@@ -351,7 +352,7 @@
                         <TextBlock Text="What students see of the camera" Style="{StaticResource SectionTitle}" />
                         <Border Background="Black" Height="236" CornerRadius="12" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
                             <Grid>
-                                <TextBlock Text="No picture" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                <TextBlock Text="No picture" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
                                            Visibility="{Binding HasPreview, Converter={StaticResource InverseBoolToVisibility}}" />
                                 <Image Source="{Binding Preview}" Stretch="Uniform" Margin="1" />
                             </Grid>
@@ -376,16 +377,16 @@
                 </Border>
                 <Border Style="{StaticResource Card}" Margin="0,12,0,0">
                     <StackPanel>
-                        <TextBlock Text="SHARE WITH STUDENTS" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="Share with students" Style="{StaticResource SectionTitle}" />
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Style="{StaticResource AccentToolButton}" Command="{Binding OpenProjectorCommand}" VerticalAlignment="Top">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xE7F4;" VerticalAlignment="Center" />
-                                    <TextBlock Text="Open student output" Margin="8,0,0,0" FontWeight="SemiBold" />
+                                    <TextBlock Text="Open students' view" Margin="8,0,0,0" FontWeight="SemiBold" />
                                 </StackPanel>
                             </Button>
                             <StackPanel Margin="0,0,16,0">
-                                <TextBlock Style="{StaticResource Body}" Margin="0,0,0,4">1. <Run FontWeight="SemiBold" Text="Open student output" /> (also in the toolbar).</TextBlock>
+                                <TextBlock Style="{StaticResource Body}" Margin="0,0,0,4">1. <Run FontWeight="SemiBold" Text="Open students' view" /> (also at the top right of the panel).</TextBlock>
                                 <TextBlock Style="{StaticResource Body}">2. In Google Meet: <Run FontWeight="SemiBold" Text="{Binding ShareInMeet, Mode=OneTime}" />. Never share the entire screen.</TextBlock>
                             </StackPanel>
                         </DockPanel>
@@ -393,7 +394,7 @@
                 </Border>
                 <Border Style="{StaticResource Card}" Margin="0,12,0,0">
                     <StackPanel>
-                        <TextBlock Text="HOTKEYS · WORK IN EVERY APP, ALSO DURING THE SLIDE SHOW" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="Hotkeys, in every app and during the slide show" Style="{StaticResource SectionTitle}" />
                         <ItemsControl ItemsSource="{Binding Hotkeys}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -412,7 +413,7 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                         <TextBlock Style="{StaticResource MutedBody}" Margin="0,4,0,0"
-                                   Text="Change them in Settings. The pen and its tools are in the Drawing card, under the scenes." />
+                                   Text="Change them in Settings. The pen and its tools are under the large picture." />
                     </StackPanel>
                 </Border>
             </StackPanel>
@@ -426,17 +427,17 @@
         </Grid.ColumnDefinitions>
 
         <!-- Steps -->
-        <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,1,0" Padding="16,24,16,18">
+        <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0" Padding="16,24,16,18">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,0,0,24">
                     <Image Source="{StaticResource Logo}" Width="44" Height="44" RenderOptions.BitmapScalingMode="HighQuality" />
                     <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="TEACHING STUDIO" Style="{StaticResource SectionTitle}" Margin="0,0,0,1" />
+                        <TextBlock Text="Teaching Studio" Style="{StaticResource Muted}" Margin="0,0,0,1" />
                         <TextBlock Text="Setup guide" FontSize="19" FontWeight="SemiBold" />
                     </StackPanel>
                 </StackPanel>
                 <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource MutedBody}" Margin="10,0,4,0"
-                           Text="Open this guide again any time: Setup guide in the toolbar." />
+                           Text="Open this guide again any time with the ? button at the top of the panel." />
                 <ItemsControl ItemsSource="{Binding Steps}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
@@ -448,7 +449,7 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <Border x:Name="Circle" Width="24" Height="24" CornerRadius="12" BorderThickness="1.5"
-                                            BorderBrush="{StaticResource LineBrush}" HorizontalAlignment="Left">
+                                            BorderBrush="{DynamicResource LineBrush}" HorizontalAlignment="Left">
                                         <Grid>
                                             <TextBlock x:Name="Num" Text="{Binding Number}" FontSize="11.5" FontWeight="SemiBold"
                                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -461,14 +462,14 @@
                             </Button>
                             <DataTemplate.Triggers>
                                 <DataTrigger Binding="{Binding IsComplete}" Value="True">
-                                    <Setter TargetName="Circle" Property="Background" Value="{StaticResource LiveBrush}" />
-                                    <Setter TargetName="Circle" Property="BorderBrush" Value="{StaticResource LiveBrush}" />
+                                    <Setter TargetName="Circle" Property="Background" Value="{DynamicResource LiveBrush}" />
+                                    <Setter TargetName="Circle" Property="BorderBrush" Value="{DynamicResource LiveBrush}" />
                                     <Setter TargetName="Num" Property="Visibility" Value="Collapsed" />
                                     <Setter TargetName="Check" Property="Visibility" Value="Visible" />
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding IsCurrent}" Value="True">
-                                    <Setter TargetName="Circle" Property="Background" Value="{StaticResource AccentBrush}" />
-                                    <Setter TargetName="Circle" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                    <Setter TargetName="Circle" Property="Background" Value="{DynamicResource AccentBrush}" />
+                                    <Setter TargetName="Circle" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
                                     <Setter TargetName="Num" Property="Visibility" Value="Visible" />
                                     <Setter TargetName="Num" Property="Foreground" Value="White" />
                                     <Setter TargetName="Check" Property="Visibility" Value="Collapsed" />
@@ -483,7 +484,7 @@
         <!-- Current step -->
         <DockPanel Grid.Column="1" Margin="30,24,30,18">
             <StackPanel DockPanel.Dock="Top" Margin="0,0,0,18">
-                <TextBlock Text="{Binding StepText}" Style="{StaticResource SectionTitle}" Margin="0,0,0,4" />
+                <TextBlock Text="{Binding StepText}" Style="{StaticResource Muted}" Margin="0,0,0,4" />
                 <TextBlock Text="{Binding Current.Heading}" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" />
                 <TextBlock Text="{Binding Current.Intro}" Style="{StaticResource Muted}" FontSize="13.5" LineHeight="21"
                            Margin="0,8,0,0" MaxWidth="780" HorizontalAlignment="Left" />
@@ -493,7 +494,7 @@
                     <Button Style="{StaticResource ToolButton}" Content="Back" Command="{Binding BackCommand}" MinWidth="96" />
                     <Button Style="{StaticResource AccentToolButton}" Content="{Binding NextText}" Command="{Binding NextCommand}" MinWidth="110" IsDefault="True" />
                 </StackPanel>
-                <TextBlock Text="{Binding ErrorText}" Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0" />
+                <TextBlock Text="{Binding ErrorText}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0" />
             </DockPanel>
             <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
                 <ContentControl Content="{Binding Current}" Focusable="False" />

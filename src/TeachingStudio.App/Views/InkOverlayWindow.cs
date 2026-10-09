@@ -15,7 +15,7 @@ using ShapePath = System.Windows.Shapes.Path;
 namespace TeachingStudio.App.Views;
 
 /// <summary>Pages of ink: over the windows of the screen, or on the whiteboard.</summary>
-public enum InkPage { Screen, Whiteboard }
+public enum InkPage { Screen, Whiteboard /* and further pages of the whiteboard: Whiteboard + 1, + 2, … */ }
 
 /// <summary>
 /// Teaching Studio's drawing layer: one transparent window over the whole desktop, always on top. OBS captures it as

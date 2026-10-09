@@ -90,6 +90,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         CompactCommand = new RelayCommand(() => CompactRequested?.Invoke());
         SnapshotCommand = new AsyncCommand(TakeSnapshotAsync, OnError, () => !UsesObs && _compositor!.IsRunning);
         OpenSearchCommand = new RelayCommand(() => Search!.Open());
+        ShowTabCommand = new RelayCommand(tab => ShowTabRequested?.Invoke((string)tab!));
         OpenSetupGuideCommand = new RelayCommand(() => OpenSetupGuideRequested?.Invoke());
         DismissErrorCommand = new RelayCommand(() => ErrorText = null);
         OpenBackupsCommand = new RelayCommand(() => OpenFolder(ObsConfigFiles.BackupRoot));
@@ -148,6 +149,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     /// <summary>The Record button: the students' view to an MP4 file.</summary>
     public RecordingViewModel Recording { get; }
+
     /// <summary>What happened in the lesson: for the chapters of a recording and the summary page.</summary>
     public LessonJournal Journal { get; } = new();
     /// <summary>The Lesson tab.</summary>
@@ -158,6 +160,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public CameraCornerViewModel Corner { get; }
     /// <summary>The search over everything (Ctrl+K).</summary>
     public PaletteViewModel Search { get; }
+
     public bool IsConnected => _studio.IsConnected;
     /// <summary>OBS builds the students' picture (otherwise Teaching Studio's own engine does).</summary>
     public bool UsesObs => _studio.UsesObs;
@@ -179,16 +182,20 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public bool LiveCameraOn => _studio.LiveScene is { HasCameraSwitch: true, CameraOn: true } && !Tools.IsBreak;
     public bool LiveHasCamera => _studio.LiveScene is { HasCameraSwitch: true };
     public string LiveCameraText => LiveCameraOn ? "Camera on" : "Camera off";
+
     /// <summary>The newest line of the log, for the line at the bottom of the window.</summary>
     public LogEntry? LastLog { get => _lastLog; private set => Set(ref _lastLog, value); }
 
     /// <summary>The log on disk; null in tests.</summary>
     public StudioLog? LogFile => _file;
+
     /// <summary>Hotkeys that do not work, and why.</summary>
     public IReadOnlyList<string> HotkeyProblems => _hotkeyProblems;
+
     /// <summary>The picture inside the students' view, in screen pixels.</summary>
     public (int Width, int Height) StudentViewSize =>
         _output is { IsLoaded: true } open && WindowGeometry.GetClientScreenRect(open.Handle) is { } r ? (r.Width, r.Height) : (0, 0);
+
     /// <summary>The panel is on the screen: its small pictures are kept up to date.</summary>
     public bool PanelVisible
     {
@@ -247,6 +254,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     /// <summary>Saves the picture students see, and puts it on the clipboard.</summary>
     public ICommand SnapshotCommand { get; }
     public ICommand OpenSearchCommand { get; }
+    /// <summary>Shows a tab of the right column (parameter: its name).</summary>
+    public ICommand ShowTabCommand { get; }
     /// <summary>Opens the setup guide (OBS, screens, studio, camera).</summary>
     public ICommand OpenSetupGuideCommand { get; }
     public ICommand DismissErrorCommand { get; }
@@ -256,6 +265,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public event Action<string?>? OpenSettingsRequested;
     public event Action? ReadyCheckRequested;
     public event Action? CompactRequested;
+    public event Action<string>? ShowTabRequested;
     public event Action? OpenSetupGuideRequested;
 
     // ------------------------------------------------------------------ lifecycle
@@ -405,6 +415,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     /// they would see a frozen picture.
     /// </summary>
     private void KeepScreenOn() => KeepAwake.Set(IsStudentViewOpen || Recording.IsRecording);
+
+    // ------------------------------------------------------------------ small pictures of the scenes
+
     private void RunThumbnails()
     {
         if (_panelVisible && !UsesObs && _compositor.IsRunning)
@@ -586,7 +599,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private (string Short, string Long) DescribeConnectFailure(Exception ex)
     {
         if (Process.GetProcessesByName("obs64").Length == 0)
-            return ("OBS is not running", "OBS is not running. Start OBS (button above) — Teaching Studio connects automatically.");
+            return ("OBS is not running", "OBS is not running. Start OBS with the button above; Teaching Studio connects by itself.");
 
         var ws = ObsConfigFiles.ReadWebSocketConfig();
         if (ws is { ServerEnabled: false })
@@ -642,8 +655,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             else if (ws is { ServerEnabled: false })
             {
                 SetBanner("Turn on the OBS WebSocket server (one time)",
-                    "In OBS open Tools → WebSocket Server Settings. Tick “Enable WebSocket server”, keep “Enable Authentication” ticked, " +
-                    "leave the port at 4455 and click OK. Teaching Studio reads the password from OBS's own settings for your Windows account — " +
+                    "In OBS open Tools, WebSocket Server Settings. Tick “Enable WebSocket server”, keep “Enable Authentication” ticked, " +
+                    "leave the port at 4455 and click OK. Teaching Studio reads the password from OBS's own settings for your Windows account: " +
                     "nothing is typed or stored in plain text. If Windows Firewall asks, choose Cancel or private networks only: " +
                     "the connection is local (127.0.0.1) and works without a firewall rule.",
                     "Retry now", ConnectCommand);
@@ -745,7 +758,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         await _studio.SwitchSceneAsync(key);
         // Choosing a scene shows it, also from the whiteboard or the break (after the switch: no glimpse of the old one).
         Tools.ShowScene(changed: before?.Key != _studio.LiveScene?.Key);
-        if (scene is not null) Log($"Live: {scene.ObsName}");
+        if (scene is not null) Log($"Live: {scene.DisplayName}");
     }
 
     /// <summary>What a part of the lesson plan puts on air: a scene, the whiteboard, or a break of its length.</summary>
@@ -794,8 +807,12 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         Log($"Snapshot saved{(copied ? " and copied" : "")}: {path}", LogLevel.Success);
     }
 
+    /// <summary>The window the pen draws on, for tests.</summary>
+    internal InkOverlayWindow InkLayer => _inkLayer;
+
     /// <summary>Puts a snapshot on the clipboard (tests leave the teacher's clipboard alone).</summary>
     public Action<BitmapSource> CopyPicture { get; set; } = Clipboard.SetImage;
+
     internal Task ShowSceneAsync(string key) => SwitchSceneAsync(key);
 
     /// <summary>Brings the shared window to the front on the teacher's screen (tests leave the screen alone).</summary>
@@ -811,7 +828,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         ErrorText = null; // it is on air: an earlier problem is over
         // It replaces the whiteboard or the break like a scene does, and starts without zoom and spotlight.
         Tools.ShowScene(changed: true);
-        Log($"Live: {Share.Tile.ObsName} · students see only “{FreeShareViewModel.Shorten(window.Title)}” ({_studio.Shared?.ExeName ?? window.ExeName})", LogLevel.Success);
+        Log($"Live: Free share. Students see only “{FreeShareViewModel.Shorten(window.Title)}”.", LogLevel.Success);
         BringToFront(window.Handle);
         UpdateLiveScene();
         await SyncAsync();
@@ -839,7 +856,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         var back = await _studio.StopSharingAsync();
         // A whiteboard or a break that covers the scene stays.
         if (back is not null && Tools.CoverName is null) Tools.ShowScene(changed: true);
-        Log(back is null ? "Free share ended." : $"Free share ended. Live: {back.ObsName}");
+        Log(back is null ? "Free share ended." : $"Free share ended. Live: {back.DisplayName}");
         UpdateLiveScene();
         await SyncAsync();
     }
@@ -947,7 +964,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             {
                 if (ReferenceEquals(_output, output)) _output = null;
                 UpdateBuiltInStatus();
-                Log("Students' view closed. Meet stops showing it; Open student output brings it back.", LogLevel.Warning);
+                Log("Students' view closed, so Meet stops showing it. Open students' view brings it back.", LogLevel.Warning);
             };
             _output = output;
             output.Show();
@@ -1016,6 +1033,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     /// <summary>Opens a file's folder with the file selected (tests leave the screen alone).</summary>
     public Action<string> ShowInFolder { get; set; } = path =>
         Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+
     // ------------------------------------------------------------------ loops
 
     public async Task SyncAsync(bool force = false)
@@ -1024,8 +1042,13 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         _syncing = true;
         try
         {
-            var statuses = await _studio.SyncAsync(force);
             var config = _studio.Config;
+            var onAir = _studio.LiveScene is { } live && Tools.CoverName is null
+                ? live.Items.Where(live.IsItemVisible).Select(i => i.SourceId).ToHashSet()
+                : [];
+            // A background colour has nothing to open or to go wrong, and the pen has its own row of buttons.
+            var statuses = (await _studio.SyncAsync(force))
+                .Where(s => s.Kind != SourceKind.Color && (UsesObs || config.FindSource(s.SourceId)?.Adapter != SourceAdapter.ScreenOverlay)).ToList();
             var keep = statuses.Select(s => s.SourceId).ToHashSet();
             for (var i = Sources.Count - 1; i >= 0; i--)
                 if (!keep.Contains(Sources[i].SourceId)) Sources.RemoveAt(i);
@@ -1043,7 +1066,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
                 {
                     Sources.Move(Sources.IndexOf(row), i);
                 }
-                row.Update(status, config, _studio.CurrentProgramScene);
+                row.Update(status, config, _studio.CurrentProgramScene, onAir.Contains(status.SourceId));
             }
             Share.Refresh();
             LiveProblem = FindLiveProblem();
@@ -1107,7 +1130,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             }
             image.Freeze();
             Preview = image;
-            PreviewCaption = $"What students see · {_studio.CurrentProgramScene}";
+            PreviewCaption = "";
         }
         catch
         {

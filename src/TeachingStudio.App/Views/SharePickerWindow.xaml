@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:TeachingStudio.App.ViewModels"
         mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:SharePickerViewModel}"
-        Title="Teaching Studio · Free share" Width="900" Height="680" MinWidth="520" MinHeight="420"
+        Title="Teaching Studio: Free share" Width="900" Height="680" MinWidth="520" MinHeight="420"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Style="{StaticResource StudioWindow}">
 
     <Window.Resources>
@@ -18,16 +18,16 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
                         <Border x:Name="Root" Width="262" CornerRadius="12" Padding="10" BorderThickness="2"
-                                Background="{StaticResource CardBrush}" BorderBrush="{StaticResource LineBrush}">
+                                Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource LineBrush}">
                             <ContentPresenter />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Root" Property="Background" Value="{StaticResource CardHoverBrush}" />
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource CardHoverBrush}" />
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
-                                <Setter TargetName="Root" Property="Background" Value="{StaticResource CardHoverBrush}" />
+                                <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource CardHoverBrush}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -58,7 +58,7 @@
             </StackPanel>
         </DockPanel>
 
-        <ListBox x:Name="List" Grid.Row="1" ItemsSource="{Binding Windows}" SelectedItem="{Binding Selected}" ItemContainerStyle="{StaticResource WindowCard}"
+        <ListBox x:Name="List" AutomationProperties.Name="Open windows" Grid.Row="1" ItemsSource="{Binding Windows}" SelectedItem="{Binding Selected}" ItemContainerStyle="{StaticResource WindowCard}"
                  Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                  MouseDoubleClick="OnDoubleClick">
             <ListBox.ItemsPanel>
@@ -89,7 +89,7 @@
                                 <TextBlock Text="&#xE737;" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
-                                            <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
                                             <Setter Property="Visibility" Value="Collapsed" />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding Icon}" Value="{x:Null}">
@@ -120,7 +120,7 @@
             </Button>
             <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Content="Cancel" IsCancel="True" Click="OnCancel" />
             <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                <TextBlock Text="{Binding Problem}" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap"
+                <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource WarnBrush}" TextWrapping="Wrap"
                            Visibility="{Binding Problem, Converter={StaticResource NullToCollapsed}}" />
                 <TextBlock Text="{Binding Hint}">
                     <TextBlock.Style>

@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:TeachingStudio.App.ViewModels"
         mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:SourceManagerViewModel}"
-        Title="Teaching Studio · Sources" Width="1280" Height="860" MinWidth="1000" MinHeight="640"
+        Title="Teaching Studio: Sources" Width="1280" Height="860" MinWidth="1000" MinHeight="640"
         WindowStartupLocation="CenterOwner" Style="{StaticResource StudioWindow}">
 
     <Window.Resources>
@@ -17,20 +17,19 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="100" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Text="{Binding Exe}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Program}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                 <TextBlock Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" Margin="8,0" ToolTip="{Binding ClassName}" />
-                <TextBlock Grid.Column="2" Text="{Binding Size}" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="2" Text="{Binding Size}" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Right" />
             </Grid>
         </DataTemplate>
 
-        <Style x:Key="StretchItem" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Style x:Key="StretchItem" TargetType="ListBoxItem" BasedOn="{StaticResource ListRow}">
             <Setter Property="Padding" Value="10,5" />
-            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Margin" Value="0" />
         </Style>
 
         <Style x:Key="FieldLabel" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Margin" Value="0,0,10,0" />
         </Style>
@@ -54,12 +53,12 @@
                     </Grid.ColumnDefinitions>
 
                     <Border Style="{StaticResource Card}" Padding="8">
-                        <ListBox ItemsSource="{Binding Sources}" SelectedItem="{Binding Selected}" Background="Transparent" BorderThickness="0"
-                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox ItemsSource="{Binding Sources}" AutomationProperties.Name="Sources" SelectedItem="{Binding Selected}" Background="Transparent" BorderThickness="0"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" ItemContainerStyle="{StaticResource ListRow}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:SourceEditorViewModel}">
-                                    <StackPanel Margin="2,4">
-                                        <TextBlock Text="{Binding Source.ObsName}" FontWeight="SemiBold" />
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Source.DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                         <TextBlock Text="{Binding KindText}" Style="{StaticResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                                     </StackPanel>
                                 </DataTemplate>
@@ -73,7 +72,7 @@
                             <!-- Identity -->
                             <Border Style="{StaticResource Card}" Margin="0,0,0,12">
                                 <StackPanel>
-                                    <TextBlock Text="SOURCE" Style="{StaticResource SectionTitle}" />
+                                    <TextBlock Text="Source" Style="{StaticResource SectionTitle}" />
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
@@ -81,8 +80,8 @@
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Text="Name in OBS" Style="{StaticResource FieldLabel}" />
-                                        <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBlock Text="Name" Style="{StaticResource FieldLabel}" />
+                                        <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Name" />
                                         <Button Grid.Column="2" Style="{StaticResource ToolButton}" Content="Rename"
                                                 Command="{Binding DataContext.RenameCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
                                         <CheckBox Grid.Column="3" Content="Enabled" IsChecked="{Binding Enabled}" Margin="18,0,0,0" VerticalAlignment="Center" />
@@ -90,7 +89,7 @@
                                     <TextBlock Text="{Binding KindText}" Margin="0,10,0,0" />
                                     <TextBlock Text="{Binding Description}" Style="{StaticResource Muted}" FontSize="12" Margin="0,2,0,0" />
                                     <TextBlock Margin="0,6,0,0" TextWrapping="Wrap">
-                                        <Run Text="{Binding MatchLabel, Mode=OneWay}" Foreground="{StaticResource MutedBrush}" /><Run Text="{Binding MatchText, Mode=OneWay}" FontFamily="Cascadia Mono, Consolas" FontSize="12" />
+                                        <Run Text="{Binding MatchLabel, Mode=OneWay}" Foreground="{DynamicResource MutedBrush}" /><Run Text="{Binding MatchText, Mode=OneWay}" />
                                     </TextBlock>
                                 </StackPanel>
                             </Border>
@@ -99,7 +98,7 @@
                             <Border Style="{StaticResource Card}" Margin="0,0,0,12"
                                     Visibility="{Binding IsCamera, Converter={StaticResource BoolToVisibility}}">
                                 <StackPanel>
-                                    <TextBlock Text="CAMERA" Style="{StaticResource SectionTitle}" />
+                                    <TextBlock Text="Camera" Style="{StaticResource SectionTitle}" />
                                     <Grid Margin="0,0,0,12">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
@@ -107,20 +106,20 @@
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <TextBlock Text="Device" Style="{StaticResource FieldLabel}" />
-                                        <ComboBox Grid.Column="1" ItemsSource="{Binding CameraDevices}" DisplayMemberPath="Display"
+                                        <ComboBox Grid.Column="1" ItemsSource="{Binding CameraDevices}" AutomationProperties.Name="Camera" DisplayMemberPath="Display"
                                                   SelectedItem="{Binding SelectedCameraDevice}" />
                                         <Button Grid.Column="2" Style="{StaticResource ToolButton}" Content="Refresh" Margin="8,0,0,0"
                                                 ToolTip="Look for cameras plugged in or out since the list was loaded"
                                                 Command="{Binding DataContext.RefreshCamerasCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
                                     </Grid>
-                                    <TextBlock Text="{Binding CameraNote}" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" Margin="0,0,0,12"
+                                    <TextBlock Text="{Binding CameraNote}" Foreground="{DynamicResource WarnBrush}" TextWrapping="Wrap" Margin="0,0,0,12"
                                                Visibility="{Binding CameraNote, Converter={StaticResource NullToCollapsed}}" />
                                     <CheckBox Content="Blur the background behind me (NVIDIA RTX)" IsChecked="{Binding BackgroundBlur}" Margin="0,0,0,4" />
-                                    <TextBlock Text="{Binding BlurNote}" Foreground="{StaticResource WarnBrush}" FontSize="12" TextWrapping="Wrap" Margin="28,0,0,10"
+                                    <TextBlock Text="{Binding BlurNote}" Foreground="{DynamicResource WarnBrush}" FontSize="12" TextWrapping="Wrap" Margin="28,0,0,10"
                                                Visibility="{Binding BlurNote, Converter={StaticResource NullToCollapsed}}" />
                                     <CheckBox Content="Mirror (flip left-right)" IsChecked="{Binding Mirror}" Margin="0,6,0,0" />
                                     <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"
-                                               Text="Applied immediately in every scene that shows the camera. Mirrored, you appear the way you see yourself in a mirror: when you point right, your hand goes right on screen. Text you hold up to the camera then reads backwards for students." />
+                                               Text="Changes at once, in every scene with the camera. Mirrored, you look as in a mirror: point right and your hand goes right. Text you hold up to the camera then reads backwards for students." />
                                 </StackPanel>
                             </Border>
 
@@ -130,18 +129,18 @@
                                 <StackPanel DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
                                     <DockPanel>
                                         <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Content="Refresh list" Command="{Binding RefreshWindowsCommand}" />
-                                        <TextBlock Text="WINDOW TO CAPTURE" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" />
+                                        <TextBlock Text="Window to follow" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" />
                                     </DockPanel>
                                     <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="0,4,0,8"
-                                               Text="Only application windows are listed. OBS, Teaching Studio and the Windows desktop/taskbar are never offered, so nothing private or recursive can be captured." />
-                                    <ListBox ItemsSource="{Binding Windows}" SelectedItem="{Binding SelectedWindow}" ItemTemplate="{StaticResource WindowRow}" ItemContainerStyle="{StaticResource StretchItem}"
-                                             Height="210" ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
-                                    <TextBlock Text="{Binding WindowHint}" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                               Text="These are the open program windows. Teaching Studio, OBS, video calls and the desktop are never offered." />
+                                    <ListBox ItemsSource="{Binding Windows}" AutomationProperties.Name="Open windows" SelectedItem="{Binding SelectedWindow}" ItemTemplate="{StaticResource WindowRow}" ItemContainerStyle="{StaticResource StretchItem}"
+                                             Height="210" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+                                    <TextBlock Text="{Binding WindowHint}" Foreground="{DynamicResource WarnBrush}" TextWrapping="Wrap" Margin="0,8,0,0"
                                                Visibility="{Binding WindowHint, Converter={StaticResource NullToCollapsed}}" />
                                     <DockPanel Margin="0,10,0,0">
-                                        <Button DockPanel.Dock="Right" Style="{StaticResource AccentToolButton}" Content="Use selected window" Command="{Binding BindWindowCommand}" />
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource AccentToolButton}" Content="Follow this window" Command="{Binding BindWindowCommand}" />
                                         <CheckBox IsChecked="{Binding MatchTitle}" VerticalAlignment="Center"
-                                                  Content="Also require this exact window title (stricter: only that document/project)" />
+                                                  Content="Only while it has this exact title, so only this document or project" />
                                     </DockPanel>
                                 </StackPanel>
                             </Border>
@@ -150,37 +149,37 @@
                             <Border Style="{StaticResource Card}" Margin="0,0,0,12"
                                     Visibility="{Binding IsWindowSource, Converter={StaticResource BoolToVisibility}}">
                                 <StackPanel>
-                                    <TextBlock Text="CAPTURE" Style="{StaticResource SectionTitle}" />
+                                    <TextBlock Text="Details" Style="{StaticResource SectionTitle}" />
                                     <WrapPanel>
                                         <CheckBox Content="Show mouse cursor" IsChecked="{Binding CaptureCursor}" Margin="0,0,24,8" />
-                                        <TextBlock Text="If the window is not found" Style="{StaticResource FieldLabel}" Margin="0,0,10,8"
+                                        <TextBlock Text="When that window is not there" Style="{StaticResource FieldLabel}" Margin="0,0,10,8"
                                                    Visibility="{Binding CanChooseWindow, Converter={StaticResource BoolToVisibility}}" />
-                                        <ComboBox Width="190" Margin="0,0,0,8" SelectedItem="{Binding Fallback}"
+                                        <ComboBox Width="290" AutomationProperties.Name="When that window is not there" Margin="0,0,0,8" SelectedValue="{Binding Fallback}" SelectedValuePath="Value" DisplayMemberPath="Text"
                                                   Visibility="{Binding CanChooseWindow, Converter={StaticResource BoolToVisibility}}"
                                                   ItemsSource="{Binding DataContext.FallbackOptions, RelativeSource={RelativeSource AncestorType=Window}}" />
                                     </WrapPanel>
                                     <TextBlock Style="{StaticResource Muted}" FontSize="12"
                                                Visibility="{Binding CanChooseWindow, Converter={StaticResource BoolToVisibility}}"
-                                               Text="ExactTitleOnly never switches to another window (safest for browsers). SameExecutable follows the app when its title changes (editors). Teaching Studio also re-binds sources automatically when an app restarts." />
+                                               Text="For browsers, showing nothing is the safest: another window can hold your own tabs. Editors change their title with every file, so let those follow the program. A restarted program is found again by itself." />
                                     <StackPanel Visibility="{Binding IsOverlay, Converter={StaticResource InverseBoolToVisibility}}">
                                     <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                                        <TextBlock Text="Extra crop  L" Style="{StaticResource FieldLabel}" />
-                                        <TextBox Style="{StaticResource NumberBox}" Text="{Binding CropLeft}" />
-                                        <TextBlock Text="T" Style="{StaticResource FieldLabel}" />
-                                        <TextBox Style="{StaticResource NumberBox}" Text="{Binding CropTop}" />
-                                        <TextBlock Text="R" Style="{StaticResource FieldLabel}" />
-                                        <TextBox Style="{StaticResource NumberBox}" Text="{Binding CropRight}" />
-                                        <TextBlock Text="B" Style="{StaticResource FieldLabel}" />
-                                        <TextBox Style="{StaticResource NumberBox}" Text="{Binding CropBottom}" />
+                                        <TextBlock Text="Cut off at the left" Style="{StaticResource FieldLabel}" />
+                                        <TextBox Style="{StaticResource NumberBox}" Text="{Binding CropLeft}" AutomationProperties.Name="Cut off at the left" />
+                                        <TextBlock Text="top" Style="{StaticResource FieldLabel}" />
+                                        <TextBox Style="{StaticResource NumberBox}" Text="{Binding CropTop}" AutomationProperties.Name="Cut off at the top" />
+                                        <TextBlock Text="right" Style="{StaticResource FieldLabel}" />
+                                        <TextBox Style="{StaticResource NumberBox}" Text="{Binding CropRight}" AutomationProperties.Name="Cut off at the right" />
+                                        <TextBlock Text="bottom" Style="{StaticResource FieldLabel}" />
+                                        <TextBox Style="{StaticResource NumberBox}" Text="{Binding CropBottom}" AutomationProperties.Name="Cut off at the bottom" />
                                     </StackPanel>
                                     <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="0,6,0,0"
-                                               Text="Pixels removed from each edge, e.g. to hide a toolbar. PowerPoint slide shows are cropped to the slide automatically." />
+                                               Text="In pixels, for example to hide a toolbar. The black edges around a PowerPoint slide are cut off by themselves." />
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal" Margin="0,12,0,0"
                                                 DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
-                                        <Button Style="{StaticResource AccentToolButton}" Margin="0" Content="Apply capture settings" Command="{Binding ApplyCaptureCommand}" />
-                                        <Button Style="{StaticResource ToolButton}" Content="Fit window for 1:1 text" Command="{Binding FitCommand}"
-                                                ToolTip="Resize the application window so it fills its largest layout box without any scaling" />
+                                        <Button Style="{StaticResource AccentToolButton}" Margin="0" Content="Apply" Command="{Binding ApplyCaptureCommand}" />
+                                        <Button Style="{StaticResource ToolButton}" Content="Size the window for sharp text" Command="{Binding FitCommand}"
+                                                ToolTip="Makes the program's window exactly as large as its place in the picture, so nothing is scaled" />
                                     </StackPanel>
                                 </StackPanel>
                             </Border>
@@ -189,12 +188,12 @@
                             <Border Style="{StaticResource Card}" Margin="0,0,0,12"
                                     Visibility="{Binding IsOverlay, Converter={StaticResource BoolToVisibility}}">
                                 <StackPanel>
-                                    <TextBlock Text="AUTOMATIC PLACEMENT" Style="{StaticResource SectionTitle}" />
+                                    <TextBlock Text="Placed by itself" Style="{StaticResource SectionTitle}" />
                                     <TextBlock TextWrapping="Wrap"
-                                               Text="Each scene item below shows only the part of the drawing layer that lies over that window on your screen, scaled exactly like the window. Ink you draw on the slide or the editor lands on the same spot for students. Move or resize windows freely; the layer follows within two seconds." />
-                                    <TextBlock Text="{Binding OverlayText}" Margin="0,10,0,0" FontFamily="Cascadia Mono, Consolas" FontSize="12" />
+                                               Text="What you draw on the slide or in the editor lands on the same spot for students. Move or resize the windows as you like; the ink follows within two seconds." />
+                                    <TextBlock Text="{Binding OverlayText}" Margin="0,10,0,0" FontSize="12" Style="{StaticResource Muted}" />
                                     <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="0,10,0,0"
-                                               Text="Draw with the pen under the scenes in the main window (Draw, or Ctrl+Alt+F9). Windows that overlap on screen share the ink drawn where they overlap." />
+                                               Text="Draw with the pen under the large picture in the main window (Draw, or Ctrl+Alt+F9). Windows that overlap on screen share the ink drawn where they overlap." />
                                 </StackPanel>
                             </Border>
 
@@ -202,28 +201,28 @@
                             <Border Style="{StaticResource Card}" Margin="0,0,0,12"
                                     Visibility="{Binding HasPlacements, Converter={StaticResource BoolToVisibility}}">
                                 <StackPanel>
-                                    <TextBlock Text="POSITION AND SIZE IN EACH SCENE (CANVAS 1920×1080)" Style="{StaticResource SectionTitle}" />
+                                    <TextBlock Text="Place and size in each scene, in a picture of 1920×1080" Style="{StaticResource SectionTitle}" />
                                     <ItemsControl ItemsSource="{Binding Usages}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate DataType="{x:Type vm:UsageViewModel}">
                                                 <Grid Margin="0,4">
                                                     <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="260" />
+                                                        <ColumnDefinition Width="190" />
                                                         <ColumnDefinition Width="*" />
                                                     </Grid.ColumnDefinitions>
                                                     <TextBlock Text="{Binding SceneName}" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                                     <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                                        <TextBlock Text="X" Style="{StaticResource FieldLabel}" />
-                                                        <TextBox Style="{StaticResource NumberBox}" Text="{Binding X}" />
-                                                        <TextBlock Text="Y" Style="{StaticResource FieldLabel}" />
-                                                        <TextBox Style="{StaticResource NumberBox}" Text="{Binding Y}" />
-                                                        <TextBlock Text="W" Style="{StaticResource FieldLabel}" />
-                                                        <TextBox Style="{StaticResource NumberBox}" Text="{Binding W}" />
-                                                        <TextBlock Text="H" Style="{StaticResource FieldLabel}" />
-                                                        <TextBox Style="{StaticResource NumberBox}" Text="{Binding H}" />
+                                                        <TextBlock Text="Left" Style="{StaticResource FieldLabel}" />
+                                                        <TextBox Style="{StaticResource NumberBox}" Text="{Binding X}" AutomationProperties.Name="Left" />
+                                                        <TextBlock Text="top" Style="{StaticResource FieldLabel}" />
+                                                        <TextBox Style="{StaticResource NumberBox}" Text="{Binding Y}" AutomationProperties.Name="Top" />
+                                                        <TextBlock Text="width" Style="{StaticResource FieldLabel}" />
+                                                        <TextBox Style="{StaticResource NumberBox}" Text="{Binding W}" AutomationProperties.Name="Width" />
+                                                        <TextBlock Text="height" Style="{StaticResource FieldLabel}" />
+                                                        <TextBox Style="{StaticResource NumberBox}" Text="{Binding H}" AutomationProperties.Name="Height" />
                                                         <Button Style="{StaticResource ToolButton}" Content="Apply" CommandParameter="{Binding}"
                                                                 Command="{Binding DataContext.ApplyBoxCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
-                                                        <Button Style="{StaticResource ToolButton}" Content="Full frame" CommandParameter="{Binding}"
+                                                        <Button Style="{StaticResource ToolButton}" Content="Whole picture" CommandParameter="{Binding}"
                                                                 Command="{Binding DataContext.FullFrameCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
                                                     </StackPanel>
                                                 </Grid>
@@ -231,16 +230,16 @@
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
                                     <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="0,8,0,0"
-                                               Text="Sources keep their aspect ratio inside the box (never stretched). Boxes must stay inside the canvas." />
+                                               Text="A window is never stretched: it keeps its shape inside this box." />
                                 </StackPanel>
                             </Border>
 
                             <Border Style="{StaticResource Card}">
                                 <DockPanel>
-                                    <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Content="Remove source…" Foreground="{StaticResource ErrorBrush}"
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Content="Remove source…" Foreground="{DynamicResource ErrorBrush}"
                                             Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
                                     <TextBlock Style="{StaticResource Muted}" VerticalAlignment="Center"
-                                               Text="Removing asks for confirmation and only deletes the OBS source — never the application or its files." />
+                                               Text="Only the source is removed, never the program or its files. You are asked first." />
                                 </DockPanel>
                             </Border>
                         </StackPanel>
@@ -249,7 +248,7 @@
             </TabItem>
 
             <!-- ============================================================ Add -->
-            <TabItem Header="Add window source">
+            <TabItem Header="Add a window">
                 <Grid Margin="0,14,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -261,22 +260,22 @@
                         <DockPanel>
                             <DockPanel DockPanel.Dock="Top">
                                 <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Content="Refresh list" Command="{Binding RefreshWindowsCommand}" />
-                                <TextBlock Text="1 · CHOOSE A WINDOW" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" />
+                                <TextBlock Text="1. Choose a window" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" />
                             </DockPanel>
-                            <TextBlock DockPanel.Dock="Bottom" Text="{Binding WindowHint}" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" Margin="0,8,0,0"
+                            <TextBlock DockPanel.Dock="Bottom" Text="{Binding WindowHint}" Foreground="{DynamicResource WarnBrush}" TextWrapping="Wrap" Margin="0,8,0,0"
                                        Visibility="{Binding WindowHint, Converter={StaticResource NullToCollapsed}}" />
-                            <ListBox ItemsSource="{Binding Windows}" SelectedItem="{Binding SelectedWindow}" ItemTemplate="{StaticResource WindowRow}" ItemContainerStyle="{StaticResource StretchItem}"
-                                     Margin="0,8,0,0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+                            <ListBox ItemsSource="{Binding Windows}" AutomationProperties.Name="Open windows" SelectedItem="{Binding SelectedWindow}" ItemTemplate="{StaticResource WindowRow}" ItemContainerStyle="{StaticResource StretchItem}"
+                                     Margin="0,8,0,0" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
                         </DockPanel>
                     </Border>
 
                     <Border Grid.Column="2" Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Text="2 · NAME" Style="{StaticResource SectionTitle}" />
-                            <TextBox Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Text="2. Name it" Style="{StaticResource SectionTitle}" />
+                            <TextBox Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Name of the new source" />
                             <CheckBox IsChecked="{Binding MatchTitle}" Margin="0,10,0,0"
-                                      Content="Match this exact window title" />
-                            <TextBlock Text="3 · SHOW IN SCENES (full frame)" Style="{StaticResource SectionTitle}" Margin="2,18,0,8" />
+                                      Content="Only while it has this exact title" />
+                            <TextBlock Text="3. Show it in these scenes, over the whole picture" Style="{StaticResource SectionTitle}" Margin="2,18,0,8" />
                             <ItemsControl ItemsSource="{Binding SceneChoices}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type vm:SceneChoiceViewModel}">
@@ -287,7 +286,7 @@
                             <Button Style="{StaticResource AccentToolButton}" Margin="0,18,0,0" HorizontalAlignment="Stretch"
                                     Content="Add source" Command="{Binding AddSourceCommand}" />
                             <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="0,10,0,0"
-                                       Text="The new source is placed full-frame. Adjust its position and size on the Sources tab." />
+                                       Text="It fills the whole picture at first. Change its place and size under Sources." />
                         </StackPanel>
                     </Border>
                 </Grid>

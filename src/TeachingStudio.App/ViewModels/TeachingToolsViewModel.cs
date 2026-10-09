@@ -241,6 +241,7 @@ public sealed class TeachingToolsViewModel : ObservableObject, IDisposable
     }
 
     private const int MaxBoardPages = 30;
+
     /// <summary>
     /// Another page of the whiteboard; the one after the last is a new, empty one. Every page keeps its ink and its undo
     /// until Teaching Studio is closed.
@@ -262,6 +263,7 @@ public sealed class TeachingToolsViewModel : ObservableObject, IDisposable
     }
 
     private InkPage BoardInk => InkPage.Whiteboard + _boardPage;
+
     private void SetPaper()
     {
         if (_board is null) return;
@@ -288,8 +290,7 @@ public sealed class TeachingToolsViewModel : ObservableObject, IDisposable
     /// <param name="minutes">How long, when a lesson plan says so; otherwise as chosen beside the Break button.</param>
     public void StartBreak(int? minutes = null)
     {
-        if (IsBreak || !_picture.IsRunning) return;
-        _breakEnds = DateTime.Now.AddMinutes(Settings.BreakMinutes);
+        if (!_picture.IsRunning) return;
         if (IsBreak)
         {
             if (minutes is null) return;
@@ -445,7 +446,7 @@ public sealed class TeachingToolsViewModel : ObservableObject, IDisposable
             if (on.Count > 0) return "Students see " + string.Join(", ", on) + ". Your own screen stays as it is.";
             var keys = new[] { ("zoom", ZoomHotkey), ("spotlight", SpotlightHotkey), ("whiteboard", WhiteboardHotkey), ("break", BreakHotkey) }
                 .Where(k => k.Item2.Length > 0).Select(k => $"{k.Item2} {k.Item1}").ToList();
-            return "Only the students' picture changes, not your screen." + (keys.Count == 0 ? "" : " " + string.Join(" · ", keys) + ".");
+            return "Only the students' picture changes, not your screen." + (keys.Count == 0 ? "" : " Hotkeys: " + string.Join(", ", keys) + ".");
         }
     }
 
@@ -471,4 +472,5 @@ public sealed class ToolChoice(string text, double value, ICommand selectCommand
     public double Value { get; } = value;
     public ICommand SelectCommand { get; } = selectCommand;
     public bool IsActive { get => _isActive; set => Set(ref _isActive, value); }
+    public override string ToString() => Text;
 }

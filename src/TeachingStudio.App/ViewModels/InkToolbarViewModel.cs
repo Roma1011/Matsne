@@ -52,17 +52,17 @@ public sealed class InkToolbarViewModel : ObservableObject
         foreach (var (name, tool, icon) in new[]
                  {
                      ("Pen", InkTool.Pen, "\uE76D"), ("Highlighter", InkTool.Highlighter, "\uE7E6"), ("Eraser", InkTool.Eraser, "\uE75C"),
-                     ("Text — click where it should stand and type; Esc or a click elsewhere finishes it, and the tool before comes back. Click a text to change it, drag it to move it.", InkTool.Text, "\uE8D2"),
+                     ("Text: click where it should stand and type. Esc or a click elsewhere finishes it. Click a text to change it, drag it to move it.", InkTool.Text, "\uE8D2"),
                  })
             Tools.Add(new InkToolOption(name, tool, icon, new RelayCommand(() => SelectTool(tool))));
         // Shapes are drawn by dragging (Shift: square, circle, straight angles) and stay selected for moving and resizing.
         // Their buttons show small drawings: the icon font has no rectangle, ellipse, line or arrow outline.
         foreach (var (name, tool, outline) in new[]
                  {
-                     ("Rectangle — drag to draw, Shift for a square", InkTool.Rectangle, "M2.5,3.5 H13.5 V12.5 H2.5 Z"),
-                     ("Ellipse — drag to draw, Shift for a circle", InkTool.Ellipse, "M2.5,8 A5.5,5 0 1 1 13.5,8 A5.5,5 0 1 1 2.5,8 Z"),
-                     ("Line — drag to draw, Shift for straight angles", InkTool.Line, "M3,13 L13,3"),
-                     ("Arrow — drag from the tail to the tip, Shift for straight angles", InkTool.Arrow, "M3,13 L13,3 M6.5,3 H13 V9.5"),
+                     ("Rectangle: drag to draw, Shift for a square", InkTool.Rectangle, "M2.5,3.5 H13.5 V12.5 H2.5 Z"),
+                     ("Ellipse: drag to draw, Shift for a circle", InkTool.Ellipse, "M2.5,8 A5.5,5 0 1 1 13.5,8 A5.5,5 0 1 1 2.5,8 Z"),
+                     ("Line: drag to draw, Shift for straight angles", InkTool.Line, "M3,13 L13,3"),
+                     ("Arrow: drag from the tail to the tip, Shift for straight angles", InkTool.Arrow, "M3,13 L13,3 M6.5,3 H13 V9.5"),
                  })
         {
             var geometry = Geometry.Parse(outline);
@@ -196,7 +196,7 @@ public sealed class InkToolbarViewModel : ObservableObject
     }
 
     public string DrawToolTip =>
-        "Draw on any window: the ink appears on the student output exactly where you draw." +
+        "Draw on any window: students see the ink exactly where you draw." +
         (DrawHotkey.Length == 0 ? "" : $" {DrawHotkey} turns the pen on and off.") +
         " Keyboard and clicker keep going to PowerPoint while you draw.";
 
@@ -206,16 +206,16 @@ public sealed class InkToolbarViewModel : ObservableObject
         _layer.IsTyping
             ? "Type your text. Esc or a click elsewhere finishes it; Enter starts a new line."
             : IsDrawing && _tool == InkTool.Text
-            ? "Text on — click where the text should stand and type. Click a text to change it, drag it to move it · Esc: pen off."
+            ? "Click where the text should stand and type. Click a text to change it, drag it to move it. Esc turns the pen off."
             : IsDrawing && Fades && _tool != InkTool.Eraser
-            ? "Pen on, disappearing ink — what you draw goes away 3 seconds after the last stroke. Esc: pen off."
+            ? "The pen is on. What you draw goes away 3 seconds after the last stroke. Esc turns the pen off."
             : IsDrawing && InkOverlayWindow.IsShapeTool(_tool)
-            ? "Shapes on — drag to draw (Shift: square, circle, 45°); Draw goes back to the pen. Drag a selected shape to move it, its handles to resize it. Delete removes it · Esc lets go, then turns the pen off · Ctrl+Z: undo."
+            ? "Drag to draw a shape, with Shift a square, circle or straight angle. Drag it to move it, its handles to resize it. Delete removes it, Esc lets go."
             : IsDrawing
-            ? "Pen on — draw anywhere on screen. Esc: pen off · Ctrl+Z: undo · Ctrl+Y: redo. Teaching Studio and the taskbar stay clickable."
+            ? "The pen is on: draw anywhere on the screen. Esc turns it off, Ctrl+Z undoes. This panel and the taskbar stay clickable."
             : !IsInkVisible
                 ? "Ink hidden from you and the students. Show ink brings it back."
-                : $"Pen off — clicks go to your apps, the ink stays on screen.{(DrawHotkey.Length == 0 ? "" : $" {DrawHotkey} turns the pen on.")}";
+                : $"The pen is off: clicks go to your apps, the ink stays.{(DrawHotkey.Length == 0 ? "" : $" {DrawHotkey} turns the pen on.")}";
 
     /// <summary>Raised when a shape gets selected or lets go (Delete is taken only while one is selected).</summary>
     public event Action? ShapeSelectionChanged;
@@ -305,6 +305,7 @@ public sealed class InkColorOption(string name, string hex, ICommand selectComma
 {
     private bool _isActive;
     public string Name { get; } = name;
+    public override string ToString() => Name;
     public string Hex { get; } = hex;
     public Brush Brush { get; } = Freeze(new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)));
     public ICommand SelectCommand { get; } = selectCommand;
@@ -321,6 +322,7 @@ public sealed class InkSizeOption(string name, double width, double dot, IComman
 {
     private bool _isActive;
     public string Name { get; } = name;
+    public override string ToString() => Name;
     public double Width { get; } = width;
     /// <summary>Diameter of the dot that shows the size on the button.</summary>
     public double Dot { get; } = dot;

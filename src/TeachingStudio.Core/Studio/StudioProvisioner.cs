@@ -75,7 +75,7 @@ public sealed class StudioProvisioner(ObsApi api, StudioConfig config, WindowEnu
                $"{canvas.DownscaleFilter} downscale, {canvas.ColorFormat} Rec.{canvas.ColorSpace} {canvas.ColorRange.ToLowerInvariant()} range");
         if (live.BaseWidth != target.BaseWidth || live.BaseHeight != target.BaseHeight ||
             live.OutputWidth != target.OutputWidth || live.OutputHeight != target.OutputHeight)
-            report($"Warning: OBS still reports {live.BaseWidth}x{live.BaseHeight} — set 1920x1080 in OBS Settings → Video, or restart OBS.");
+            report($"Warning: OBS still reports {live.BaseWidth}x{live.BaseHeight}. Set 1920x1080 in OBS under Settings, Video, or restart OBS.");
     }
 
     public async Task<string> ProvisionAsync(IProgress<string>? log = null, CancellationToken ct = default)
@@ -84,7 +84,7 @@ public sealed class StudioProvisioner(ObsApi api, StudioConfig config, WindowEnu
 
         if (await api.AnyOutputActiveAsync())
             throw new InvalidOperationException(
-                "Stop streaming, recording and the virtual camera in OBS first — video settings cannot change while they run.");
+                "Stop streaming, recording and the virtual camera in OBS first: its video settings cannot change while they run.");
 
         var backup = ObsConfigFiles.Backup("before-teaching-studio-setup");
         Report($"Backed up OBS settings to {backup}");
@@ -186,7 +186,7 @@ public sealed class StudioProvisioner(ObsApi api, StudioConfig config, WindowEnu
         {
             if (!(await api.GetSourceFilterKindListAsync()).Contains(BackgroundBlurFilterKind))
             {
-                Report($"{camera.ObsName}: background blur skipped — {BackgroundBlurUnavailable}");
+                Report($"{camera.ObsName}: background blur skipped: {BackgroundBlurUnavailable}");
                 continue;
             }
             await ApplyBackgroundBlurAsync(api, camera);
@@ -296,7 +296,7 @@ public sealed class StudioProvisioner(ObsApi api, StudioConfig config, WindowEnu
                                                  d.Name.Contains(source.CameraDeviceHint, StringComparison.OrdinalIgnoreCase))
                      ?? devices.FirstOrDefault();
         if (device is null)
-            return "No camera found — scenes show no camera until one is connected.";
+            return "No camera found. Scenes show none until one is connected.";
 
         await api.SetInputSettingsAsync(source.ObsName, new Dictionary<string, object>
         {

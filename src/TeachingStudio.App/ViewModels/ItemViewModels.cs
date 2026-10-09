@@ -12,6 +12,8 @@ public sealed record LogEntry(DateTime Time, string Message, LogLevel Level)
 {
     public string TimeText => Time.ToString("HH:mm:ss");
     public string LevelText => Level.ToString();
+    /// <summary>What a screen reader says.</summary>
+    public override string ToString() => $"{TimeText}, {Message}";
 }
 
 /// <summary>A large scene button on the main window, with the scene's camera switch.</summary>
@@ -39,6 +41,7 @@ public sealed class SceneTileViewModel(SceneDefinition scene, ICommand switchCom
     /// <summary>What students see, or would see, in this scene; null while none of its windows is open.</summary>
     public ImageSource? Picture { get => _picture; set { if (Set(ref _picture, value)) OnPropertyChanged(nameof(HasPicture)); } }
     public bool HasPicture => Picture is not null;
+    public override string ToString() => DisplayName;
 
     public bool HasCameraSwitch => Scene.HasCameraSwitch;
     public bool CameraOn => Scene.CameraOn;
@@ -52,10 +55,10 @@ public sealed class SceneTileViewModel(SceneDefinition scene, ICommand switchCom
     }
 
     public string CameraToolTip =>
-        $"{(CameraOn ? "Students see your camera" : "Show your camera")} at the top right of {DisplayName}. Click to switch it " +
+        $"{(CameraOn ? "Students see your camera" : "Show your camera")} in the corner of {DisplayName}. Click to switch it " +
         $"{(CameraOn ? "off" : "on")}." +
         (CameraHotkey.Length == 0 ? "" : $" {CameraHotkey} switches it in the live scene.") +
-        " Move or resize the corner in Sources → Camera.";
+        " The Camera button under the large picture moves the corner.";
 
     /// <summary>Re-reads the camera switch after it changed.</summary>
     public void RefreshCamera()
@@ -92,7 +95,7 @@ public sealed class SourceStatusViewModel(string sourceId, ICommand fitCommand, 
         get => _blurOn;
         set { if (Set(ref _blurOn, value)) OnPropertyChanged(nameof(BlurText)); }
     }
-    public string BlurText => BlurOn ? "Blur: on" : "Blur: off";
+    public string BlurText => BlurOn ? "Blur on" : "Blur off";
     public string Name { get => _name; set => Set(ref _name, value); }
     public string State { get => _state; set => Set(ref _state, value); }
     public string Detail { get => _detail; set => Set(ref _detail, value); }
@@ -100,10 +103,17 @@ public sealed class SourceStatusViewModel(string sourceId, ICommand fitCommand, 
     public string? QualityHint { get => _qualityHint; set => Set(ref _qualityHint, value); }
     public bool CanFit { get => _canFit; set => Set(ref _canFit, value); }
 
-    public void Update(SourceStatus status, StudioConfig config, string currentProgramScene)
+    public override string ToString() => $"{Name}: {Detail}";
+
+    /// <param name="status">What the engine found.</param>
+    /// <param name="config">The studio.</param>
+    /// <param name="currentProgramScene">The live scene in OBS's words.</param>
+    /// <param name="isOnAir">The live scene shows this source.</param>
+    public void Update(SourceStatus status, StudioConfig config, string currentProgramScene, bool isOnAir)
     {
         Name = status.Name;
-        State = status.State.ToString();
+        // A window that is not open is a problem only in the scene students see now.
+        State = (!isOnAir && status.State is SourceState.Missing or SourceState.Unassigned ? SourceState.Inactive : status.State).ToString();
         Detail = status.Detail;
         KindIcon = status.Kind switch
         {
@@ -119,7 +129,7 @@ public sealed class SourceStatusViewModel(string sourceId, ICommand fitCommand, 
         if (status.SourceId == StudioDefaults.Share && QualityHint is { } hint && hint.StartsWith("Enlarged", StringComparison.Ordinal))
         {
             CanFit = false;
-            QualityHint = hint[..hint.IndexOf(" · ", StringComparison.Ordinal)] + " for students";
+            QualityHint = hint[..hint.IndexOf('.')] + " for students.";
         }
         CanBlur = status.Kind == SourceKind.Camera && status.State is SourceState.Live or SourceState.Warning;
         BlurOn = source?.BackgroundBlur == true;
@@ -141,10 +151,10 @@ public sealed class SourceStatusViewModel(string sourceId, ICommand fitCommand, 
                   ?? usages.OrderByDescending(u => u.Item.Box.W * u.Item.Box.H).First().Item.Box;
 
         var scale = Math.Min(box.W / status.CapturedWidth, box.H / status.CapturedHeight);
-        if (Math.Abs(scale - 1) < 0.03) return "1:1 · sharp";
+        if (Math.Abs(scale - 1) < 0.03) return "Sharp, 1:1";
         return scale > 1
-            ? $"Enlarged to {scale:P0} · text soft — click Fit"
-            : $"Shrunk to {scale:P0} · click Fit for 1:1 text";
+            ? $"Enlarged to {scale:P0}. Fit makes the text sharp."
+            : $"Shrunk to {scale:P0}. Fit makes the text sharp.";
     }
 }
 

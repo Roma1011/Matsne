@@ -192,7 +192,7 @@ public sealed class SplitSourceChoice : ObservableObject
     public SplitSourceChoice(SourceDefinition source, SourceStatus? status)
     {
         Id = source.Id;
-        Name = source.ObsName;
+        Name = source.DisplayName;
         Icon = source.Adapter == SourceAdapter.PowerPointSlideShow ? "\uE786"
             : source.Id switch
             {

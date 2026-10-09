@@ -1,5 +1,9 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
 using TeachingStudio.App.Services;
 using TeachingStudio.App.ViewModels;
 
@@ -15,6 +19,7 @@ public partial class MainWindow : Window
     private LessonWindow? _lessons;
     private ReadyCheckWindow? _ready;
     private CompactWindow? _compact;
+    private IInputElement? _beforeSearch;
 
     public MainWindow()
     {
@@ -32,15 +37,36 @@ public partial class MainWindow : Window
             vm.Lesson.EditRequested += () => ShowLessons(vm);
             vm.ReadyCheckRequested += () => ShowReadyCheck(vm);
             vm.CompactRequested += () => ToggleCompact(vm);
+            vm.ShowTabRequested += ShowTab;
         };
         // The small pictures are drawn only while somebody can see them.
         StateChanged += (_, _) => TellVisible();
         IsVisibleChanged += (_, _) => TellVisible();
+        SizeChanged += (_, _) => FitSmallPictures();
     }
 
     private void TellVisible()
     {
         if (DataContext is MainViewModel vm) vm.PanelVisible = IsVisible && WindowState != WindowState.Minimized;
+    }
+
+    /// <summary>In a low window the nine small pictures give up height, so that the tabs below them stay usable.</summary>
+    private void FitSmallPictures() =>
+        Resources["SmallPictureHeight"] = ActualHeight switch { < 780 => 44.0, < 860 => 62.0, _ => 200.0 };
+
+    private void OnBodySizeChanged(object sender, SizeChangedEventArgs e) => ShareWidth();
+    private void OnCornerCardShown(object sender, DependencyPropertyChangedEventArgs e) => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, ShareWidth);
+
+    /// <summary>
+    /// The large picture is 16:9: it gets the width that its height can use, and the right column the rest, within what
+    /// its tiles and tabs need.
+    /// </summary>
+    private void ShareWidth()
+    {
+        var corner = CornerCard.IsVisible ? CornerCard.ActualHeight + CornerCard.Margin.Bottom : 0;
+        var height = Body.ActualHeight - StageBar.ActualHeight - StageBar.Margin.Top - StageBar.Margin.Bottom - ToolsCard.ActualHeight - corner;
+        var side = Math.Round(Math.Clamp(Body.ActualWidth - 18 - height * 16 / 9, 430, 620));
+        if (Math.Abs(side - SideColumn.Width.Value) > 2) SideColumn.Width = new GridLength(side);
     }
 
     /// <summary>The program was started a second time, or something needs the panel: it comes to the front.</summary>
@@ -53,6 +79,72 @@ public partial class MainWindow : Window
         Topmost = true;
         Activate();
         Topmost = false;
+    }
+
+    // ------------------------------------------------------------------ keys and search
+
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        if (DataContext is MainViewModel vm)
+        {
+            switch (e.Key)
+            {
+                case Key.K when Keyboard.Modifiers == ModifierKeys.Control:
+                    if (vm.Search.IsOpen) vm.Search.Close();
+                    else vm.Search.Open();
+                    e.Handled = true;
+                    break;
+                case Key.OemComma when Keyboard.Modifiers == ModifierKeys.Control:
+                    ShowSettings(vm, null);
+                    e.Handled = true;
+                    break;
+                case Key.Escape when vm.Search.IsOpen:
+                    vm.Search.Close();
+                    e.Handled = true;
+                    break;
+            }
+        }
+        base.OnPreviewKeyDown(e);
+    }
+
+    private void OnSearchVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (SearchLayer.IsVisible)
+        {
+            _beforeSearch = Keyboard.FocusedElement;
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, () => SearchBox.Focus());
+        }
+        else if (IsActive)
+        {
+            _beforeSearch?.Focus();
+        }
+    }
+
+    private void OnSearchKey(object sender, KeyEventArgs e)
+    {
+        if (DataContext is not MainViewModel { Search: { } search }) return;
+        switch (e.Key)
+        {
+            case Key.Down: search.Move(1); break;
+            case Key.Up: search.Move(-1); break;
+            case Key.Enter: search.Run(); break;
+            default: return;
+        }
+        e.Handled = true;
+    }
+
+    private void OnSearchPicked(object sender, MouseButtonEventArgs e)
+    {
+        if (DataContext is MainViewModel vm && (e.OriginalSource as FrameworkElement)?.DataContext is PaletteItem item) vm.Search.Run(item);
+    }
+
+    private void OnSearchScrimClick(object sender, MouseButtonEventArgs e) => (DataContext as MainViewModel)?.Search.Close();
+    private void OnSearchPanelClick(object sender, MouseButtonEventArgs e) => e.Handled = true;
+
+    private void ShowTab(string name)
+    {
+        var tab = name switch { "Lesson" => LessonTab, "On screen" => CardsTab, "Sources" => SourcesTab, _ => ActivityTab };
+        tab.IsChecked = true;
     }
 
     // ------------------------------------------------------------------ windows

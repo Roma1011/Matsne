@@ -238,7 +238,7 @@ public sealed class StudioController : IAsyncDisposable
         await RefreshStateAsync();
         await RunLockedAsync(LinkSceneItemsAsync);
         await PlaceCameraCornersAsync();
-        ConnectionChanged?.Invoke(true, $"OBS {Client.ObsVersion} · WebSocket {Client.WebSocketVersion}");
+        ConnectionChanged?.Invoke(true, $"OBS {Client.ObsVersion}, WebSocket {Client.WebSocketVersion}");
     }
 
     /// <summary>
@@ -262,7 +262,7 @@ public sealed class StudioController : IAsyncDisposable
             _overlays.Clear();
             foreach (var binding in _bindings.Values) binding.AppliedCrop = null;
             Notice?.Invoke($"Linked {linked} scene items to the ones OBS already has (studio.json had lost their OBS ids), " +
-                           $"so slide crops and the drawing layer reach the student output again. Previous studio.json: {backup}");
+                           $"so slide crops and the drawing layer reach the students again. Previous studio.json: {backup}");
             return linked;
         }
         catch (ObsRequestException)
@@ -408,7 +408,7 @@ public sealed class StudioController : IAsyncDisposable
         }
         EnsureStudioActive();
         if ((await Api.GetInputListAsync()).All(i => i.Name != camera.ObsName))
-            throw new InvalidOperationException($"{camera.ObsName} is not in OBS yet — click Set up studio once.");
+            throw new InvalidOperationException($"{camera.ObsName} is not in OBS yet. Click Set up studio once.");
 
         var previous = scene.CameraOn;
         scene.CameraOn = on;
@@ -484,7 +484,7 @@ public sealed class StudioController : IAsyncDisposable
         if (!IsStudioCollectionActive)
         {
             statuses.AddRange(Config.Sources.ToList().Select(s => Status(s, SourceState.Inactive,
-                $"OBS is on scene collection \"{CurrentSceneCollection}\" — run Set up studio")));
+                $"OBS is on scene collection \"{CurrentSceneCollection}\". Click Set up studio.")));
             return Publish(statuses);
         }
 
@@ -501,7 +501,7 @@ public sealed class StudioController : IAsyncDisposable
         {
             if (!inputs.Contains(source.ObsName))
             {
-                statuses.Add(Status(source, SourceState.NotInObs, "Not in OBS yet — run Set up studio"));
+                statuses.Add(Status(source, SourceState.NotInObs, "Not in OBS yet. Click Set up studio."));
                 continue;
             }
             if (!source.Enabled)
@@ -541,7 +541,7 @@ public sealed class StudioController : IAsyncDisposable
     private async Task<SourceStatus> SyncWindowSourceAsync(SourceDefinition source, IReadOnlyList<WindowInfo> snapshot, bool force)
     {
         if (source.Id != StudioDefaults.Share && source.Match.IsEmpty)
-            return Status(source, SourceState.Unassigned, "No window selected — choose one in Sources");
+            return Status(source, SourceState.Unassigned, "No window chosen yet. Choose one in Sources, Manage.");
 
         if (!_bindings.TryGetValue(source.Id, out var binding))
             _bindings[source.Id] = binding = new Binding();
@@ -581,10 +581,10 @@ public sealed class StudioController : IAsyncDisposable
         binding.Window = window;
         if (window is null)
             return Status(source, SourceState.Missing, source.Adapter != SourceAdapter.ScreenOverlay
-                ? "Window not open: " + source.Match.Describe()
+                ? MissingWindowText(source, snapshot)
                 : StudioDefaults.IsBuiltInInk(source)
-                    ? "The drawing layer is not open — it opens with the Teaching Studio control panel"
-                    : $"{source.Match.Describe()} is not running — start it to draw on the student output");
+                    ? "The drawing layer is not open. It opens with the panel."
+                    : $"{source.Match.Describe()} is not running. Start it to draw on the students' picture.");
 
         var fallback = source.Adapter == SourceAdapter.PowerPointSlideShow &&
                        window.ClassName == WindowGeometry.FullScreenSlideShowClass
@@ -604,12 +604,12 @@ public sealed class StudioController : IAsyncDisposable
         {
             // Placement and crop of each overlay item are handled by SyncOverlaysAsync.
             return window.IsMinimized
-                ? new SourceStatus(source.Id, source.ObsName, source.Kind, SourceState.Warning,
-                    "The drawing app is minimized — its ink cannot be captured", window)
-                : new SourceStatus(source.Id, source.ObsName, source.Kind, SourceState.Live,
+                ? new SourceStatus(source.Id, source.DisplayName, source.Kind, SourceState.Warning,
+                    "The drawing app is minimized, so its ink cannot be shown. Restore it.", window)
+                : new SourceStatus(source.Id, source.DisplayName, source.Kind, SourceState.Live,
                     $"Drawing layer {window.ClientWidth}x{window.ClientHeight}" +
                     (StudioDefaults.IsBuiltInInk(source) ? " (Teaching Studio pen)" : $" ({window.ExeName})") +
-                    " · ink appears over the captured windows", window);
+                    ". Ink appears over the captured windows.", window);
         }
 
         var (crop, geometryNote) = MeasureCrop(source, window);
@@ -625,9 +625,9 @@ public sealed class StudioController : IAsyncDisposable
 
         var size = geometryNote ?? $"{window.ClientWidth}x{window.ClientHeight}";
         if (window.IsMinimized)
-            return new SourceStatus(source.Id, source.ObsName, source.Kind, SourceState.Warning,
-                $"Minimized — restore it, minimized windows cannot be captured · {window.Title}", window);
-        return new SourceStatus(source.Id, source.ObsName, source.Kind, SourceState.Live, $"{size} · {window.Title}", window)
+            return new SourceStatus(source.Id, source.DisplayName, source.Kind, SourceState.Warning,
+                $"Minimized, so students see its last picture. Restore it: {window.Title}", window);
+        return new SourceStatus(source.Id, source.DisplayName, source.Kind, SourceState.Live, $"{window.Title} ({size})", window)
         {
             CapturedWidth = Math.Max(0, window.ClientWidth - crop.Left - crop.Right),
             CapturedHeight = Math.Max(0, window.ClientHeight - crop.Top - crop.Bottom),
@@ -676,14 +676,14 @@ public sealed class StudioController : IAsyncDisposable
             // The pen's ink is drawn straight into the students' view; there is no window to capture.
             Live.StopWindow(source.Id);
             return StudioDefaults.IsBuiltInInk(source)
-                ? Status(source, SourceState.Live, "Teaching Studio pen · drawn straight into the students' view")
+                ? Status(source, SourceState.Live, "Teaching Studio's pen, drawn straight into the students' view")
                 : Status(source, SourceState.Warning,
                     $"{source.Match.Describe()}: the built-in engine shows only Teaching Studio's own pen (Drawing). Switch to OBS in Settings to use another drawing app.");
         }
-        if (source.Id != StudioDefaults.Share && source.Match.IsEmpty)
+        if (!StudioDefaults.IsPinned(source.Id) && source.Match.IsEmpty)
         {
             Live.StopWindow(source.Id);
-            return Status(source, SourceState.Unassigned, "No window selected — choose one in Sources");
+            return Status(source, SourceState.Unassigned, "No window chosen yet. Choose one in Sources, Manage.");
         }
 
         if (!_bindings.TryGetValue(source.Id, out var binding))
@@ -706,13 +706,13 @@ public sealed class StudioController : IAsyncDisposable
         Live.ShowWindow(source.Id, window.Handle, crop, source.CaptureCursor);
 
         if (window.IsMinimized)
-            return new SourceStatus(source.Id, source.ObsName, source.Kind, SourceState.Warning,
-                $"Minimized — restore it, minimized windows cannot be captured · {window.Title}", window);
+            return new SourceStatus(source.Id, source.DisplayName, source.Kind, SourceState.Warning,
+                $"Minimized, so students see its last picture. Restore it: {window.Title}", window);
         if (Live.WindowOf(source.Id)?.Error is { } error)
-            return new SourceStatus(source.Id, source.ObsName, source.Kind, SourceState.Warning,
-                $"{error} Teaching Studio tries again every {LiveCapture.RetryInterval.TotalSeconds:0} s · {window.Title}", window);
+            return new SourceStatus(source.Id, source.DisplayName, source.Kind, SourceState.Warning,
+                $"{window.Title}: {error} Teaching Studio tries again every {LiveCapture.RetryInterval.TotalSeconds:0} seconds.", window);
         var size = geometryNote ?? $"{window.ClientWidth}x{window.ClientHeight}";
-        return new SourceStatus(source.Id, source.ObsName, source.Kind, SourceState.Live, $"{size} · {window.Title}", window)
+        return new SourceStatus(source.Id, source.DisplayName, source.Kind, SourceState.Live, $"{window.Title} ({size})", window)
         {
             CapturedWidth = Math.Max(0, window.ClientWidth - crop.Left - crop.Right),
             CapturedHeight = Math.Max(0, window.ClientHeight - crop.Top - crop.Bottom),
@@ -755,12 +755,12 @@ public sealed class StudioController : IAsyncDisposable
 
     private SourceStatus MissingShareStatus(SourceDefinition source)
     {
-        if (_shared is not { } shared) return Status(source, SourceState.Unassigned, "No window is shared — click Free share to choose one");
+        if (_shared is not { } shared) return Status(source, SourceState.Unassigned, "No window is shared. Click Free share to choose one.");
         return Status(source, SourceState.Missing, SharedState switch
         {
-            SharedWindowState.VideoCall => "Not shown: that window is the video call now",
-            SharedWindowState.Hidden => $"“{shared.Title}” is not on the screen now",
-            _ => $"“{shared.Title}” was closed — choose another window with Free share",
+            SharedWindowState.VideoCall => "Not shown: that window is the video call now.",
+            SharedWindowState.Hidden => $"“{shared.Title}” is not on the screen now.",
+            _ => $"“{shared.Title}” was closed. Choose another window with Free share.",
         });
     }
 
@@ -961,7 +961,9 @@ public sealed class StudioController : IAsyncDisposable
     private string MissingWindowText(SourceDefinition source, IReadOnlyList<WindowInfo> snapshot) =>
         source.Match.IsHeldBackByCall(snapshot, Windows)
             ? "Not shown: that window is the video call now. Open the page in another window, or click Launch next to Demo Browser."
-            : "Window not open: " + source.Match.Describe();
+            : source.Adapter == SourceAdapter.PowerPointSlideShow ? "The slide show is not running. Start it in PowerPoint with F5."
+            : source.Match.CommandLineContains is { Length: > 0 } ? "Not open. Launch starts it with a clean profile of its own."
+            : $"Not open. Shows {source.Match.Programs()}.";
 
     /// <summary>What is cut off a window: the source's own crop, plus PowerPoint's black bars around the slide.</summary>
     private (Crop Crop, string? Note) MeasureCrop(SourceDefinition source, WindowInfo window)
@@ -980,22 +982,22 @@ public sealed class StudioController : IAsyncDisposable
     {
         var feed = Live.CameraOf(source.Id);
         var chosen = source.CameraDeviceHint ?? "The first camera";
-        if (feed is null) return Status(source, SourceState.Live, $"{chosen} · off until a live scene shows it");
+        if (feed is null) return Status(source, SourceState.Live, $"{chosen}, off until a live scene shows it");
         if (feed.Error is { } error)
         {
-            var retry = $" Teaching Studio tries again every {LiveCapture.RetryInterval.TotalSeconds:0} s.";
+            var retry = $" Teaching Studio tries again every {LiveCapture.RetryInterval.TotalSeconds:0} seconds.";
             return error.Contains("connected", StringComparison.OrdinalIgnoreCase)
-                ? Status(source, SourceState.Missing, $"{error} Choose another camera in Sources, or plug it back in.{retry}")
+                ? Status(source, SourceState.Missing, $"{error} Plug it back in, or choose another one in Sources, Manage.{retry}")
                 : Status(source, SourceState.Warning, error + retry);
         }
         var name = feed.IsSubstitute ? $"{feed.CameraName} (“{chosen}” is not connected)" : feed.CameraName ?? chosen;
         if (feed.BlurError is { } blurError)
             return Status(source, SourceState.Warning,
-                $"{name} · not shown, because background blur can't run: {blurError}. Switch Blur off to show the camera without it.");
+                $"{name} is not shown, because the background can't be blurred: {blurError}. Switch Blur off to show the camera without it.");
         var fps = feed.MeasureFps();
         var (width, height) = feed.Frames.Size;
-        if (feed.Frames.Sequence == 0) return Status(source, SourceState.Live, $"{name} · starting…");
-        return Status(source, SourceState.Live, $"{name} · {width}x{height}{(fps >= 1 ? $" · {fps:0} fps" : "")}{(feed.Blur ? " · background blurred" : "")}") with
+        if (feed.Frames.Sequence == 0) return Status(source, SourceState.Live, $"{name} is starting…");
+        return Status(source, SourceState.Live, $"{name}, {width}x{height}{(fps >= 1 ? $", {fps:0} pictures a second" : "")}{(feed.Blur ? ", background blurred" : "")}") with
         {
             CapturedWidth = width, CapturedHeight = height,
         };
@@ -1187,6 +1189,7 @@ public sealed class StudioController : IAsyncDisposable
             // Keep the scene slot so "Set up studio" can recreate it; just forget the window.
             source.Match = new WindowMatchRule();
             if (sourceId == StudioDefaults.Share) (_shared, SharedState) = (null, null);
+            _splitPins.Remove(sourceId);
         }
         else
         {
@@ -1343,8 +1346,8 @@ public sealed class StudioController : IAsyncDisposable
         var available = connected.Count == 0 ? "no camera is connected" : "connected: " + string.Join(", ", connected);
         var name = selected?.Name ?? CameraNameFromId(current);
         return Status(source, SourceState.Missing, name.Length == 0
-            ? $"No camera selected — choose one in Sources ({available})"
-            : $"“{name}” is not connected — choose another camera in Sources ({available})");
+            ? $"No camera chosen yet. Choose one in Sources, Manage ({available})."
+            : $"“{name}” is not connected. Choose another camera in Sources, Manage ({available}).");
     }
 
     /// <summary>
@@ -1358,7 +1361,7 @@ public sealed class StudioController : IAsyncDisposable
         if (!showing)
         {
             _cameraNoPicture.Remove(source.ObsName);
-            return Status(source, SourceState.Live, $"{deviceName} · off until a live scene shows it");
+            return Status(source, SourceState.Live, $"{deviceName}, off until a live scene shows it");
         }
 
         // The source size is the same in every scene; any scene item of the camera reports it.
@@ -1368,8 +1371,8 @@ public sealed class StudioController : IAsyncDisposable
         if (info is { SourceWidth: > 0, SourceHeight: > 0 })
         {
             _cameraNoPicture.Remove(source.ObsName);
-            var blur = source.BackgroundBlur ? " · background blurred" : "";
-            return Status(source, SourceState.Live, $"{deviceName} · {info.SourceWidth:0}x{info.SourceHeight:0}{blur}") with
+            var blur = source.BackgroundBlur ? ", background blurred" : "";
+            return Status(source, SourceState.Live, $"{deviceName}, {info.SourceWidth:0}x{info.SourceHeight:0}{blur}") with
             {
                 CapturedWidth = (int)info.SourceWidth, CapturedHeight = (int)info.SourceHeight,
             };
@@ -1379,7 +1382,7 @@ public sealed class StudioController : IAsyncDisposable
         if (!_cameraNoPicture.TryGetValue(source.ObsName, out var state))
             _cameraNoPicture[source.ObsName] = state = (now, now);
         if (now - state.Since < CameraStartGrace)
-            return Status(source, SourceState.Live, $"{deviceName} · starting…");
+            return Status(source, SourceState.Live, $"{deviceName} is starting…");
 
         if (now - state.LastRetry >= CameraRetryInterval)
         {
@@ -1388,8 +1391,8 @@ public sealed class StudioController : IAsyncDisposable
             _cameraNoPicture[source.ObsName] = (state.Since, now);
         }
         return Status(source, SourceState.Warning,
-            $"{deviceName} gives no picture — another app is probably using it (Windows Camera, Meet, WhatsApp…). " +
-            "Close it there; Teaching Studio retries every 10 s.");
+            $"{deviceName} gives no picture. Another app is probably using it (Windows Camera, Meet, WhatsApp…). " +
+            "Close it there; Teaching Studio tries again every 10 seconds.");
     }
 
     private SourceDefinition CameraSource(string sourceId)
@@ -1464,7 +1467,7 @@ public sealed class StudioController : IAsyncDisposable
     public async Task<string> SnapProjectorAsync()
     {
         var projector = FindProjectorWindows().FirstOrDefault()
-                        ?? throw new InvalidOperationException("No OBS program projector is open. Use Open student output first.");
+                        ?? throw new InvalidOperationException("No OBS program projector is open. Use Open students' view first.");
         return await SizeProjectorAsync(projector);
     }
 
@@ -1491,8 +1494,8 @@ public sealed class StudioController : IAsyncDisposable
         var where = monitor is null ? "" : $" on {monitor.Name}";
         var fits = w == Config.Canvas.Width && h == Config.Canvas.Height
             ? ""
-            : $" (not {Config.Canvas.Width}x{Config.Canvas.Height}: the screen is too small for it — choose a larger screen in the setup guide)";
-        return $"Student output window \"{title}\" is {w}x{h}{where}{fits}. In Google Meet choose Present now → A window → this window.";
+            : $" (not {Config.Canvas.Width}x{Config.Canvas.Height}: the screen is too small for it; choose a larger one in the setup guide)";
+        return $"The students' view is open at {w}x{h}{where}{fits}. In Meet choose Present now, A window, then “{title}”.";
     }
 
     public IReadOnlyList<WindowInfo> FindProjectorWindows() =>

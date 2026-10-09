@@ -19,7 +19,7 @@
                     <Image Source="pack://application:,,,/TeachingStudioSetup;component/Assets/logo.png" Width="44" Height="44"
                            RenderOptions.BitmapScalingMode="HighQuality" />
                     <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="TEACHING STUDIO" FontSize="12" FontWeight="SemiBold" />
+                        <TextBlock Text="Teaching Studio" FontSize="14" FontWeight="SemiBold" />
                         <TextBlock Text="{Binding ModeTitle}" FontSize="12" Foreground="{StaticResource MutedBrush}" />
                     </StackPanel>
                 </StackPanel>
@@ -82,7 +82,7 @@
                     </Border>
                     <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding ShowWhatsNew, Converter={StaticResource BoolToVisibility}}">
                         <StackPanel>
-                            <TextBlock Text="NEW IN THIS VERSION" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8" />
+                            <TextBlock Text="New in this version" FontWeight="SemiBold" Margin="0,0,0,8" />
                             <ItemsControl ItemsSource="{Binding WhatsNew}" Focusable="False">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
@@ -112,7 +112,7 @@
                     <CheckBox Content="Add Teaching Studio to the Start menu" IsChecked="{Binding StartMenu}" />
                     <CheckBox Content="Add a shortcut to the desktop" IsChecked="{Binding Desktop}" Margin="0,4,0,0" />
                     <TextBlock Style="{StaticResource MutedBody}" Margin="0,18,0,0"
-                               Text="Teaching Studio also appears in Settings → Apps → Installed apps, where you can remove it again." />
+                               Text="To remove it again, open Windows Settings, Apps, Installed apps." />
                 </StackPanel>
 
                 <!-- Working -->
