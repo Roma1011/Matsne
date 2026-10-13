@@ -32,6 +32,11 @@ public static class Program
     public static int Main(string[] args)
     {
         Console.OutputEncoding = System.Text.Encoding.UTF8;
+        if (args is ["--pictures", var folder, var theme, ..])
+        {
+            Pictures.Run(folder, Enum.Parse<TeachingStudio.Core.Studio.PanelTheme>(theme, ignoreCase: true), args.ElementAtOrDefault(3));
+            return 0;
+        }
         var filter = args.FirstOrDefault() ?? "";
         var tests = Assembly.GetExecutingAssembly().GetTypes()
             .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static))
