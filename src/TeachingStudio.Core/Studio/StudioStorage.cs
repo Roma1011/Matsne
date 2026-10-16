@@ -5,15 +5,44 @@ using TeachingStudio.Core.Obs;
 
 namespace TeachingStudio.Core.Studio;
 
-/// <summary>Loads and saves the studio layout (%APPDATA%\TeachingStudio\studio.json).</summary>
+/// <summary>Loads and saves the studio layout (%APPDATA%\ShowBright\studio.json).</summary>
 public sealed class StudioConfigStore
 {
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
     public StudioConfigStore(string? folder = null)
     {
-        Folder = folder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TeachingStudio");
+        Folder = folder ?? DefaultFolder(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData));
         Directory.CreateDirectory(Folder);
+    }
+
+    /// <summary>
+    /// The settings folder in <paramref name="appData"/>. The program was called Teaching Studio until version 2.0:
+    /// its settings are copied over the first time, and the old folder stays as it is. When they can't be copied, the
+    /// old folder goes on being used, so nobody starts with an empty studio.
+    /// </summary>
+    internal static string DefaultFolder(string appData)
+    {
+        var folder = Path.Combine(appData, "ShowBright");
+        var old = Path.Combine(appData, "TeachingStudio");
+        if (File.Exists(Path.Combine(folder, "studio.json")) || !File.Exists(Path.Combine(old, "studio.json"))) return folder;
+        try
+        {
+            // studio.json comes last: a copy that was interrupted before it is made again the next time.
+            foreach (var file in Directory.EnumerateFiles(old, "*", SearchOption.AllDirectories)
+                         .Where(f => !Path.GetRelativePath(old, f).StartsWith("logs" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                         .OrderBy(f => Path.GetFileName(f).Equals("studio.json", StringComparison.OrdinalIgnoreCase)))
+            {
+                var target = Path.Combine(folder, Path.GetRelativePath(old, file));
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Copy(file, target, overwrite: true);
+            }
+            return folder;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return old;
+        }
     }
 
     public string Folder { get; }
@@ -32,7 +61,7 @@ public sealed class StudioConfigStore
         {
             var config = JsonSerializer.Deserialize<StudioConfig>(File.ReadAllText(ConfigPath), Options) ?? StudioDefaults.Create();
             var loadedVersion = config.Version;
-            // Made by a newer Teaching Studio: what this one does not know is lost when it saves, so the file is kept.
+            // Made by a newer ShowBright: what this one does not know is lost when it saves, so the file is kept.
             if (loadedVersion > StudioDefaults.CurrentVersion) File.Copy(ConfigPath, ConfigPath + $".v{loadedVersion}.bak", overwrite: true);
             if (StudioDefaults.Upgrade(config))
             {
@@ -105,7 +134,7 @@ public sealed class SecretStore(string folder)
         var stored = LoadPassword();
         if (!string.IsNullOrEmpty(stored))
         {
-            source = "saved in Teaching Studio";
+            source = "saved in ShowBright";
             return stored;
         }
 
@@ -144,7 +173,7 @@ public sealed class SecretStore(string folder)
         try
         {
             var ok = protect
-                ? CryptProtectData(ref input, "Teaching Studio", ref entropy, IntPtr.Zero, IntPtr.Zero, CryptProtectUiForbidden, out var output)
+                ? CryptProtectData(ref input, "ShowBright", ref entropy, IntPtr.Zero, IntPtr.Zero, CryptProtectUiForbidden, out var output)
                 : CryptUnprotectData(ref input, IntPtr.Zero, ref entropy, IntPtr.Zero, IntPtr.Zero, CryptProtectUiForbidden, out output);
             if (!ok) throw new InvalidOperationException("Windows could not encrypt or decrypt the saved password.");
             try
