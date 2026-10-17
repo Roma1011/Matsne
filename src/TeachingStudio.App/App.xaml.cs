@@ -61,7 +61,7 @@ public partial class App : Application
         {
             _log?.Write(ex, "Start");
             MessageBox.Show(
-                $"Teaching Studio could not start.\n\n{ex.Message}\n\n" +
+                $"ShowBright could not start.\n\n{ex.Message}\n\n" +
                 (_log is null ? "" : $"What happened is written in {_log.FileOf(DateTime.Now)}."),
                 AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
@@ -85,7 +85,7 @@ public partial class App : Application
         };
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
         {
-            if (args.ExceptionObject is Exception ex) _log?.Write(ex, "Teaching Studio ends because of an error");
+            if (args.ExceptionObject is Exception ex) _log?.Write(ex, "ShowBright ends because of an error");
         };
         TaskScheduler.UnobservedTaskException += (_, args) =>
         {

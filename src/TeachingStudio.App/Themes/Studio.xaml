@@ -9,14 +9,14 @@
 
     <!-- The colours are in Dark.xaml and Light.xaml and change while the panel is open, so they are DynamicResource here. -->
 
-    <BitmapImage x:Key="Logo" UriSource="pack://application:,,,/TeachingStudio;component/Assets/logo.png" />
+    <BitmapImage x:Key="Logo" UriSource="pack://application:,,,/ShowBright;component/Assets/logo.png" />
 
     <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets, Segoe UI Symbol</FontFamily>
     <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
     <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Segoe UI</FontFamily>
 
     <Style x:Key="StudioWindow" TargetType="Window">
-        <Setter Property="Icon" Value="pack://application:,,,/TeachingStudio;component/Assets/TeachingStudio.ico" />
+        <Setter Property="Icon" Value="pack://application:,,,/ShowBright;component/Assets/ShowBright.ico" />
         <Setter Property="Background" Value="{DynamicResource BgBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
         <Setter Property="FontFamily" Value="{StaticResource UiFont}" />

@@ -9,7 +9,7 @@ using TeachingStudio.Core.Studio;
 namespace TeachingStudio.App.ViewModels;
 
 /// <summary>
-/// The Drawing card under the scenes: pen on/off, tool, colour, size, undo/redo and clear for Teaching Studio's own
+/// The Drawing card under the scenes: pen on/off, tool, colour, size, undo/redo and clear for ShowBright's own
 /// drawing layer (<see cref="InkOverlayWindow"/>). Colour, size and pen or highlighter are remembered in studio.json.
 /// <para>
 /// One thing is on at a time. Draw is for drawing freehand: it always starts with the pen (or the highlighter, when

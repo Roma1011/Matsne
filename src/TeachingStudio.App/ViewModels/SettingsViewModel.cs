@@ -38,7 +38,7 @@ public sealed class SettingsViewModel : ObservableObject
         foreach (var key in ToolKeys) Hotkeys.Add(new HotkeyBindingViewModel(key.Key, key.Name, key.Get(c) ?? "") { Heading = key.Heading });
         Hotkeys[0].Heading = "What students see";
         RecordFolder = c.Recording.Folder;
-        RecordFolderHint = $"Leave it empty for {new RecordingSettings().FolderOrDefault}. If Windows Security does not let Teaching Studio write there, " +
+        RecordFolderHint = $"Leave it empty for {new RecordingSettings().FolderOrDefault}. If Windows Security does not let ShowBright write there, " +
                            $"files go to {RecordingSettings.FallbackFolder}.";
         RecordMicrophone = c.Recording.RecordMicrophone;
         SaveChapters = c.Recording.SaveChapters;
@@ -146,6 +146,7 @@ public sealed class SettingsViewModel : ObservableObject
     public string Copyright => AppInfo.Copyright;
     public IReadOnlyList<string> News { get; } =
     [
+        "A new name and a new logo: Teaching Studio is now ShowBright.",
         "Lessons with a plan: parts with their minutes, the picture that belongs to each, and your notes.",
         "Exercise timer, message, link with a QR code, and a picked student, right over the students' picture.",
         "Snapshots, chapters for recordings, and a summary page to send to the students.",
@@ -161,7 +162,7 @@ public sealed class SettingsViewModel : ObservableObject
 
     private async Task SaveReportAsync()
     {
-        var path = OutputFiles.New(_studio.Config.Recording.FolderOrDefault, $"Teaching Studio report {DateTime.Now:yyyy-MM-dd HH-mm}", ".zip", _main.Log);
+        var path = OutputFiles.New(_studio.Config.Recording.FolderOrDefault, $"ShowBright report {DateTime.Now:yyyy-MM-dd HH-mm}", ".zip", _main.Log);
         await Task.Run(() => _main.LogFile!.SaveReport(path, _studio.Store, $"{AppInfo.Name} {AppInfo.Version}"));
         ReportText = $"Saved as {path}";
         _main.ShowInFolder(path);
@@ -169,7 +170,7 @@ public sealed class SettingsViewModel : ObservableObject
 
     // ------------------------------------------------------------------ the other pages
 
-    /// <summary>Teaching Studio builds the students' picture itself (otherwise OBS does).</summary>
+    /// <summary>ShowBright builds the students' picture itself (otherwise OBS does).</summary>
     public bool UseBuiltInEngine { get; set; }
     public bool UseObsEngine
     {
@@ -225,8 +226,8 @@ public sealed class SettingsViewModel : ObservableObject
         PasswordStatus = string.IsNullOrEmpty(password)
             ? "There is no password: OBS works without one, or its WebSocket server was never set up."
             : stored
-                ? "The password is saved in Teaching Studio, encrypted for your Windows account only. It is never shown."
-                : "The password is read from OBS's own settings when connecting. Teaching Studio does not copy or show it.";
+                ? "The password is saved in ShowBright, encrypted for your Windows account only. It is never shown."
+                : "The password is read from OBS's own settings when connecting. ShowBright does not copy or show it.";
     }
 
     private void UseObsPassword()
@@ -350,7 +351,7 @@ public sealed class HotkeyBindingViewModel : ObservableObject
         {
             var g = HotkeyGesture.Parse(Gesture);
             Warning = g.CollidesWithAppShortcuts
-                ? $"While Teaching Studio runs, {g} no longer reaches any other app: in PowerPoint F5 starts the slide show, in editors the program. Add Ctrl+Alt."
+                ? $"While ShowBright runs, {g} no longer reaches any other app: in PowerPoint F5 starts the slide show, in editors the program. Add Ctrl+Alt."
                 : null;
         }
         catch (FormatException ex)

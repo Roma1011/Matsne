@@ -5,7 +5,7 @@ namespace TeachingStudio.App.Services;
 /// <summary>Name and version of the program, from the build.</summary>
 public static class AppInfo
 {
-    public const string Name = "Teaching Studio";
+    public const string Name = "ShowBright";
 
     /// <summary>"2.0.0", or "2.0.0-beta" of a test version.</summary>
     public static string Version { get; } =

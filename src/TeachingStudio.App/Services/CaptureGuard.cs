@@ -5,7 +5,7 @@ using TeachingStudio.Core.Windowing;
 namespace TeachingStudio.App.Services;
 
 /// <summary>
-/// Keeps Teaching Studio's own windows out of every screen capture (OBS, Google Meet, screenshots),
+/// Keeps ShowBright's own windows out of every screen capture (OBS, Google Meet, screenshots),
 /// so a wrongly shared screen can never show the control panel. Windows 10 2004+ (WDA_EXCLUDEFROMCAPTURE).
 /// </summary>
 public static class CaptureGuard

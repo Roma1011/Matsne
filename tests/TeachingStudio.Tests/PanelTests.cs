@@ -279,7 +279,7 @@ public static class PanelTests
         {
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             foreach (var name in new[] { "Dark", "Studio" })
-                app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri($"pack://application:,,,/TeachingStudio;component/Themes/{name}.xaml") });
+                app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri($"pack://application:,,,/ShowBright;component/Themes/{name}.xaml") });
         }
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
         var frame = new DispatcherFrame();

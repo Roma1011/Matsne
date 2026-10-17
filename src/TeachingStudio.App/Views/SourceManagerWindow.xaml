@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:TeachingStudio.App.ViewModels"
         mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:SourceManagerViewModel}"
-        Title="Teaching Studio: Sources" Width="1280" Height="860" MinWidth="1000" MinHeight="640"
+        Title="ShowBright: Sources" Width="1280" Height="860" MinWidth="1000" MinHeight="640"
         WindowStartupLocation="CenterOwner" Style="{StaticResource StudioWindow}">
 
     <Window.Resources>
@@ -132,7 +132,7 @@
                                         <TextBlock Text="Window to follow" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" />
                                     </DockPanel>
                                     <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="0,4,0,8"
-                                               Text="These are the open program windows. Teaching Studio, OBS, video calls and the desktop are never offered." />
+                                               Text="These are the open program windows. ShowBright, OBS, video calls and the desktop are never offered." />
                                     <ListBox ItemsSource="{Binding Windows}" AutomationProperties.Name="Open windows" SelectedItem="{Binding SelectedWindow}" ItemTemplate="{StaticResource WindowRow}" ItemContainerStyle="{StaticResource StretchItem}"
                                              Height="210" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
                                     <TextBlock Text="{Binding WindowHint}" Foreground="{DynamicResource WarnBrush}" TextWrapping="Wrap" Margin="0,8,0,0"

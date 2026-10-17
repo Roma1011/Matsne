@@ -33,15 +33,15 @@ public static class StudioDefaults
     /// Version 2 added the LiveDraw annotation layer; version 3 added VSCodium to the code editors; version 4 added a
     /// camera corner, switched on and off per scene, to every scene that has no camera of its own; version 5 moved
     /// that corner up to the top right, and mirrors the camera; version 6 replaced
-    /// LiveDraw with Teaching Studio's own pen; version 7 added the setup guide, which studios made before it skip;
+    /// LiveDraw with ShowBright's own pen; version 7 added the setup guide, which studios made before it skip;
     /// version 8 added the built-in engine, which builds the students' picture without OBS; version 9 removed the
     /// separate Presentation + Camera scene, which the camera switch of Presentation replaces;
     /// version 10 follows the panel, which no longer switches Live Coding's layout; version 11 added the teaching
     /// tools (zoom, spotlight, whiteboard, break) and their hotkeys; version 12 added Free share; version 13 added the
     /// windows chosen for the two halves of Split Screen; version 14 added lessons, the cards over the picture, the
-    /// compact bar and the hotkeys of these.
+    /// compact bar and the hotkeys of these; version 15 follows the program's new name, ShowBright.
     /// </summary>
-    public const int CurrentVersion = 14;
+    public const int CurrentVersion = 15;
 
     /// <summary>Switches the camera corner of the live scene. Ctrl+Alt keeps F8 free for every other app.</summary>
     public const string CameraHotkey = "Ctrl+Alt+F8";
@@ -81,26 +81,29 @@ public static class StudioDefaults
     /// <summary>The compact bar instead of the panel, and back.</summary>
     public const string CompactHotkey = "Ctrl+Alt+Shift+F8";
 
-    /// <summary>Title of Teaching Studio's drawing layer window, which OBS's annotation source captures.</summary>
-    public const string InkWindowTitle = "Teaching Studio Ink";
+    /// <summary>Title of ShowBright's drawing layer window, which OBS's annotation source captures.</summary>
+    public const string InkWindowTitle = "ShowBright Ink";
 
-    private const string InkExecutable = "TeachingStudio.exe";
+    private const string InkExecutable = "ShowBright.exe";
 
-    /// <summary>Follows Teaching Studio's own drawing layer, and no other window of the control panel.</summary>
+    /// <summary>The program's file name until version 2.0, when it was called Teaching Studio.</summary>
+    private const string OldInkExecutable = "TeachingStudio.exe";
+
+    /// <summary>Follows ShowBright's own drawing layer, and no other window of the control panel.</summary>
     public static WindowMatchRule InkWindowMatch() => new()
     {
         Executables = [InkExecutable],
         Patterns = [new WindowPattern { TitlePattern = "^" + System.Text.RegularExpressions.Regex.Escape(InkWindowTitle) + "$" }],
     };
 
-    /// <summary>The drawing layer is Teaching Studio's own pen (not an external app such as LiveDraw).</summary>
+    /// <summary>The drawing layer is ShowBright's own pen (not an external app such as LiveDraw).</summary>
     public static bool IsBuiltInInk(SourceDefinition source) =>
         source.Adapter == SourceAdapter.ScreenOverlay &&
         source.Match.Executables.Any(e => e.Equals(InkExecutable, StringComparison.OrdinalIgnoreCase));
 
     private const string LiveDrawDescription = "LiveDraw ink, layered over the slides, editor and other windows exactly where you draw on screen.";
     private const string InkDescription =
-        "Ink from Teaching Studio's pen, layered over the slides, editor and other windows exactly where you draw on screen.";
+        "Ink from ShowBright's pen, layered over the slides, editor and other windows exactly where you draw on screen.";
 
     /// <summary>
     /// Top right. Where Live Coding shows its slide thumbnail there, the corner moves down below it
@@ -264,7 +267,7 @@ public static class StudioDefaults
     {
         Id = id, ObsName = id == SplitLeft ? "Split Screen · left window" : "Split Screen · right window",
         Fallback = WindowFallback.ExactTitleOnly,
-        Description = $"The window you chose for the {(id == SplitLeft ? "left" : "right")} half of Split Screen. Teaching Studio forgets it when the window closes.",
+        Description = $"The window you chose for the {(id == SplitLeft ? "left" : "right")} half of Split Screen. ShowBright forgets it when the window closes.",
     };
 
     /// <summary>
@@ -326,7 +329,7 @@ public static class StudioDefaults
     private static SourceDefinition ShareSource() => new()
     {
         Id = Share, ObsName = "Shared Window", Fallback = WindowFallback.ExactTitleOnly,
-        Description = "The window you chose with Free share on the main window. Teaching Studio forgets it when the window closes.",
+        Description = "The window you chose with Free share on the main window. ShowBright forgets it when the window closes.",
     };
 
     /// <summary>No hotkey by default; with one, it opens the list of windows from any program.</summary>
@@ -336,7 +339,7 @@ public static class StudioDefaults
     private static SceneItemDefinition Item(string sourceId) => new() { SourceId = sourceId, Box = Full };
 
     /// <summary>
-    /// The drawing layer. Exact title only: OBS must never fall back to another Teaching Studio window (the control
+    /// The drawing layer. Exact title only: OBS must never fall back to another ShowBright window (the control
     /// panel is hidden from capture and would show black).
     /// </summary>
     private static SourceDefinition AnnotationSource() => new()
@@ -418,7 +421,7 @@ public static class StudioDefaults
             ink.Match.Executables.Count > 0 &&
             ink.Match.Executables.All(e => e.Equals("LiveDraw.exe", StringComparison.OrdinalIgnoreCase)))
         {
-            // The pen is built in now: the layer follows Teaching Studio's ink window instead of LiveDraw (also when a
+            // The pen is built in now: the layer follows ShowBright's ink window instead of LiveDraw (also when a
             // LiveDraw window was picked in Sources). The OBS input keeps its name, so the scenes stay as they are.
             // A layer the user pointed at another drawing app is left alone.
             ink.Match = InkWindowMatch();
@@ -429,7 +432,7 @@ public static class StudioDefaults
         if (config.Version < 7) config.SetupCompleted = true;
         if (config.Version < 8)
         {
-            // The students' picture is built by Teaching Studio itself from now on; OBS stays one click away in
+            // The students' picture is built by ShowBright itself from now on; OBS stays one click away in
             // Settings, with its scene collection untouched. The scene that was live in OBS is not known here, so
             // the built-in engine starts with the first scene.
             config.Engine = OutputEngine.BuiltIn;
@@ -447,6 +450,14 @@ public static class StudioDefaults
             if (config.Tools.StudentLanguage.Length == 0)
                 config.Tools.StudentLanguage = (StudentTexts.All.FirstOrDefault(t => t.BreakTitle == config.Tools.BreakTitle.Trim()) ?? StudentTexts.Detect()).Code;
             DropTakenHotkeys(config);
+        }
+        if (config.Version < 15)
+        {
+            // Teaching Studio became ShowBright: the program's file and its drawing layer have new names. The names of
+            // the OBS profile and scene collection stay as they were saved, so a studio already made in OBS goes on working.
+            if (config.FindSource(Annotations) is { Adapter: SourceAdapter.ScreenOverlay } pen &&
+                pen.Match.Executables.Any(e => e.Equals(OldInkExecutable, StringComparison.OrdinalIgnoreCase)))
+                pen.Match = InkWindowMatch();
             // The descriptions of the sources that come with the studio are the program's own words; nobody can edit them.
             var fresh = Create();
             foreach (var source in config.Sources)

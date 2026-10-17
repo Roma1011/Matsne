@@ -9,7 +9,7 @@ public sealed record MicrophoneInfo(string Name, string Id, bool IsDefault);
 
 /// <summary>
 /// Records one window to an MP4 file: H.264 video at a fixed size and frame rate, and the microphone as AAC.
-/// Teaching Studio records the students' view, so the file holds exactly what students saw: never the desktop,
+/// ShowBright records the students' view, so the file holds exactly what students saw: never the desktop,
 /// other windows or notifications. The window is captured with Windows Graphics Capture, also while other windows
 /// cover it; a picture of another size is fitted in with black bars.
 /// <para>
@@ -272,7 +272,7 @@ public sealed unsafe class LectureRecorder : IDisposable
             MF.SetGuid(attributes, MF.ContainerType, MF.ContainerMpeg4);
             var hr = MF.MFCreateSinkWriterFromURL(Path, 0, attributes, out _writer);
             if (hr is unchecked((int)0x80070002) or unchecked((int)0x80070003) or unchecked((int)0x80070005))
-                throw new InvalidOperationException($"Windows did not let Teaching Studio create {Path} (0x{hr:X8}). " +
+                throw new InvalidOperationException($"Windows did not let ShowBright create {Path} (0x{hr:X8}). " +
                     "Controlled folder access in Windows Security may protect that folder; choose another one in Settings → Recording.");
             Com.Check(hr, "Creating the recording file");
         }

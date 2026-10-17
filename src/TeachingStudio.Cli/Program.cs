@@ -1,7 +1,7 @@
 using TeachingStudio.Core.Obs;
 using TeachingStudio.Core.Studio;
 
-// Teaching Studio command line: the same engine as the control panel, for setup, diagnostics and
+// ShowBright command line: the same engine as the control panel, for setup, diagnostics and
 // automation (Stream Deck, scripts). Run without arguments for help.
 
 Console.OutputEncoding = System.Text.Encoding.UTF8;
@@ -42,7 +42,7 @@ try
     // itself, and switching OBS's scenes from here would change nothing students see.
     if (studio.Config.Engine == OutputEngine.BuiltIn)
     {
-        Console.Error.WriteLine($"“{command}” drives OBS, but Teaching Studio builds the students' picture itself (built-in engine). " +
+        Console.Error.WriteLine($"“{command}” drives OBS, but ShowBright builds the students' picture itself (built-in engine). " +
                                 "Use the control panel and its hotkeys, or switch to OBS in Settings → What builds the students' picture.");
         return 2;
     }
@@ -126,7 +126,7 @@ try
             }
             var key = args[1].Equals("live", StringComparison.OrdinalIgnoreCase)
                 ? studio.Config.Scenes.FirstOrDefault(s => s.ObsName == studio.CurrentProgramScene)?.Key
-                  ?? throw new InvalidOperationException("No Teaching Studio scene is live.")
+                  ?? throw new InvalidOperationException("No ShowBright scene is live.")
                 : args[1];
             Console.WriteLine(Arg(2, "on, off or toggle").ToLowerInvariant() switch
             {
@@ -161,7 +161,7 @@ try
             var id = args.Length > 2 ? args[2] : StudioDefaults.Camera;
             await studio.SetSourceMirrorAsync(id, mirror);
             Console.WriteLine($"{studio.Config.FindSource(id)!.ObsName}: {(mirror ? "mirrored (flipped left-right)" : "not mirrored")}" +
-                              (studio.IsStudioCollectionActive ? "" : " — saved; applied when the Teaching Studio scene collection is active."));
+                              (studio.IsStudioCollectionActive ? "" : " — saved; applied when ShowBright's scene collection is active."));
             break;
         }
 
@@ -226,13 +226,13 @@ static string ReadSecret()
 }
 
 static void PrintHelp() => Console.WriteLine("""
-    Teaching Studio CLI
+    ShowBright CLI
 
     Every command except windows and password drives OBS, so it works only with the OBS engine
     (Settings → What builds the students' picture).
 
       status                 Connection, video settings, scenes and source status
-      setup                  Create/repair the Teaching Studio profile and scene collection (backs up first)
+      setup                  Create/repair ShowBright's profile and scene collection (backs up first)
       sync [--watch]         Bind window sources to their current windows and apply crops
       scene <key|name>       Switch program scene (presentation, coding, database, browser, split, camera, fullscreen)
       layout coding "<name>" Live Coding layout: "Code only" or "Code + slides"

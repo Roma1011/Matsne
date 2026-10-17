@@ -5,7 +5,7 @@ namespace TeachingStudio.Engine;
 /// <summary>
 /// Blurs what is behind the person in a camera picture, on an NVIDIA RTX card, with NVIDIA's Video Effects runtime:
 /// the same component, models and settings as OBS's NVIDIA Background Blur filter. The runtime is installed by the
-/// user from NVIDIA; nothing of it ships with Teaching Studio.
+/// user from NVIDIA; nothing of it ships with ShowBright.
 /// <para>Create, use and dispose it on one thread. Loading the models takes a moment.</para>
 /// </summary>
 public sealed unsafe class BackgroundBlur : IDisposable

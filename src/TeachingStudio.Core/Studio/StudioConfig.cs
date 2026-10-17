@@ -37,9 +37,9 @@ public enum SourceAdapter
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum OutputEngine
 {
-    /// <summary>Teaching Studio itself: captures the windows and the camera and draws the students' view. No OBS needed.</summary>
+    /// <summary>ShowBright itself: captures the windows and the camera and draws the students' view. No OBS needed.</summary>
     BuiltIn,
-    /// <summary>OBS Studio, controlled over its WebSocket: Teaching Studio's scenes live in an OBS scene collection.</summary>
+    /// <summary>OBS Studio, controlled over its WebSocket: ShowBright's scenes live in an OBS scene collection.</summary>
     Obs,
 }
 
@@ -71,7 +71,7 @@ public sealed class CropSettings
     public Crop ToCrop() => new(Left, Top, Right, Bottom);
 }
 
-/// <summary>A source Teaching Studio manages in OBS. The same source can appear in several scenes.</summary>
+/// <summary>A source ShowBright manages in OBS. The same source can appear in several scenes.</summary>
 public sealed class SourceDefinition
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
@@ -179,7 +179,7 @@ public sealed class DemoBrowserSettings
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum InkTool { Pen, Highlighter, Eraser, Rectangle, Ellipse, Line, Arrow, Text }
 
-/// <summary>Colour, size and tool of Teaching Studio's pen, remembered between runs.</summary>
+/// <summary>Colour, size and tool of ShowBright's pen, remembered between runs.</summary>
 public sealed class InkSettings
 {
     public string Color { get; set; } = "#FF3B30";
@@ -194,7 +194,7 @@ public sealed class InkSettings
 /// <summary>Recording the students' view to an MP4 file (built-in engine).</summary>
 public sealed class RecordingSettings
 {
-    /// <summary>Where recordings are saved; empty: Videos\Teaching Studio.</summary>
+    /// <summary>Where recordings are saved; empty: Videos\ShowBright.</summary>
     public string Folder { get; set; } = "";
     /// <summary>The microphone is recorded with the picture.</summary>
     public bool RecordMicrophone { get; set; } = true;
@@ -206,19 +206,30 @@ public sealed class RecordingSettings
     public string? MicrophoneName { get; set; }
 
     /// <summary>
-    /// Where recordings go when Windows does not let Teaching Studio write to the chosen folder: Controlled folder
+    /// Where recordings go when Windows does not let ShowBright write to the chosen folder: Controlled folder
     /// access (Windows Security) protects Videos, Documents, Pictures and the Desktop from apps it does not know.
     /// The user's own folder is not protected.
     /// </summary>
     [JsonIgnore]
     public static string FallbackFolder =>
-        System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Teaching Studio recordings");
+        FolderNamed(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "ShowBright recordings", "Teaching Studio recordings");
 
     /// <summary>The folder recordings are saved in.</summary>
     [JsonIgnore]
     public string FolderOrDefault => string.IsNullOrWhiteSpace(Folder)
-        ? System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Teaching Studio")
+        ? FolderNamed(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "ShowBright", "Teaching Studio")
         : Environment.ExpandEnvironmentVariables(Folder.Trim());
+
+    /// <summary>
+    /// The folder in <paramref name="parent"/>; or the one from when the program was called Teaching Studio, if only
+    /// that one exists: recordings made before and after the new name stay together.
+    /// </summary>
+    internal static string FolderNamed(string parent, string name, string oldName)
+    {
+        var folder = System.IO.Path.Combine(parent, name);
+        var old = System.IO.Path.Combine(parent, oldName);
+        return !System.IO.Directory.Exists(folder) && System.IO.Directory.Exists(old) ? old : folder;
+    }
 }
 
 /// <summary>The panel's colours.</summary>
@@ -281,7 +292,7 @@ public sealed class TeachingToolsSettings
     /// <summary>Lines on the whiteboard to write on.</summary>
     public BoardPattern BoardPattern { get; set; } = BoardPattern.Plain;
     public int BreakMinutes { get; set; } = 10;
-    /// <summary>Language of the words Teaching Studio itself shows students (<see cref="StudentTexts"/>); empty: not chosen yet.</summary>
+    /// <summary>Language of the words ShowBright itself shows students (<see cref="StudentTexts"/>); empty: not chosen yet.</summary>
     public string StudentLanguage { get; set; } = "";
     public string BreakTitle { get; set; } = "შესვენება";
     /// <summary>Under the countdown; {time} is the time the break ends, for example 19:45.</summary>
@@ -297,7 +308,7 @@ public enum BoardPattern { Plain, Grid, Dots, Lines }
 public sealed class StudioConfig
 {
     public int Version { get; set; } = StudioDefaults.CurrentVersion;
-    /// <summary>What builds the students' picture: Teaching Studio itself (no OBS needed), or OBS Studio.</summary>
+    /// <summary>What builds the students' picture: ShowBright itself (no OBS needed), or OBS Studio.</summary>
     public OutputEngine Engine { get; set; } = OutputEngine.BuiltIn;
     /// <summary>Key of the scene the built-in engine has on air, so it comes back after a restart (OBS keeps its own).</summary>
     public string? LiveScene { get; set; }
@@ -309,8 +320,8 @@ public sealed class StudioConfig
     /// </summary>
     public string? OutputMonitor { get; set; }
     public ObsConnectionSettings Connection { get; set; } = new();
-    public string ProfileName { get; set; } = "Teaching Studio";
-    public string SceneCollectionName { get; set; } = "Teaching Studio";
+    public string ProfileName { get; set; } = "ShowBright";
+    public string SceneCollectionName { get; set; } = "ShowBright";
     public CanvasSettings Canvas { get; set; } = new();
     public bool PreviewEnabled { get; set; } = true;
     public int PreviewIntervalMs { get; set; } = 1000;
@@ -354,7 +365,7 @@ public sealed class StudioConfig
     public List<SourceDefinition> Sources { get; set; } = [];
     public List<SceneDefinition> Scenes { get; set; } = [];
 
-    /// <summary>The words Teaching Studio itself shows students.</summary>
+    /// <summary>The words ShowBright itself shows students.</summary>
     [JsonIgnore]
     public StudentTexts StudentTexts => Tools.StudentLanguage.Length == 0 ? StudentTexts.Detect() : StudentTexts.For(Tools.StudentLanguage);
 

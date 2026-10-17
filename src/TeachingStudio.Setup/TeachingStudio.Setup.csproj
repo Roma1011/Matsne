@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    TeachingStudioSetup.exe: the installer wizard. build-setup.ps1 publishes the app and the command line, zips them
+    ShowBrightSetup.exe: the installer wizard. build-setup.ps1 publishes the app and the command line, zips them
     and passes the zip as PayloadZip, which is embedded here as "payload.zip". Built without it (a plain solution
     build), Setup opens but has nothing to install.
   -->
@@ -8,18 +8,18 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
-    <AssemblyName>TeachingStudioSetup</AssemblyName>
+    <AssemblyName>ShowBrightSetup</AssemblyName>
     <RootNamespace>TeachingStudio.Setup</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>..\TeachingStudio.App\Assets\TeachingStudio.ico</ApplicationIcon>
-    <Product>Teaching Studio Setup</Product>
+    <ApplicationIcon>..\TeachingStudio.App\Assets\ShowBright.ico</ApplicationIcon>
+    <Product>ShowBright Setup</Product>
     <DebugType>embedded</DebugType>
     <!-- WPF Fluent theme (ThemeMode) is marked experimental; we opt in deliberately, as the app does. -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <Resource Include="..\TeachingStudio.App\Assets\logo.png" Link="Assets\logo.png" />
-    <Resource Include="..\TeachingStudio.App\Assets\TeachingStudio.ico" Link="Assets\TeachingStudio.ico" />
+    <Resource Include="..\TeachingStudio.App\Assets\ShowBright.ico" Link="Assets\ShowBright.ico" />
     <Page Include="..\TeachingStudio.App\Themes\Dark.xaml" Link="Themes\Dark.xaml" />
   </ItemGroup>
   <ItemGroup Condition="'$(PayloadZip)' != ''">

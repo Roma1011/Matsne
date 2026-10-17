@@ -2,6 +2,7 @@ using System.IO;
 using System.Text.Json;
 using TeachingStudio.Core.Lessons;
 using TeachingStudio.Core.Studio;
+using TeachingStudio.Core.Windowing;
 
 namespace TeachingStudio.Tests;
 
@@ -31,6 +32,61 @@ public static class SettingsTests
         Check.Equal(PanelTheme.Light, again.Panel.Theme);
         foreach (var item in again.Scenes.SelectMany(s => s.Items))
             Check.That(again.FindSource(item.SourceId) is not null, $"scene item without a source: {item.SourceId}");
+    }
+
+    [Test]
+    public static void ThePenOfTeachingStudioIsThePenOfShowBright()
+    {
+        var store = new StudioConfigStore(Folder());
+        var old = StudioDefaults.Create();
+        old.Version = 14;
+        old.ProfileName = old.SceneCollectionName = "Teaching Studio";
+        old.FindSource(StudioDefaults.Annotations)!.Match = new WindowMatchRule
+        {
+            Executables = ["TeachingStudio.exe"],
+            Patterns = [new WindowPattern { TitlePattern = "^Teaching\\ Studio\\ Ink$" }],
+        };
+        File.WriteAllText(store.ConfigPath, JsonSerializer.Serialize(old));
+        var now = store.LoadOrCreate();
+        var pen = now.FindSource(StudioDefaults.Annotations)!;
+        Check.That(StudioDefaults.IsBuiltInInk(pen), "the pen is no longer known as the program's own");
+        Check.That(!JsonSerializer.Serialize(pen).Contains("Teaching", StringComparison.Ordinal), "the pen still has the old name");
+        Check.Equal("Teaching Studio", now.SceneCollectionName); // the scenes already made in OBS go on being used
+        Check.That(File.Exists(store.ConfigPath + ".v14.bak"), "no copy of the old settings");
+    }
+
+    [Test]
+    public static void ShowBrightTakesOverTheSettingsOfTeachingStudioOnce()
+    {
+        var appData = Folder();
+        var old = Path.Combine(appData, "TeachingStudio");
+        Directory.CreateDirectory(Path.Combine(old, "logs"));
+        File.WriteAllText(Path.Combine(old, "studio.json"), "old");
+        File.WriteAllText(Path.Combine(old, "obs-websocket.secret"), "secret");
+        File.WriteAllText(Path.Combine(old, "logs", "log.txt"), "log");
+
+        var folder = StudioConfigStore.DefaultFolder(appData);
+        Check.Equal(Path.Combine(appData, "ShowBright"), folder);
+        Check.Equal("old", File.ReadAllText(Path.Combine(folder, "studio.json")));
+        Check.That(File.Exists(Path.Combine(folder, "obs-websocket.secret")), "the saved password was left behind");
+        Check.That(!Directory.Exists(Path.Combine(folder, "logs")), "old logs were copied");
+        Check.That(File.Exists(Path.Combine(old, "studio.json")), "the old settings are gone");
+
+        File.WriteAllText(Path.Combine(folder, "studio.json"), "new");
+        StudioConfigStore.DefaultFolder(appData);
+        Check.Equal("new", File.ReadAllText(Path.Combine(folder, "studio.json")));
+        Check.Equal(Path.Combine(appData, "none", "ShowBright"), StudioConfigStore.DefaultFolder(Path.Combine(appData, "none")));
+    }
+
+    [Test]
+    public static void RecordingsStayInOneFolder()
+    {
+        var videos = Folder();
+        Check.Equal(Path.Combine(videos, "ShowBright"), RecordingSettings.FolderNamed(videos, "ShowBright", "Teaching Studio"));
+        Directory.CreateDirectory(Path.Combine(videos, "Teaching Studio"));
+        Check.Equal(Path.Combine(videos, "Teaching Studio"), RecordingSettings.FolderNamed(videos, "ShowBright", "Teaching Studio"));
+        Directory.CreateDirectory(Path.Combine(videos, "ShowBright"));
+        Check.Equal(Path.Combine(videos, "ShowBright"), RecordingSettings.FolderNamed(videos, "ShowBright", "Teaching Studio"));
     }
 
     [Test]
@@ -113,7 +169,7 @@ public static class SettingsTests
         log.Write("Info", "line one\nline two");
         Check.That(File.ReadAllText(log.FileOf(DateTime.Now)).Contains("line one | line two"), "the log is missing");
         var zip = Path.Combine(store.Folder, "report.zip");
-        log.SaveReport(zip, store, "Teaching Studio 2");
+        log.SaveReport(zip, store, "ShowBright 2");
         using var archive = System.IO.Compression.ZipFile.OpenRead(zip);
         Check.Sequence(["about.txt", $"logs/{DateTime.Now:yyyy-MM-dd}.log", "studio.json"], archive.Entries.Select(e => e.FullName).Order());
         foreach (var entry in archive.Entries)

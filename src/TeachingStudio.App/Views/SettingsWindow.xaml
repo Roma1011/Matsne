@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:TeachingStudio.App.ViewModels"
         mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:SettingsViewModel}"
-        Title="Teaching Studio: Settings" Width="980" Height="760" MinWidth="820" MinHeight="520"
+        Title="ShowBright: Settings" Width="980" Height="760" MinWidth="820" MinHeight="520"
         WindowStartupLocation="CenterOwner" Style="{StaticResource StudioWindow}">
 
     <Window.Resources>
@@ -79,7 +79,7 @@
                             <RadioButton GroupName="Theme" Content="Same as Windows" IsChecked="{Binding IsWindows}" Margin="20,0,0,0" />
                         </StackPanel>
                         <TextBlock Text="Privacy" Style="{StaticResource Group}" />
-                        <CheckBox Content="Hide Teaching Studio's own windows from every screen capture" IsChecked="{Binding HideFromCapture}" />
+                        <CheckBox Content="Hide ShowBright's own windows from every screen capture" IsChecked="{Binding HideFromCapture}" />
                         <TextBlock Style="{StaticResource CheckHint}" Text="Recommended. Even if you shared a whole screen by mistake, students would not see the panel, your notes or the list of names." />
                         <TextBlock Text="Large picture in the panel" Style="{StaticResource Group}" />
                         <CheckBox Content="Show what students see" IsChecked="{Binding PreviewEnabled}" />
@@ -92,7 +92,7 @@
                         <TextBlock Text="Students' picture" Style="{StaticResource Title}" />
                         <TextBlock Text="Language of your lessons" Style="{StaticResource Label}" Margin="0,0,0,5" />
                         <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" DisplayMemberPath="Language" Width="260" HorizontalAlignment="Left" AutomationProperties.Name="Language of your lessons" />
-                        <TextBlock Style="{StaticResource Hint}" Text="For the words Teaching Studio shows to students: break, timer, link, picked name and the summary page. The panel stays in English." />
+                        <TextBlock Style="{StaticResource Hint}" Text="For the words ShowBright shows to students: break, timer, link, picked name and the summary page. The panel stays in English." />
                         <TextBlock Text="Break" Style="{StaticResource Group}" />
                         <TextBlock Text="Above the countdown" Style="{StaticResource Label}" Margin="0,0,0,5" />
                         <TextBox Text="{Binding BreakTitle}" MaxLength="60" AutomationProperties.Name="Above the countdown" />
@@ -183,14 +183,14 @@
                         <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,14" Text="What builds the students' picture. Scenes, hotkeys, sources and the pen are the same with both." />
                         <RadioButton GroupName="Engine" IsChecked="{Binding UseBuiltInEngine}">
                             <StackPanel>
-                                <TextBlock Text="Teaching Studio itself" FontWeight="SemiBold" />
+                                <TextBlock Text="ShowBright itself" FontWeight="SemiBold" />
                                 <TextBlock Style="{StaticResource Hint}" Margin="0" Text="Recommended. Nothing else to install, with zoom, whiteboard, timer, recording and everything else in this program." />
                             </StackPanel>
                         </RadioButton>
                         <RadioButton GroupName="Engine" IsChecked="{Binding UseObsEngine}" Margin="0,12,0,0" x:Name="ObsChosen">
                             <StackPanel>
                                 <TextBlock Text="OBS Studio" FontWeight="SemiBold" />
-                                <TextBlock Style="{StaticResource Hint}" Margin="0" Text="For those who already stream or record with OBS. Teaching Studio switches scenes in its own scene collection and leaves your other ones alone. The teaching tools and the timer are not available." />
+                                <TextBlock Style="{StaticResource Hint}" Margin="0" Text="For those who already stream or record with OBS. ShowBright switches scenes in its own scene collection and leaves your other ones alone. The teaching tools and the timer are not available." />
                             </StackPanel>
                         </RadioButton>
                         <StackPanel Visibility="{Binding IsChecked, ElementName=ObsChosen, Converter={StaticResource BoolToVisibility}}">
@@ -219,7 +219,7 @@
                         <StackPanel Orientation="Horizontal">
                             <Image Source="{StaticResource Logo}" Width="56" Height="56" RenderOptions.BitmapScalingMode="HighQuality" />
                             <StackPanel Margin="16,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="Teaching Studio" Style="{StaticResource PageTitle}" />
+                                <TextBlock Text="ShowBright" Style="{StaticResource PageTitle}" />
                                 <TextBlock Text="{Binding VersionText}" Style="{StaticResource Muted}" />
                             </StackPanel>
                         </StackPanel>

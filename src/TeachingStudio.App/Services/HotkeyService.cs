@@ -88,7 +88,7 @@ public sealed class HotkeyService : IDisposable
         return null;
     }
 
-    /// <summary>The combination is one of Teaching Studio's own now.</summary>
+    /// <summary>The combination is one of ShowBright's own now.</summary>
     public bool IsRegistered(HotkeyGesture gesture) => _gestures.Contains(gesture);
 
     public void UnregisterAll()

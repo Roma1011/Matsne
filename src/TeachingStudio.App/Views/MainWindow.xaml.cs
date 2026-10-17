@@ -211,7 +211,7 @@ public partial class MainWindow : Window
             WindowPlaces.Restore(_compact, vm.Studio.Config.Panel.Bar);
         }
         _compact.PanelRequested += ComeToFront;
-        // Closed some other way (its taskbar button, Alt+F4): without the panel nothing of Teaching Studio would be left to click.
+        // Closed some other way (its taskbar button, Alt+F4): without the panel nothing of ShowBright would be left to click.
         _compact.Closed += (_, _) =>
         {
             if (_compact is null || IsClosed) return;

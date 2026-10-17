@@ -48,7 +48,7 @@ public sealed class WizardViewModel : ObservableObject
         IsUninstallMode = args.Uninstall;
         _folder = args.Uninstall
             ? args.UninstallFolder() ?? Product.DefaultFolder
-            : args.Folder ?? _installed?.Folder ?? Product.DefaultFolder;
+            : args.Folder ?? _installed?.UpdateFolder ?? Product.DefaultFolder;
         _startMenu = !args.NoStartMenu;
         _desktop = !args.NoDesktop;
         _launch = !args.NoRun;
@@ -75,7 +75,7 @@ public sealed class WizardViewModel : ObservableObject
     public ICommand CancelCommand { get; }
     public ICommand BrowseCommand { get; }
 
-    public string WindowTitle => IsUninstallMode ? "Remove Teaching Studio" : $"Teaching Studio {Product.Version} Setup";
+    public string WindowTitle => IsUninstallMode ? "Remove ShowBright" : $"ShowBright {Product.Version} Setup";
     public string ModeTitle => IsUninstallMode ? "Remove" : "Setup";
     public string VersionText => $"Version {Product.Version}";
 
@@ -114,19 +114,19 @@ public sealed class WizardViewModel : ObservableObject
     public bool IsRemovePage => Page == WizardPage.Remove;
     public bool IsRemovedPage => Page == WizardPage.Removed;
 
-    /// <summary>An older (or the same) Teaching Studio is installed: Setup updates it.</summary>
+    /// <summary>An older (or the same) ShowBright is installed: Setup updates it.</summary>
     public bool IsUpdate => _installed is not null;
     public bool ShowWhatsNew => _installed is not null && _installed.Version != Product.Version;
 
     public string Heading => Page switch
     {
-        WizardPage.Welcome => IsUpdate ? "Update Teaching Studio" : "Install Teaching Studio",
+        WizardPage.Welcome => _installed is { OldName: true } ? "Teaching Studio is now ShowBright" : IsUpdate ? "Update ShowBright" : "Install ShowBright",
         WizardPage.Options => "Choose where to install",
-        WizardPage.Progress => IsUninstallMode ? "Removing Teaching Studio…" : "Installing Teaching Studio…",
-        WizardPage.Done => HasBackup ? "Teaching Studio is updated" : "Teaching Studio is installed",
-        WizardPage.Problem => IsAppRunning ? "Close Teaching Studio first" : IsUninstallMode ? "Teaching Studio could not be removed" : "Setup could not finish",
-        WizardPage.Remove => "Remove Teaching Studio",
-        _ => "Teaching Studio was removed",
+        WizardPage.Progress => IsUninstallMode ? "Removing ShowBright…" : "Installing ShowBright…",
+        WizardPage.Done => HasBackup ? "ShowBright is updated" : "ShowBright is installed",
+        WizardPage.Problem => IsAppRunning ? "Close ShowBright first" : IsUninstallMode ? "ShowBright could not be removed" : "Setup could not finish",
+        WizardPage.Remove => "Remove ShowBright",
+        _ => "ShowBright was removed",
     };
 
     public string Intro => Page switch
@@ -134,14 +134,14 @@ public sealed class WizardViewModel : ObservableObject
         WizardPage.Welcome =>
             "Switch your teaching scenes with one click or a hotkey, show your camera and draw on any window, " +
             "while students see one clean 1920×1080 picture: never your desktop, notifications or other tabs. No OBS needed.",
-        WizardPage.Options => "Teaching Studio is installed for your Windows account only. No administrator rights are needed.",
+        WizardPage.Options => "ShowBright is installed for your Windows account only. No administrator rights are needed.",
         WizardPage.Progress => "This takes a few seconds.",
         WizardPage.Done => _doneText,
         WizardPage.Problem => IsAppRunning
             ? "Its files can't be replaced while it is open. Nothing was changed."
             : "Nothing else was changed. Fix what is described below, then try again.",
-        WizardPage.Remove => $"Teaching Studio {SetupEngine.VersionOf(Folder)} will be removed from {Folder}.",
-        _ => "Your settings are kept: install Teaching Studio again and it carries on where you left off.",
+        WizardPage.Remove => $"ShowBright {SetupEngine.VersionOf(Folder)} will be removed from {Folder}.",
+        _ => "Your settings are kept: install ShowBright again and it carries on where you left off.",
     };
 
     /// <summary>What Setup is about to do, shown on the Welcome page.</summary>
@@ -152,12 +152,14 @@ public sealed class WizardViewModel : ObservableObject
             if (_payload is null || !_payload.HasApp)
                 return "This copy of Setup contains no program files (it was built without them). Download Setup again.";
             if (_installed is null)
-                return $"Setup installs Teaching Studio {Product.Version}. It builds the students' picture itself, so nothing else is needed. " +
+                return $"Setup installs ShowBright {Product.Version}. It builds the students' picture itself, so nothing else is needed. " +
                        "When it first starts, its setup guide helps you choose your screen and camera.";
             var where = $"in {_installed.Folder}";
+            if (_installed.OldName)
+                return $"Teaching Studio {_installed.Version} is installed {where}. Setup replaces it with ShowBright {Product.Version}: the same program with a new name.";
             if (_installed.Version == Product.Version)
-                return $"Teaching Studio {Product.Version} is already installed {where}. Setup copies its files again (a repair).";
-            return $"Teaching Studio {_installed.Version} is installed {where}. Setup updates it to {Product.Version}.";
+                return $"ShowBright {Product.Version} is already installed {where}. Setup copies its files again (a repair).";
+            return $"ShowBright {_installed.Version} is installed {where}. Setup updates it to {Product.Version}.";
         }
     }
 
@@ -230,14 +232,15 @@ public sealed class WizardViewModel : ObservableObject
     public string ShortcutText =>
         (StartMenu, Desktop) switch
         {
-            (true, true) => "Start it from the Start menu or the desktop: Teaching Studio.",
-            (true, false) => "Start it from the Start menu: Teaching Studio.",
-            (false, true) => "Start it from the desktop: Teaching Studio.",
+            (true, true) => "Start it from the Start menu or the desktop: ShowBright.",
+            (true, false) => "Start it from the Start menu: ShowBright.",
+            (false, true) => "Start it from the desktop: ShowBright.",
             _ => $"Start it from {Path.Combine(Folder, Product.ExeName)}.",
         };
 
     public string NextStepText => HasBackup
-        ? "Your settings are kept. Teaching Studio now builds the students' picture itself: OBS is not needed (Settings can switch back to OBS). " +
+        ? (_installed is { OldName: true } ? "If Teaching Studio was pinned to the taskbar, pin ShowBright there again. " : "") +
+          "Your settings are kept. ShowBright now builds the students' picture itself: OBS is not needed (Settings can switch back to OBS). " +
           "Click Open students' view and share that window in Google Meet."
         : "When it first starts, its setup guide walks you through your screens and your camera.";
 
@@ -296,6 +299,8 @@ public sealed class WizardViewModel : ObservableObject
             StartMenuShortcut = StartMenu,
             DesktopShortcut = Desktop,
             Register = !_args.NoRegister,
+            // A folder given on the command line is an installation beside the one that is there.
+            Previous = _args.Folder is null ? _installed : null,
         };
         var outcome = await RunAsync(() => SetupEngine.Install(options, _payload!, Report, p => _dispatcher.BeginInvoke(() => Progress = p * 100)));
         Backup = outcome.Backup;
@@ -349,15 +354,15 @@ public sealed class WizardViewModel : ObservableObject
 
     private void Browse()
     {
-        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Choose where to install Teaching Studio" };
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Choose where to install ShowBright" };
         var parent = Path.GetDirectoryName(Folder.Trim().TrimEnd('\\'));
         if (parent is not null && Directory.Exists(parent)) dialog.InitialDirectory = parent;
         if (dialog.ShowDialog() != true) return;
         var chosen = dialog.FolderName;
-        // Like other installers: a folder picked to install "into" gets its own TeachingStudio folder.
+        // Like other installers: a folder picked to install "into" gets its own ShowBright folder.
         if (!File.Exists(Path.Combine(chosen, Product.ExeName))
-            && !Path.GetFileName(chosen.TrimEnd('\\')).Equals("TeachingStudio", StringComparison.OrdinalIgnoreCase))
-            chosen = Path.Combine(chosen, "TeachingStudio");
+            && !Path.GetFileName(chosen.TrimEnd('\\')).Equals("ShowBright", StringComparison.OrdinalIgnoreCase))
+            chosen = Path.Combine(chosen, "ShowBright");
         Folder = chosen;
     }
 

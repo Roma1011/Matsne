@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Tests without a test framework: Teaching Studio uses no NuGet packages, so nothing has to be downloaded to build
+    Tests without a test framework: ShowBright uses no NuGet packages, so nothing has to be downloaded to build
     or check it. Run: dotnet run (project tests/TeachingStudio.Tests), optionally with a part of a test name
   -->
   <PropertyGroup>
@@ -12,5 +12,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\TeachingStudio.App\TeachingStudio.App.csproj" />
+    <ProjectReference Include="..\..\src\TeachingStudio.Setup\TeachingStudio.Setup.csproj" />
   </ItemGroup>
 </Project>

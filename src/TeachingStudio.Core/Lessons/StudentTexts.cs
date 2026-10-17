@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace TeachingStudio.Core.Lessons;
 
 /// <summary>
-/// The words Teaching Studio itself puts in front of students (break, timer, summary), in the language of the lesson.
+/// The words ShowBright itself puts in front of students (break, timer, summary), in the language of the lesson.
 /// The panel's own language is another matter: it is the teacher's.
 /// </summary>
 public sealed record StudentTexts(

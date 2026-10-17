@@ -189,7 +189,7 @@ public sealed class SourceManagerViewModel : ObservableObject
         {
             if (!_studio.IsReady)
             {
-                editor.LoadCameraDevices([], "Connect to OBS (with the Teaching Studio scene collection) to choose a camera.");
+                editor.LoadCameraDevices([], "Connect to OBS (with ShowBright's scene collection) to choose a camera.");
                 continue;
             }
             try

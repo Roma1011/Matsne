@@ -8,7 +8,7 @@
         xmlns:services="clr-namespace:TeachingStudio.App.Services"
         xmlns:sys="clr-namespace:System;assembly=System.Runtime"
         mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:MainViewModel}"
-        Title="Teaching Studio" Width="1480" Height="920" MinWidth="1100" MinHeight="720"
+        Title="ShowBright" Width="1480" Height="920" MinWidth="1100" MinHeight="720"
         WindowStartupLocation="CenterScreen" Style="{StaticResource StudioWindow}">
 
     <Window.Resources>
@@ -156,7 +156,7 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Image Source="{StaticResource Logo}" Width="32" Height="32" RenderOptions.BitmapScalingMode="HighQuality" />
-                    <TextBlock Text="Teaching Studio" FontFamily="{StaticResource DisplayFont}" FontSize="18" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" />
+                    <TextBlock Text="ShowBright" FontFamily="{StaticResource DisplayFont}" FontSize="18" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" />
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="22,0,12,0">
@@ -192,7 +192,7 @@
                         </StackPanel>
                     </Button>
                     <Button Style="{StaticResource ToolButton}" Command="{Binding SetupStudioCommand}" Content="Set up studio"
-                            ToolTip="Create or repair the Teaching Studio profile and scene collection in OBS (backs up first)"
+                            ToolTip="Create or repair ShowBright's profile and scene collection in OBS (backs up first)"
                             Visibility="{Binding UsesObs, Converter={StaticResource BoolToVisibility}}" />
                     <Button Style="{StaticResource ToolButton}" Command="{Binding ReadyCheckCommand}" AutomationProperties.Name="Check before the lesson"
                             ToolTip="Look at everything once before the lesson: students' view, windows, camera, microphone, free space">

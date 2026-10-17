@@ -25,7 +25,7 @@ public interface IWhiteboard
 /// </summary>
 public sealed class WhiteboardWindow : Window, IWhiteboard
 {
-    public const string WindowTitle = "Teaching Studio — whiteboard";
+    public const string WindowTitle = "ShowBright — whiteboard";
 
     private readonly Border _board;
     private readonly Button _white, _dark, _previous, _next;
@@ -38,7 +38,7 @@ public sealed class WhiteboardWindow : Window, IWhiteboard
     public WhiteboardWindow()
     {
         Title = WindowTitle;
-        Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/TeachingStudio;component/Assets/TeachingStudio.ico"));
+        Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/ShowBright;component/Assets/ShowBright.ico"));
         Style = (Style)Application.Current.FindResource("StudioWindow");
         Width = 1100;
         Height = 700;
@@ -178,7 +178,7 @@ public sealed class WhiteboardWindow : Window, IWhiteboard
         SetWindowPos(handle, IntPtr.Zero, x, y, w, h, SWP_NOACTIVATE | SWP_NOZORDER);
     }
 
-    /// <summary>Closes for good (Teaching Studio ends).</summary>
+    /// <summary>Closes for good (ShowBright ends).</summary>
     public void CloseForGood()
     {
         _allowClose = true;

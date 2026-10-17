@@ -9,7 +9,7 @@ namespace TeachingStudio.App.Services;
 /// password are dropped here, before anything else sees them.
 /// <para>
 /// It listens with Raw Input, which hands over a copy of what was typed. Unlike a keyboard hook, it cannot delay or
-/// swallow a key, so typing in the editor stays as fast as it is, whatever Teaching Studio is doing.
+/// swallow a key, so typing in the editor stays as fast as it is, whatever ShowBright is doing.
 /// </para>
 /// </summary>
 public sealed class KeyMonitor : IDisposable
@@ -34,7 +34,7 @@ public sealed class KeyMonitor : IDisposable
         {
             var error = Marshal.GetLastWin32Error();
             source.Dispose();
-            return $"Windows did not let Teaching Studio see the keyboard (error {error}).";
+            return $"Windows did not let ShowBright see the keyboard (error {error}).";
         }
         _source = source;
         return null;

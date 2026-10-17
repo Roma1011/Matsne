@@ -109,7 +109,7 @@ public sealed class ReadyCheckViewModel : ObservableObject
     }
 
     private ReadyItem Obs() => !_studio.IsConnected
-        ? new ReadyItem("Error", "OBS", "Teaching Studio is not connected to OBS.", "Setup guide", _main.OpenSetupGuideCommand)
+        ? new ReadyItem("Error", "OBS", "ShowBright is not connected to OBS.", "Setup guide", _main.OpenSetupGuideCommand)
         : _studio.FindProjectorWindows().Count == 0
             ? new ReadyItem("Error", "Students' output", "The OBS output window is not open, so there is nothing to share in Meet.", "Open it", _main.OpenProjectorCommand)
             : new ReadyItem("Good", "Students' output", "The OBS output window is open.");
@@ -171,7 +171,7 @@ public sealed class ReadyCheckViewModel : ObservableObject
         var folder = _folder?.Folder ?? _studio.Config.Recording.FolderOrDefault;
         var change = _main.SettingsPageCommand("Recording");
         if (_folder is { Writable: false })
-            return new ReadyItem("Warning", "Recordings", $"Windows does not let Teaching Studio write to {folder}. Recordings go to {RecordingSettings.FallbackFolder} instead.", "Change folder", change);
+            return new ReadyItem("Warning", "Recordings", $"Windows does not let ShowBright write to {folder}. Recordings go to {RecordingSettings.FallbackFolder} instead.", "Change folder", change);
         try
         {
             var free = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(folder))!).AvailableFreeSpace / 1073741824.0;

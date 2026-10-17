@@ -18,7 +18,7 @@ public sealed record SourceStatus(string SourceId, string Name, SourceKind Kind,
 /// <summary>
 /// Everything the control panel and the CLI do with the studio: switch scenes, keep window sources bound to the
 /// right application windows, crop slides exactly and size windows pixel-perfectly. The students' picture is built
-/// either by Teaching Studio's own engine (<see cref="Live"/>, drawn by the control panel's students' view) or by
+/// either by ShowBright's own engine (<see cref="Live"/>, drawn by the control panel's students' view) or by
 /// OBS, which this class connects to and controls over its WebSocket.
 /// </summary>
 public sealed class StudioController : IAsyncDisposable
@@ -100,7 +100,7 @@ public sealed class StudioController : IAsyncDisposable
 
     // ------------------------------------------------------------------ built-in engine
 
-    /// <summary>OBS builds the students' picture (otherwise Teaching Studio's own engine does).</summary>
+    /// <summary>OBS builds the students' picture (otherwise ShowBright's own engine does).</summary>
     public bool UsesObs => Config.Engine == OutputEngine.Obs;
 
     /// <summary>Scenes can be switched: always with the built-in engine, with OBS once it is connected and set up.</summary>
@@ -608,7 +608,7 @@ public sealed class StudioController : IAsyncDisposable
                     "The drawing app is minimized, so its ink cannot be shown. Restore it.", window)
                 : new SourceStatus(source.Id, source.DisplayName, source.Kind, SourceState.Live,
                     $"Drawing layer {window.ClientWidth}x{window.ClientHeight}" +
-                    (StudioDefaults.IsBuiltInInk(source) ? " (Teaching Studio pen)" : $" ({window.ExeName})") +
+                    (StudioDefaults.IsBuiltInInk(source) ? " (ShowBright pen)" : $" ({window.ExeName})") +
                     ". Ink appears over the captured windows.", window);
         }
 
@@ -676,9 +676,9 @@ public sealed class StudioController : IAsyncDisposable
             // The pen's ink is drawn straight into the students' view; there is no window to capture.
             Live.StopWindow(source.Id);
             return StudioDefaults.IsBuiltInInk(source)
-                ? Status(source, SourceState.Live, "Teaching Studio's pen, drawn straight into the students' view")
+                ? Status(source, SourceState.Live, "ShowBright's pen, drawn straight into the students' view")
                 : Status(source, SourceState.Warning,
-                    $"{source.Match.Describe()}: the built-in engine shows only Teaching Studio's own pen (Drawing). Switch to OBS in Settings to use another drawing app.");
+                    $"{source.Match.Describe()}: the built-in engine shows only ShowBright's own pen (Drawing). Switch to OBS in Settings to use another drawing app.");
         }
         if (!StudioDefaults.IsPinned(source.Id) && source.Match.IsEmpty)
         {
@@ -710,7 +710,7 @@ public sealed class StudioController : IAsyncDisposable
                 $"Minimized, so students see its last picture. Restore it: {window.Title}", window);
         if (Live.WindowOf(source.Id)?.Error is { } error)
             return new SourceStatus(source.Id, source.DisplayName, source.Kind, SourceState.Warning,
-                $"{window.Title}: {error} Teaching Studio tries again every {LiveCapture.RetryInterval.TotalSeconds:0} seconds.", window);
+                $"{window.Title}: {error} ShowBright tries again every {LiveCapture.RetryInterval.TotalSeconds:0} seconds.", window);
         var size = geometryNote ?? $"{window.ClientWidth}x{window.ClientHeight}";
         return new SourceStatus(source.Id, source.DisplayName, source.Kind, SourceState.Live, $"{window.Title} ({size})", window)
         {
@@ -774,7 +774,7 @@ public sealed class StudioController : IAsyncDisposable
     {
         var scene = Config.FindScene(StudioDefaults.ShareScene);
         var source = Config.FindSource(StudioDefaults.Share);
-        if (scene is null || source is null) throw new InvalidOperationException("Free share is missing in studio.json. Restart Teaching Studio.");
+        if (scene is null || source is null) throw new InvalidOperationException("Free share is missing in studio.json. Restart ShowBright.");
         if (UsesObs)
         {
             EnsureStudioActive();
@@ -926,7 +926,7 @@ public sealed class StudioController : IAsyncDisposable
         if (choice.Window is { } window)
         {
             var pinned = await PinWindowAsync(window);
-            var source = Config.FindSource(halfSourceId) ?? throw new InvalidOperationException("Split Screen's window sources are missing in studio.json. Restart Teaching Studio.");
+            var source = Config.FindSource(halfSourceId) ?? throw new InvalidOperationException("Split Screen's window sources are missing in studio.json. Restart ShowBright.");
             if (!source.Enabled) source.Enabled = true;
             _splitPins[halfSourceId] = (pinned, SharedWindowState.Visible);
             return halfSourceId;
@@ -985,7 +985,7 @@ public sealed class StudioController : IAsyncDisposable
         if (feed is null) return Status(source, SourceState.Live, $"{chosen}, off until a live scene shows it");
         if (feed.Error is { } error)
         {
-            var retry = $" Teaching Studio tries again every {LiveCapture.RetryInterval.TotalSeconds:0} seconds.";
+            var retry = $" ShowBright tries again every {LiveCapture.RetryInterval.TotalSeconds:0} seconds.";
             return error.Contains("connected", StringComparison.OrdinalIgnoreCase)
                 ? Status(source, SourceState.Missing, $"{error} Plug it back in, or choose another one in Sources, Manage.{retry}")
                 : Status(source, SourceState.Warning, error + retry);
@@ -1302,7 +1302,7 @@ public sealed class StudioController : IAsyncDisposable
     /// <summary>Shown when the built-in engine cannot blur because NVIDIA's runtime is missing.</summary>
     public const string BuiltInBlurUnavailable =
         "Background blur needs an NVIDIA RTX card and NVIDIA's free Video Effects runtime, which is not installed. Get it from " +
-        "nvidia.com/broadcast-sdk-resources (the Video Effects installer for your card), then restart Teaching Studio.";
+        "nvidia.com/broadcast-sdk-resources (the Video Effects installer for your card), then restart ShowBright.";
 
     /// <summary>Whether NVIDIA's background blur can be used: its runtime is installed (built-in engine), or OBS has the filter.</summary>
     public async Task<bool> IsBackgroundBlurAvailableAsync()
@@ -1392,7 +1392,7 @@ public sealed class StudioController : IAsyncDisposable
         }
         return Status(source, SourceState.Warning,
             $"{deviceName} gives no picture. Another app is probably using it (Windows Camera, Meet, WhatsApp…). " +
-            "Close it there; Teaching Studio tries again every 10 seconds.");
+            "Close it there; ShowBright tries again every 10 seconds.");
     }
 
     private SourceDefinition CameraSource(string sourceId)

@@ -5,14 +5,14 @@ using TeachingStudio.Core.Windowing;
 namespace TeachingStudio.Core.Studio;
 
 /// <summary>
-/// Builds (or repairs) the Teaching Studio profile and scene collection in OBS through the WebSocket API.
+/// Builds (or repairs) the ShowBright profile and scene collection in OBS through the WebSocket API.
 /// Idempotent: existing scenes, sources and items are reused, missing ones are created. The user's other
 /// profiles and scene collections are never modified, and the OBS config folder is backed up first.
 /// </summary>
 public sealed class StudioProvisioner(ObsApi api, StudioConfig config, WindowEnumerator windows)
 {
     /// <summary>
-    /// Writes the canvas settings into the Teaching Studio profile and makes OBS apply them.
+    /// Writes the canvas settings into the ShowBright profile and makes OBS apply them.
     /// OBS's SetVideoSettings request is not used: in OBS 32 it resets video from the WebSocket thread and
     /// crashes OBS. Instead the profile's [Video] values are written and, when something changed, the profile is
     /// reloaded (switch to another profile and back), which OBS performs safely on its own UI thread.
@@ -86,7 +86,7 @@ public sealed class StudioProvisioner(ObsApi api, StudioConfig config, WindowEnu
             throw new InvalidOperationException(
                 "Stop streaming, recording and the virtual camera in OBS first: its video settings cannot change while they run.");
 
-        var backup = ObsConfigFiles.Backup("before-teaching-studio-setup");
+        var backup = ObsConfigFiles.Backup("before-showbright-setup");
         Report($"Backed up OBS settings to {backup}");
 
         // 1. Profile with the student-facing video settings.
@@ -181,7 +181,7 @@ public sealed class StudioProvisioner(ObsApi api, StudioConfig config, WindowEnu
             Report($"Layout applied: {scene.ObsName}");
         }
 
-        // Camera background blur, as last chosen in Teaching Studio.
+        // Camera background blur, as last chosen in ShowBright.
         foreach (var camera in config.Sources.Where(s => s.Kind == SourceKind.Camera && s.BackgroundBlur))
         {
             if (!(await api.GetSourceFilterKindListAsync()).Contains(BackgroundBlurFilterKind))
@@ -206,7 +206,7 @@ public sealed class StudioProvisioner(ObsApi api, StudioConfig config, WindowEnu
 
         try { await api.SetStudioModeEnabledAsync(false); } catch (ObsRequestException) { }
         await api.SetCurrentProgramSceneAsync(config.Scenes[0].ObsName);
-        Report("Teaching Studio is ready.");
+        Report("ShowBright is ready.");
         return backup;
     }
 

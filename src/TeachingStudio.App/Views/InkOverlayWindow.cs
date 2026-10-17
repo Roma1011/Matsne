@@ -18,12 +18,12 @@ namespace TeachingStudio.App.Views;
 public enum InkPage { Screen, Whiteboard /* and further pages of the whiteboard: Whiteboard + 1, + 2, … */ }
 
 /// <summary>
-/// Teaching Studio's drawing layer: one transparent window over the whole desktop, always on top. OBS captures it as
+/// ShowBright's drawing layer: one transparent window over the whole desktop, always on top. OBS captures it as
 /// the annotation source and lays the part that covers each window over that window in every scene, so ink drawn on
 /// the slide lands on the same spot of the slide for students.
 /// <para>
 /// It never takes the keyboard focus, so PowerPoint, the editor and a presentation clicker keep working while you
-/// draw. While the pen is off every click passes through it; while the pen is on, clicks on Teaching Studio's own
+/// draw. While the pen is off every click passes through it; while the pen is on, clicks on ShowBright's own
 /// windows and on the taskbar still pass through, so the drawing tools stay usable. The mouse wheel always goes to the
 /// window under the mouse: it turns slides and scrolls pages while the pen is on.
 /// Unlike the control panel it is not hidden from screen capture: OBS has to see it.
@@ -397,7 +397,7 @@ public sealed class InkOverlayWindow : Window
     public TimeSpan FadeAfter { get; set; } = TimeSpan.FromSeconds(3);
 
     /// <summary>
-    /// A window of Teaching Studio that is drawn on (the whiteboard's board) instead of clicked through: asked with
+    /// A window of ShowBright that is drawn on (the whiteboard's board) instead of clicked through: asked with
     /// the window and the screen point.
     /// </summary>
     public Func<IntPtr, int, int, bool>? IsDrawnOn { get; set; }
@@ -428,7 +428,7 @@ public sealed class InkOverlayWindow : Window
     }
 
     /// <summary>
-    /// Only Teaching Studio's own shutdown closes the layer (it ignores this cancel); a stray close message from
+    /// Only ShowBright's own shutdown closes the layer (it ignores this cancel); a stray close message from
     /// another tool would otherwise take the ink away from OBS for the rest of the lesson.
     /// </summary>
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
@@ -1125,11 +1125,11 @@ public sealed class InkOverlayWindow : Window
         return geometry;
     }
 
-    // ------------------------------------------------------------------ clicks through to Teaching Studio and the taskbar
+    // ------------------------------------------------------------------ clicks through to ShowBright and the taskbar
 
     /// <summary>
-    /// While the pen is on, the layer lets the mouse through wherever the window right under it belongs to Teaching
-    /// Studio (control panel, Sources, Settings, their menus) or to the taskbar, and catches it everywhere else.
+    /// While the pen is on, the layer lets the mouse through wherever the window right under it belongs to
+    /// ShowBright (control panel, Sources, Settings, their menus) or to the taskbar, and catches it everywhere else.
     /// It never switches during a stroke or a click.
     /// </summary>
     private void UpdatePassThrough()

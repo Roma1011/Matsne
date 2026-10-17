@@ -9,8 +9,8 @@ namespace TeachingStudio.Setup;
 /// <summary>
 /// Command line:
 /// <list type="bullet">
-/// <item><c>/uninstall</c> removes Teaching Studio (Installed apps runs the copy in the install folder this way).</item>
-/// <item><c>/silent</c> installs or removes without a window; exit code 0 done, 2 Teaching Studio is open, 1 failed.</item>
+/// <item><c>/uninstall</c> removes ShowBright (Installed apps runs the copy in the install folder this way).</item>
+/// <item><c>/silent</c> installs or removes without a window; exit code 0 done, 2 ShowBright is open, 1 failed.</item>
 /// <item><c>/dir=&lt;folder&gt;</c> installs into (or removes from) that folder.</item>
 /// <item><c>/nostartmenu</c>, <c>/nodesktop</c>, <c>/norun</c>, <c>/noregister</c> leave out a shortcut, starting the app, or the Installed apps entry.</item>
 /// </list>
@@ -64,7 +64,7 @@ public sealed class App : Application
 #pragma warning disable WPF0001
         app.ThemeMode = ThemeMode.Dark;
 #pragma warning restore WPF0001
-        app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/TeachingStudioSetup;component/SetupTheme.xaml") });
+        app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/ShowBrightSetup;component/SetupTheme.xaml") });
         var window = new WizardWindow(new WizardViewModel(arguments, Payload.OpenEmbedded()));
         app.MainWindow = window;
         window.Show();
@@ -84,9 +84,12 @@ public sealed class App : Application
         {
             using var payload = Payload.OpenEmbedded();
             if (payload is null) return 1;
+            var installed = SetupEngine.FindInstalled();
             var options = new InstallOptions
             {
-                Folder = args.Folder ?? SetupEngine.FindInstalled()?.Folder ?? Product.DefaultFolder,
+                Folder = args.Folder ?? installed?.UpdateFolder ?? Product.DefaultFolder,
+                // A folder given on the command line is an installation beside the one that is there.
+                Previous = args.Folder is null ? installed : null,
                 StartMenuShortcut = !args.NoStartMenu,
                 DesktopShortcut = !args.NoDesktop,
                 Register = !args.NoRegister,

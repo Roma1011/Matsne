@@ -22,8 +22,8 @@ internal static class Pictures
     {
         // Not the program's own App: that one would start the program.
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-        app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/TeachingStudio;component/Themes/Dark.xaml") });
-        app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/TeachingStudio;component/Themes/Studio.xaml") });
+        app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/ShowBright;component/Themes/Dark.xaml") });
+        app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/ShowBright;component/Themes/Studio.xaml") });
         app.Startup += async (_, _) =>
         {
             try { await DrawAsync(folder, theme, only); }
