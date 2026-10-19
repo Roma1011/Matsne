@@ -39,6 +39,7 @@ public sealed class StageCompositor
     private readonly Canvas _board = new() { Visibility = Visibility.Collapsed };
     /// <summary>Camera corners: they keep their place and size while the scene is enlarged.</summary>
     private readonly Canvas _corners = new() { IsHitTestVisible = false };
+    private readonly TranslateTransform _cornersMove = new();
     private readonly ScaleTransform _worldScale = new();
     private readonly TranslateTransform _worldMove = new();
     private readonly ZoomCamera _zoom = new();
@@ -71,6 +72,7 @@ public sealed class StageCompositor
         };
         RenderOptions.SetBitmapScalingMode(_stage, BitmapScalingMode.HighQuality);
         _world.RenderTransform = new TransformGroup { Children = { _worldScale, _worldMove } };
+        _corners.RenderTransform = _cornersMove;
         _world.Children.Add(_scene);
         _world.Children.Add(_board);
         foreach (var layer in new[] { _world, _pointer.Element, _corners, _keys.Element, _cards.Element, _break.Element }) _stage.Children.Add(layer);
@@ -158,7 +160,13 @@ public sealed class StageCompositor
         _cards.ShowLink(link, title, onTheLeft: camera is not null && camera.X > _stage.Width / 2 && camera.Y > _stage.Height / 2);
     }
 
-    /// <summary>A picked student's name in the middle of the picture, or null for none.</summary>
+    /// <summary>
+    /// Shows the camera this far from its place while it is dragged. Its place is saved only when it is put down, so
+    /// nothing is laid out again meanwhile and the camera's picture keeps running.
+    /// </summary>
+    public void ShiftCamera(double x, double y) => (_cornersMove.X, _cornersMove.Y) = (x, y);
+
+    /// <summary>A picked name in the middle of the picture, or null for none.</summary>
     public void ShowName(string? name, string title) => _cards.ShowName(name, title);
 
     /// <summary>The cards on show, for tests.</summary>

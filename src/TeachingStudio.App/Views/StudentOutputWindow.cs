@@ -4,6 +4,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using TeachingStudio.App.ViewModels;
 using TeachingStudio.Core.Windowing;
 
 namespace TeachingStudio.App.Views;
@@ -28,7 +29,8 @@ public sealed class StudentOutputWindow : Window
 
     private readonly Viewbox _host;
 
-    public StudentOutputWindow(FrameworkElement stage)
+    /// <param name="corner">The camera in the picture, which can be moved with the mouse here too.</param>
+    public StudentOutputWindow(FrameworkElement stage, CameraCornerViewModel corner)
     {
         Title = WindowTitle;
         Icon = BitmapFrame.Create(new Uri("pack://application:,,,/ShowBright;component/Assets/ShowBright.ico"));
@@ -41,6 +43,7 @@ public sealed class StudentOutputWindow : Window
         ShowInTaskbar = true;
         _host = new Viewbox { Stretch = Stretch.Uniform, Child = stage };
         Content = _host;
+        _ = new CameraDrag(_host, () => corner);
         // The stage goes back to the engine (and keeps feeding the preview) when this window closes.
         Closed += (_, _) => _host.Child = null;
     }

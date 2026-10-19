@@ -1217,12 +1217,17 @@ public sealed class StudioController : IAsyncDisposable
     /// Puts the camera corner of every scene at one place and size, live and remembered. One corner for the whole
     /// studio: students find the teacher where they were in the scene before.
     /// </summary>
-    public async Task SetCameraCornersAsync(Box box)
+    /// <param name="byHand">
+    /// Put there with the mouse: in the live scene it stays exactly there. In a scene the user does not see now, it still
+    /// makes room for a small picture it would cover.
+    /// </param>
+    public async Task SetCameraCornersAsync(Box box, bool byHand = false)
     {
         foreach (var (scene, corner) in Config.Scenes.SelectMany(s => s.Items.Where(i => i.CameraCorner).Select(i => (s, i))).ToList())
         {
-            if (corner.Box == box) continue;
-            corner.Box = box;
+            var exactly = byHand && ReferenceEquals(scene, LiveScene);
+            if (corner.Box == box && corner.PlacedByHand == exactly) continue;
+            (corner.Box, corner.PlacedByHand) = (box, exactly);
             if (IsConnected && IsStudioCollectionActive && corner.ObsItemId is { } id)
                 await Api.SetSceneItemBoxAsync(scene.ObsName, id, scene.PlacementOf(corner), Config.FindSource(corner.SourceId)?.Mirror == true);
         }

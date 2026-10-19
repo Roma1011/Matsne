@@ -120,6 +120,9 @@ public sealed class SceneItemDefinition
     /// is on (the camera switch on the scene tile).
     /// </summary>
     public bool CameraCorner { get; set; }
+    /// <summary>The user put the corner exactly here with the mouse, so it stays here even over a small picture.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PlacedByHand { get; set; }
 }
 
 public sealed class SceneDefinition
@@ -153,7 +156,7 @@ public sealed class SceneDefinition
     /// </summary>
     public Box PlacementOf(SceneItemDefinition item)
     {
-        if (!item.CameraCorner) return item.Box;
+        if (!item.CameraCorner || item.PlacedByHand) return item.Box;
         var box = item.Box;
         foreach (var other in Items)
         {

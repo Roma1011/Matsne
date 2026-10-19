@@ -5,6 +5,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using TeachingStudio.App.Services;
 using TeachingStudio.App.ViewModels;
+using TeachingStudio.App.Views;
 using TeachingStudio.Core.Lessons;
 using TeachingStudio.Core.Studio;
 
@@ -35,6 +36,77 @@ public static class PanelTests
             Check.Equal(corner >= 2, box.Y + box.H / 2 > 540, "top or bottom");
             if (shape == CameraShape.Circle) Check.Equal(box.W, box.H, "a circle is as wide as high");
         }
+    }
+
+    [Test]
+    public static void TheCameraIsDraggedToAnyPlace() => InPanel(async (main, folder) =>
+    {
+        // A red card stands in for the camera, so that no test switches a real one on.
+        var config = main.Studio.Config;
+        var camera = config.FindSource(StudioDefaults.Camera)!;
+        (camera.Kind, camera.Color) = (SourceKind.Color, "#FF0000");
+        var surface = new System.Windows.Controls.Border();
+        surface.Measure(new Size(1000, 540)); // the picture is 960 wide on it, with a bar of 20 on both sides
+        surface.Arrange(new Rect(0, 0, 1000, 540));
+        var frame = new System.Windows.Controls.Border();
+        var drag = new CameraDrag(surface, () => main.Corner, frame);
+        Check.That(!drag.Hover(new Point(20 + 850, 80)), "a camera that is off can't be taken");
+
+        var live = main.Studio.LiveScene!;
+        live.CameraOn = true;
+        main.Studio.SaveConfig();
+        await Task.Delay(800); // the first scene fades in
+        var start = main.Corner.Shown!;
+        Check.Equal(StudioDefaults.CameraCornerBox, start);
+        async Task<bool> RedAt(double x, double y)
+        {
+            var picture = await SnapshotAsync(main, folder);
+            var at = ((int)y * picture.PixelWidth + (int)x) * 4;
+            var bytes = Bytes(picture);
+            return bytes[at + 2] > 200 && bytes[at + 1] < 60 && bytes[at] < 60;
+        }
+        Check.That(await RedAt(1760, 170), "the camera is not at the top right");
+
+        Check.That(!drag.Take(new Point(100, 300)), "there is no camera there");
+        Check.That(drag.Take(new Point(20 + 880, 85)), "the camera can't be taken");
+        Check.Equal(Visibility.Visible, frame.Visibility);
+        drag.MoveTo(new Point(20 + 881, 85));
+        Check.That(!drag.IsDragging, "a shaking hand moves the camera");
+        drag.MoveTo(new Point(20 + 480, 285)); // 400 to the left and 200 down: twice that in the picture
+        Check.That(await RedAt(1760 - 800, 170 + 400) && !await RedAt(1760, 170), "viewers don't see the camera move along");
+        Check.Equal(start, main.Studio.CameraCorner, "nothing is saved before it is put down");
+        await drag.PutDownAsync();
+        var place = new TeachingStudio.Core.Obs.Box(start.X - 800, start.Y + 400, start.W, start.H);
+        Check.Equal(place, main.Corner.Shown);
+        await Task.Delay(50); // a new layout is drawn with the next frame
+        Check.That(await RedAt(1760 - 800, 170 + 400) && !await RedAt(1760, 170), "the camera is not where it was put down");
+        Check.That(config.Scenes.SelectMany(s => s.Items).Where(i => i.CameraCorner).All(i => i.Box == place), "the scenes have different places");
+        Check.That(main.Corner.Corners.All(c => !c.IsActive), "a corner is marked, but the camera is in none");
+        Check.Equal(place, new StudioConfigStore(folder).LoadOrCreate().FindScene(live.Key)!.Items.First(i => i.CameraCorner).Box, "after a restart");
+
+        // Another size keeps the place, and it can't be pushed out of the picture.
+        main.Corner.SizeChoices[2].SelectCommand.Execute(null);
+        var large = main.Corner.Shown!;
+        Check.That(large.H > place.H && Math.Abs(large.X + large.W / 2 - place.X - place.W / 2) <= 1 && Math.Abs(large.Y + large.H / 2 - place.Y - place.H / 2) <= 1, $"the large camera jumped to {large}");
+        Check.That(drag.Take(new Point(20 + 480, 285)), "the large camera can't be taken");
+        drag.MoveTo(new Point(3000, 3000));
+        await drag.PutDownAsync();
+        Check.Equal((1920.0, 1080.0), (main.Corner.Shown!.X + large.W, main.Corner.Shown!.Y + large.H));
+
+        main.Corner.Corners[1].SelectCommand.Execute(null);
+        Check.Sequence([false, true, false, false], main.Corner.Corners.Select(c => c.IsActive));
+        Check.Equal(CameraCornerViewModel.BoxOf(1, 2, config.CameraShape, 1920, 1080), main.Corner.Shown);
+    });
+    [Test]
+    public static void ACameraPutDownByHandStaysOverASmallPicture()
+    {
+        var scene = new SceneDefinition { CameraOn = true };
+        scene.Items.Add(new SceneItemDefinition { SourceId = "slides", Box = new(1500, 80, 400, 225) });
+        var corner = new SceneItemDefinition { SourceId = "camera", CameraCorner = true, Box = new(1608, 90, 304, 171) };
+        scene.Items.Add(corner);
+        Check.Equal(80 + 225 + 16.0, scene.PlacementOf(corner).Y, "the camera makes room for the slides");
+        corner.PlacedByHand = true;
+        Check.Equal(corner.Box, scene.PlacementOf(corner));
     }
 
     [Test]

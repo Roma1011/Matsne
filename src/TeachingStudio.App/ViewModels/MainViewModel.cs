@@ -953,7 +953,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         }
         else
         {
-            var output = new StudentOutputWindow(_compositor.Stage);
+            var output = new StudentOutputWindow(_compositor.Stage, Corner);
             output.StateChanged += (_, _) =>
             {
                 _warnedMinimized = false;

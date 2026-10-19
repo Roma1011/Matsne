@@ -5,7 +5,7 @@ using System.Windows.Media;
 namespace TeachingStudio.App.Views;
 
 /// <summary>
-/// Gives its child the shape of the students' picture (16:9), as large as there is room for, with rounded corners. A
+/// Gives its child the shape of the viewers' picture (16:9), as large as there is room for, with rounded corners. A
 /// plain Border would leave black bars beside the picture, and does not clip what is in it.
 /// </summary>
 public sealed class AspectBox : Decorator

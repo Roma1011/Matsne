@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Windows;
 using System.Windows.Input;
 using TeachingStudio.App.Mvvm;
 using TeachingStudio.Core.Obs;
@@ -8,8 +9,8 @@ using TeachingStudio.Core.Studio;
 namespace TeachingStudio.App.ViewModels;
 
 /// <summary>
-/// Where the camera corner is, how large, and in which shape, with one click each while students watch. All scenes
-/// share it, so the teacher does not jump about when the scene changes.
+/// Where the camera is, how large, and in which shape, with one click each while viewers watch; or at any place, dragged
+/// there with the mouse (<see cref="Views.CameraDrag"/>). All scenes share it, so the teacher does not jump about when the scene changes.
 /// </summary>
 public sealed class CameraCornerViewModel : ObservableObject
 {
@@ -28,11 +29,11 @@ public sealed class CameraCornerViewModel : ObservableObject
         ToggleOpenCommand = new RelayCommand(() => IsOpen = !IsOpen);
         // Corners by number: 0 top left, 1 top right, 2 bottom left, 3 bottom right.
         foreach (var (name, at) in new[] { ("Top left", 0), ("Top right", 1), ("Bottom left", 2), ("Bottom right", 3) })
-            Corners.Add(new ToolChoice(name, at, new AsyncCommand(() => PlaceAsync(at, SizeNow), _main.OnError, () => _main.IsStudioReady)));
+            Corners.Add(new ToolChoice(name, at, new AsyncCommand(() => PlaceAsync(BoxOf(at, SizeNow, _studio.Config.CameraShape, Canvas.W, Canvas.H)), _main.OnError, () => _main.IsStudioReady)));
         for (var i = 0; i < Sizes.Length; i++)
         {
             var size = i;
-            SizeChoices.Add(new ToolChoice(Sizes[i].Name, i, new AsyncCommand(() => PlaceAsync(CornerNow, size), _main.OnError, () => _main.IsStudioReady)));
+            SizeChoices.Add(new ToolChoice(Sizes[i].Name, i, new AsyncCommand(() => PlaceAsync(Resized(size, _studio.Config.CameraShape), CornerNow is null), _main.OnError, () => _main.IsStudioReady)));
         }
         foreach (var shape in Enum.GetValues<CameraShape>())
             Shapes.Add(new ToolChoice(shape.ToString(), (int)shape, new AsyncCommand(() => ShapeAsync(shape), _main.OnError, () => _main.IsStudioReady)));
@@ -49,7 +50,18 @@ public sealed class CameraCornerViewModel : ObservableObject
 
     private Box Now => _studio.CameraCorner ?? StudioDefaults.CameraCornerBox;
     private (double W, double H) Canvas => (_studio.Config.Canvas.Width, _studio.Config.Canvas.Height);
-    private int CornerNow => (Now.X + Now.W / 2 > Canvas.W / 2 ? 1 : 0) + (Now.Y + Now.H / 2 > Canvas.H / 2 ? 2 : 0);
+    public Size CanvasSize => new(Canvas.W, Canvas.H);
+
+    /// <summary>The corner the camera is in; null when it was put anywhere else.</summary>
+    private int? CornerNow => CornerOf(Now, _studio.Config.CameraShape, Canvas.W, Canvas.H);
+
+    internal static int? CornerOf(Box box, CameraShape shape, double canvasWidth, double canvasHeight)
+    {
+        var corner = (box.X + box.W / 2 > canvasWidth / 2 ? 1 : 0) + (box.Y + box.H / 2 > canvasHeight / 2 ? 2 : 0);
+        return Enumerable.Range(0, Sizes.Length).Select(size => BoxOf(corner, size, shape, canvasWidth, canvasHeight))
+            .Any(b => Math.Abs(b.X - box.X) < 2 && Math.Abs(b.Y - box.Y) < 2 && Math.Abs(b.H - box.H) < 2) ? corner : null;
+    }
+
     private int SizeNow => Enumerable.Range(0, Sizes.Length).MinBy(i => Math.Abs(Sizes[i].Height * Grown(_studio.Config.CameraShape) - Now.H));
 
     /// <summary>A circle of a rectangle's height shows a much smaller face: it is made a little taller.</summary>
@@ -62,18 +74,50 @@ public sealed class CameraCornerViewModel : ObservableObject
         return new Box(corner % 2 == 0 ? Side : canvasWidth - Side - w, corner < 2 ? Top : canvasHeight - Bottom - h, w, h);
     }
 
-    private async Task PlaceAsync(int corner, int size)
+    /// <summary>The camera in another size: in its corner, or around the middle of the place it was put.</summary>
+    private Box Resized(int size, CameraShape shape)
     {
-        await _studio.SetCameraCornersAsync(BoxOf(corner, size, _studio.Config.CameraShape, Canvas.W, Canvas.H));
+        var to = BoxOf(CornerNow ?? 0, size, shape, Canvas.W, Canvas.H);
+        return CornerNow is not null ? to : Inside(to with { X = Now.X + (Now.W - to.W) / 2, Y = Now.Y + (Now.H - to.H) / 2 });
+    }
+
+    /// <summary>The nearest place where all of the camera is in the picture.</summary>
+    public Box Inside(Box box) => box with
+    {
+        X = Math.Round(Math.Clamp(box.X, 0, Math.Max(0, Canvas.W - box.W))),
+        Y = Math.Round(Math.Clamp(box.Y, 0, Math.Max(0, Canvas.H - box.H))),
+    };
+
+    /// <summary>Where viewers see the camera now; null while they don't.</summary>
+    public Box? Shown =>
+        _main.LiveCameraOn && _main.IsStudioReady && _studio.LiveScene is { } scene &&
+        scene.Items.FirstOrDefault(i => i.CameraCorner && scene.IsItemVisible(i)) is { } item && _studio.Config.FindSource(item.SourceId) is { Enabled: true }
+            ? scene.PlacementOf(item)
+            : null;
+
+    /// <summary>Viewers see the camera move along. (With OBS it moves when it is put down.)</summary>
+    public void Drag(Box from, Box to) => _main.Compositor.ShiftCamera(to.X - from.X, to.Y - from.Y);
+
+    /// <summary>Puts the camera down, in every scene, and remembers the place.</summary>
+    public async Task DropAsync(Box box)
+    {
+        try { await PlaceAsync(box, byHand: true); }
+        catch (Exception ex) { _main.OnError(ex); }
+        finally { _main.Compositor.ShiftCamera(0, 0); }
+    }
+
+    private async Task PlaceAsync(Box box, bool byHand = false)
+    {
+        await _studio.SetCameraCornersAsync(box, byHand);
         Refresh();
         _main.Cards.ShowAgain();
     }
 
     private async Task ShapeAsync(CameraShape shape)
     {
-        var (corner, size) = (CornerNow, SizeNow);
+        var (box, byHand) = (Resized(SizeNow, shape), CornerNow is null);
         _studio.Config.CameraShape = shape;
-        await PlaceAsync(corner, size);
+        await PlaceAsync(box, byHand);
     }
 
     public void Refresh()

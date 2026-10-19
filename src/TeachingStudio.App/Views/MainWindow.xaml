@@ -315,7 +315,7 @@
                     </Grid.RowDefinitions>
 
                     <views:AspectBox Radius="10" AtTop="True">
-                        <Grid Background="{DynamicResource WellBrush}">
+                        <Grid x:Name="LargePicture" Background="{DynamicResource WellBrush}">
                             <TextBlock Text="{Binding PreviewCaption}" Foreground="#9A97AE" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
@@ -328,7 +328,10 @@
                                     </Style>
                                 </TextBlock.Style>
                             </TextBlock>
-                            <Image Source="{Binding Preview}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="What students see" />
+                            <Image Source="{Binding Preview}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="What viewers see" />
+                            <!-- Around the camera while the mouse is on it: it can be dragged. Only here, viewers don't see it. -->
+                            <Border x:Name="CameraFrame" HorizontalAlignment="Left" VerticalAlignment="Top" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2" CornerRadius="4"
+                                    Visibility="Collapsed" IsHitTestVisible="False" />
                         </Grid>
                     </views:AspectBox>
 

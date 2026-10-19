@@ -25,6 +25,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         CaptureGuard.Attach(this);
+        _ = new CameraDrag(LargePicture, () => DataContext is MainViewModel { Preview: not null } vm ? vm.Corner : null, CameraFrame);
         DataContextChanged += (_, _) =>
         {
             if (DataContext is not MainViewModel vm) return;
