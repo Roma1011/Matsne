@@ -36,7 +36,7 @@ public sealed class SettingsViewModel : ObservableObject
         foreach (var scene in c.Scenes.Where(x => x.Key != StudioDefaults.ShareScene)) Hotkeys.Add(new HotkeyBindingViewModel(scene.Key, scene.DisplayName, scene.Hotkey));
         if (c.FindScene(StudioDefaults.ShareScene) is { } share) Hotkeys.Add(new HotkeyBindingViewModel(share.Key, "Free share: choose a window", share.Hotkey));
         foreach (var key in ToolKeys) Hotkeys.Add(new HotkeyBindingViewModel(key.Key, key.Name, key.Get(c) ?? "") { Heading = key.Heading });
-        Hotkeys[0].Heading = "What students see";
+        Hotkeys[0].Heading = "What viewers see";
         RecordFolder = c.Recording.Folder;
         RecordFolderHint = $"Leave it empty for {new RecordingSettings().FolderOrDefault}. If Windows Security does not let ShowBright write there, " +
                            $"files go to {RecordingSettings.FallbackFolder}.";
@@ -120,7 +120,7 @@ public sealed class SettingsViewModel : ObservableObject
     /// <summary>The window closes: what was tried and not saved is undone.</summary>
     public void Forget() => PanelThemes.Apply(_studio.Config.Panel.Theme);
 
-    // ------------------------------------------------------------------ what students read
+    // ------------------------------------------------------------------ what viewers read
 
     private StudentTexts _language;
     private string _breakTitle, _breakNote, _breakOver;
@@ -147,10 +147,12 @@ public sealed class SettingsViewModel : ObservableObject
     public IReadOnlyList<string> News { get; } =
     [
         "A new name and a new logo: Teaching Studio is now ShowBright.",
+        "Words for every audience: the students' view is now called the audience view.",
+        "Drag the camera with the mouse to any place in the picture.",
         "Lessons with a plan: parts with their minutes, the picture that belongs to each, and your notes.",
-        "Exercise timer, message, link with a QR code, and a picked student, right over the students' picture.",
-        "Snapshots, chapters for recordings, and a summary page to send to the students.",
-        "A check before the lesson: students' view, windows, camera, microphone and free space.",
+        "Exercise timer, message, link with a QR code, and a picked name, right over the viewers' picture.",
+        "Snapshots, chapters for recordings, and a summary page to send to the viewers.",
+        "A check before the lesson: audience view, windows, camera, microphone and free space.",
         "A compact bar that stays in front of your slides, for teaching on one screen.",
         "Search with Ctrl+K: type what you want to do.",
         "The camera corner moves to any corner, in three sizes and three shapes.",
@@ -170,7 +172,7 @@ public sealed class SettingsViewModel : ObservableObject
 
     // ------------------------------------------------------------------ the other pages
 
-    /// <summary>ShowBright builds the students' picture itself (otherwise OBS does).</summary>
+    /// <summary>ShowBright builds the viewers' picture itself (otherwise OBS does).</summary>
     public bool UseBuiltInEngine { get; set; }
     public bool UseObsEngine
     {
@@ -188,7 +190,7 @@ public sealed class SettingsViewModel : ObservableObject
     public string BrowserPath { get; set; }
     public string StartUrl { get; set; }
     public bool AppMode { get; set; }
-    /// <summary>Texts of the break screen, as students read them.</summary>
+    /// <summary>Texts of the break screen, as viewers read them.</summary>
     public string BreakTitle { get => _breakTitle; set => Set(ref _breakTitle, value); }
     public string BreakNote { get => _breakNote; set => Set(ref _breakNote, value); }
     public string BreakOver { get => _breakOver; set => Set(ref _breakOver, value); }

@@ -11,7 +11,7 @@ using TeachingStudio.Engine;
 namespace TeachingStudio.App.Services;
 
 /// <summary>
-/// Small pictures, icons and program names of windows, for the list of Free share. A picture is taken the way students
+/// Small pictures, icons and program names of windows, for the list of Free share. A picture is taken the way viewers
 /// would get the window (Windows Graphics Capture, that window alone), so what the teacher sees there is what is shared.
 /// </summary>
 public static class WindowPictures

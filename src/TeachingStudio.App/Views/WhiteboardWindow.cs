@@ -10,7 +10,7 @@ using TeachingStudio.Core.Windowing;
 
 namespace TeachingStudio.App.Views;
 
-/// <summary>The whiteboard's window, as the students' picture needs it.</summary>
+/// <summary>The whiteboard's window, as the viewers' picture needs it.</summary>
 public interface IWhiteboard
 {
     IntPtr Handle { get; }
@@ -19,7 +19,7 @@ public interface IWhiteboard
 }
 
 /// <summary>
-/// The whiteboard the teacher draws on. Students see only the board, drawn straight into their picture; the buttons
+/// The whiteboard the teacher draws on. Viewers see only the board, drawn straight into their picture; the buttons
 /// above it are the teacher's alone. The ink is the pen's usual drawing layer, on a page of its own, so what is drawn
 /// here never lies over the slides, and is still here when the board is opened again.
 /// </summary>
@@ -62,7 +62,7 @@ public sealed class WhiteboardWindow : Window, IWhiteboard
         back.Style = (Style)FindResource("AccentToolButton");
         var hint = new TextBlock
         {
-            Text = "Students see only the board below.", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0),
+            Text = "Viewers see only the board below.", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0),
             Style = (Style)FindResource("Muted"), FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap,
         };
         var strip = new DockPanel { Margin = new Thickness(4, 7, 10, 7), LastChildFill = true };
@@ -76,7 +76,7 @@ public sealed class WhiteboardWindow : Window, IWhiteboard
         var room = new Grid { Background = Brushes.Black, Children = { _board } };
         room.SizeChanged += (_, e) =>
         {
-            // The board has the shape of the students' picture.
+            // The board has the shape of the viewers' picture.
             var width = Math.Min(e.NewSize.Width, e.NewSize.Height * 16 / 9);
             _board.Width = width;
             _board.Height = width * 9 / 16;
@@ -140,7 +140,7 @@ public sealed class WhiteboardWindow : Window, IWhiteboard
 
     /// <summary>
     /// Opens the board in front of the other windows without taking the keyboard. The first time it lies over
-    /// <paramref name="over"/> (the window students saw until now), as large as the screen allows; later, where it was.
+    /// <paramref name="over"/> (the window viewers saw until now), as large as the screen allows; later, where it was.
     /// </summary>
     public void Open(ScreenRect? over)
     {

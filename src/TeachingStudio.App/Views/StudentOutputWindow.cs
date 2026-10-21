@@ -10,7 +10,7 @@ using TeachingStudio.Core.Windowing;
 namespace TeachingStudio.App.Views;
 
 /// <summary>
-/// The students' view of the built-in engine: the 1920×1080 picture, scaled to the window (1:1 when its content is
+/// The audience view of the built-in engine: the 1920×1080 picture, scaled to the window (1:1 when its content is
 /// 1920×1080 screen pixels, which ShowBright sets up). Google Meet shares this window (Present now → A window).
 /// Unlike the control panel it is never hidden from screen capture, since being shared is its purpose. It holds
 /// nothing else: no desktop, no other window, no notifications.
@@ -22,7 +22,7 @@ namespace TeachingStudio.App.Views;
 /// </summary>
 public sealed class StudentOutputWindow : Window
 {
-    public const string WindowTitle = "ShowBright — students' view";
+    public const string WindowTitle = "ShowBright — audience view";
 
     private const int WM_SYSCOMMAND = 0x0112;
     private const long SC_MINIMIZE = 0xF020;

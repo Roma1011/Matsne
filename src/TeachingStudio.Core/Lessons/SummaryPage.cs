@@ -11,7 +11,7 @@ public sealed record SummaryContent(
     IReadOnlyList<(DateTime At, byte[] Image, string MediaType)> Pictures);
 
 /// <summary>
-/// A page about the lesson for the students: what was covered and for how long, the pictures taken of what they saw, the
+/// A page about the lesson for the viewers: what was covered and for how long, the pictures taken of what they saw, the
 /// links and messages shown. One HTML file with everything in it, so it can be sent, uploaded or printed as it is.
 /// </summary>
 public static class SummaryPage

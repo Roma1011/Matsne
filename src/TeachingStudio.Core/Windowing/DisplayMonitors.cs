@@ -60,7 +60,7 @@ public static class DisplayMonitors
     }
 
     /// <summary>
-    /// Where the student output window (the canvas size, 1:1) is best placed: a screen it fits on, preferring one
+    /// Where the audience window (the canvas size, 1:1) is best placed: a screen it fits on, preferring one
     /// that is not the main screen (out of the way of the slides and the editor), then the largest.
     /// </summary>
     public static MonitorInfo? RecommendForOutput(IReadOnlyList<MonitorInfo> monitors, int width, int height) =>

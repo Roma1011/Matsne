@@ -11,7 +11,7 @@ using TeachingStudio.Core.Studio;
 
 namespace TeachingStudio.Tests;
 
-/// <summary>The panel without its windows: what its buttons do, and what then is in the students' picture.</summary>
+/// <summary>The panel without its windows: what its buttons do, and what then is in the viewers' picture.</summary>
 public static class PanelTests
 {
     [Test]
@@ -97,6 +97,7 @@ public static class PanelTests
         Check.Sequence([false, true, false, false], main.Corner.Corners.Select(c => c.IsActive));
         Check.Equal(CameraCornerViewModel.BoxOf(1, 2, config.CameraShape, 1920, 1080), main.Corner.Shown);
     });
+
     [Test]
     public static void ACameraPutDownByHandStaysOverASmallPicture()
     {
@@ -196,7 +197,7 @@ public static class PanelTests
             show.Execute(null);
             Check.That(cards.AnyShown, what + " is not on");
             await Task.Delay(400); // it fades in
-            Check.That(Differs(before, await SnapshotAsync(main, folder)), what + " is not in the students' picture");
+            Check.That(Differs(before, await SnapshotAsync(main, folder)), what + " is not in the viewers' picture");
             hide();
             Check.That(!cards.AnyShown, what + " is still on");
             await Task.Delay(500); // it fades out
@@ -208,7 +209,7 @@ public static class PanelTests
         await Changes("the name", cards.PickCommand, cards.HideAll);
         await Changes("the timer", cards.ToggleTimerCommand, cards.StopTimer);
         var log = string.Concat(Directory.GetFiles(Path.Combine(folder, "logs")).Select(File.ReadAllText));
-        Check.That(!log.Contains("Ana") && !log.Contains("Luka"), "a student's name is in the log");
+        Check.That(!log.Contains("Ana") && !log.Contains("Luka"), "a picked name is in the log");
     });
 
     [Test]
@@ -227,11 +228,11 @@ public static class PanelTests
         var empty = await SnapshotAsync(main, folder);
         Write("one");
         var one = await SnapshotAsync(main, folder);
-        Check.That(Differs(empty, one), "the text is not on the students' board");
+        Check.That(Differs(empty, one), "the text is not on the viewers' board");
 
         main.Tools.TurnBoard(1);
         Check.That(!main.InkLayer.HasInk, "the second page is new");
-        Check.That(!Differs(empty, await SnapshotAsync(main, folder)), "students see an empty second page");
+        Check.That(!Differs(empty, await SnapshotAsync(main, folder)), "viewers see an empty second page");
         main.Tools.TurnBoard(2);
         Write("two");
         main.Tools.TurnBoard(0);

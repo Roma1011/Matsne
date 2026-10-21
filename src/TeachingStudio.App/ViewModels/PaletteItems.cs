@@ -14,12 +14,12 @@ internal sealed class PaletteItems(MainViewModel main)
         var (tools, ink, cards, lesson, config) = (main.Tools, main.Ink, main.Cards, main.Lesson, main.Studio.Config);
 
         foreach (var tile in main.Scenes)
-            items.Add(new PaletteItem(tile.DisplayName, "Show students", tile.Icon, tile.SwitchCommand, tile.Key, tile.Hotkey, "scene live " + tile.Description));
-        items.Add(new PaletteItem("Free share: choose a window", "Show students", main.Share.Tile.Icon, main.Share.ChooseCommand, null, main.Share.Tile.Hotkey, "share any app program"));
+            items.Add(new PaletteItem(tile.DisplayName, "Show", tile.Icon, tile.SwitchCommand, tile.Key, tile.Hotkey, "scene live " + tile.Description));
+        items.Add(new PaletteItem("Free share: choose a window", "Show", main.Share.Tile.Icon, main.Share.ChooseCommand, null, main.Share.Tile.Hotkey, "share any app program"));
         if (!main.UsesObs)
         {
-            Add(tools.IsWhiteboard ? "Close whiteboard" : "Whiteboard", "Show students", "\uEE56", tools.ToggleWhiteboardCommand, tools.WhiteboardHotkey, "board draw");
-            Add(tools.IsBreak ? "End break" : "Break with a countdown", "Show students", "\uEC32", tools.ToggleBreakCommand, tools.BreakHotkey, "pause coffee");
+            Add(tools.IsWhiteboard ? "Close whiteboard" : "Whiteboard", "Show", "\uEE56", tools.ToggleWhiteboardCommand, tools.WhiteboardHotkey, "board draw");
+            Add(tools.IsBreak ? "End break" : "Break with a countdown", "Show", "\uEC32", tools.ToggleBreakCommand, tools.BreakHotkey, "pause coffee");
         }
         Add(main.LiveCameraOn ? "Turn camera off" : "Turn camera on", "Tool", "\uE714", main.ToggleLiveCameraCommand, config.CameraHotkey, "webcam corner");
         if (!main.UsesObs)
@@ -32,7 +32,7 @@ internal sealed class PaletteItems(MainViewModel main)
             Add("Take a snapshot", "Tool", "\uE722", main.SnapshotCommand, main.SnapshotHotkey, "picture screenshot save copy");
             Add(main.Recording.IsRecording ? "Stop recording" : "Start recording", "Tool", "\uE7C8", main.Recording.ToggleCommand, main.Recording.Hotkey, "record video mp4");
             Add(cards.IsTimerOn ? "Stop the exercise timer" : $"Start a {config.Cards.TimerMinutes} minute timer", "Tool", "\uE916", cards.ToggleTimerCommand, cards.Hotkey, "countdown exercise");
-            Add("Pick a student", "Tool", "\uE716", cards.PickCommand, "", "random name");
+            Add("Pick a name", "Tool", "\uE716", cards.PickCommand, "", "random name");
             if (cards.AnyShown) Add("Take everything off the picture", "Tool", "\uE894", new RelayCommand(cards.HideAll), "", "hide timer message link name");
         }
         Add(ink.IsDrawing ? "Pen off" : "Draw", "Tool", "\uE76D", ink.ToggleDrawingCommand, ink.DrawHotkey, "pen annotate ink");
@@ -41,10 +41,10 @@ internal sealed class PaletteItems(MainViewModel main)
         Add("Start the lesson", "Lesson", "\uE768", lesson.StartCommand, lesson.IsRunning ? "" : main.NextPartHotkey, "plan begin clock");
         Add("Next part of the lesson", "Lesson", "\uE893", lesson.NextCommand, main.NextPartHotkey, "plan");
         Add("End the lesson", "Lesson", "\uE71A", lesson.EndCommand, "", "plan stop finish");
-        Add("Save a summary for students", "Lesson", "\uE8A5", lesson.SummaryCommand, "", "page html export");
+        Add("Save a summary for viewers", "Lesson", "\uE8A5", lesson.SummaryCommand, "", "page html export");
         Add("Prepare lessons", "Lesson", "\uE70F", lesson.EditCommand, "", "plan edit new");
 
-        Add("Open students' view", "Open", "\uE7F4", main.OpenProjectorCommand, "", "output window meet share");
+        Add("Open audience view", "Open", "\uE7F4", main.OpenProjectorCommand, "", "output window meet share");
         Add("Check before the lesson", "Open", "\uE9D5", main.ReadyCheckCommand, "", "ready test microphone");
         Add("Compact bar", "Open", "\uE73F", main.CompactCommand, main.CompactHotkey, "small dock mini");
         Add("Sources", "Open", "\uE737", main.OpenSourcesCommand, "", "windows programs manage");
@@ -53,7 +53,7 @@ internal sealed class PaletteItems(MainViewModel main)
         Add("Start the demo browser", "Open", "\uE774", main.LaunchBrowserCommand, "", "edge chrome clean");
         foreach (var (page, words) in new[]
                  {
-                     ("General", "theme light dark language privacy"), ("Students' picture", "break texts language quality"), ("Hotkeys", "keys shortcuts"),
+                     ("General", "theme light dark language privacy"), ("Viewers' picture", "break texts language quality"), ("Hotkeys", "keys shortcuts"),
                      ("Recording", "microphone folder chapters"), ("Demo browser", "edge chrome"), ("Engine", "obs websocket"), ("About", "version log problem report news"),
                  })
             items.Add(new PaletteItem($"Settings: {page}", "Open", "\uE713", main.OpenSettingsCommand, page, "", words));

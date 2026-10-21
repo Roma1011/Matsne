@@ -17,8 +17,8 @@ public sealed record SourceStatus(string SourceId, string Name, SourceKind Kind,
 
 /// <summary>
 /// Everything the control panel and the CLI do with the studio: switch scenes, keep window sources bound to the
-/// right application windows, crop slides exactly and size windows pixel-perfectly. The students' picture is built
-/// either by ShowBright's own engine (<see cref="Live"/>, drawn by the control panel's students' view) or by
+/// right application windows, crop slides exactly and size windows pixel-perfectly. The viewers' picture is built
+/// either by ShowBright's own engine (<see cref="Live"/>, drawn by the control panel's audience view) or by
 /// OBS, which this class connects to and controls over its WebSocket.
 /// </summary>
 public sealed class StudioController : IAsyncDisposable
@@ -100,7 +100,7 @@ public sealed class StudioController : IAsyncDisposable
 
     // ------------------------------------------------------------------ built-in engine
 
-    /// <summary>OBS builds the students' picture (otherwise ShowBright's own engine does).</summary>
+    /// <summary>OBS builds the viewers' picture (otherwise ShowBright's own engine does).</summary>
     public bool UsesObs => Config.Engine == OutputEngine.Obs;
 
     /// <summary>Scenes can be switched: always with the built-in engine, with OBS once it is connected and set up.</summary>
@@ -114,7 +114,7 @@ public sealed class StudioController : IAsyncDisposable
         ? null
         : Config.Scenes.FirstOrDefault(s => s.ObsName == CurrentProgramScene);
 
-    /// <summary>studio.json changed (scenes, boxes, camera switches, sources): the students' view is laid out again.</summary>
+    /// <summary>studio.json changed (scenes, boxes, camera switches, sources): the audience view is laid out again.</summary>
     public event Action? LayoutChanged;
 
     /// <summary>Starts the built-in engine with the scene that was on air last time (or the first scene).</summary>
@@ -198,7 +198,7 @@ public sealed class StudioController : IAsyncDisposable
     }
 
     /// <summary>
-    /// The break screen covers the students' picture: the camera is switched off meanwhile, not just hidden. Each
+    /// The break screen covers the viewers' picture: the camera is switched off meanwhile, not just hidden. Each
     /// scene keeps its own camera switch. Built-in engine only.
     /// </summary>
     public bool CameraPaused
@@ -215,7 +215,7 @@ public sealed class StudioController : IAsyncDisposable
     private bool _cameraPaused;
 
     /// <summary>
-    /// Where the window students see is on the teacher's screen (the first one of the live scene that is open and
+    /// Where the window viewers see is on the teacher's screen (the first one of the live scene that is open and
     /// captured), or null. Built-in engine only.
     /// </summary>
     public ScreenRect? LiveWindowOnScreen()
@@ -262,7 +262,7 @@ public sealed class StudioController : IAsyncDisposable
             _overlays.Clear();
             foreach (var binding in _bindings.Values) binding.AppliedCrop = null;
             Notice?.Invoke($"Linked {linked} scene items to the ones OBS already has (studio.json had lost their OBS ids), " +
-                           $"so slide crops and the drawing layer reach the students again. Previous studio.json: {backup}");
+                           $"so slide crops and the drawing layer reach the viewers again. Previous studio.json: {backup}");
             return linked;
         }
         catch (ObsRequestException)
@@ -584,7 +584,7 @@ public sealed class StudioController : IAsyncDisposable
                 ? MissingWindowText(source, snapshot)
                 : StudioDefaults.IsBuiltInInk(source)
                     ? "The drawing layer is not open. It opens with the panel."
-                    : $"{source.Match.Describe()} is not running. Start it to draw on the students' picture.");
+                    : $"{source.Match.Describe()} is not running. Start it to draw on the viewers' picture.");
 
         var fallback = source.Adapter == SourceAdapter.PowerPointSlideShow &&
                        window.ClassName == WindowGeometry.FullScreenSlideShowClass
@@ -626,7 +626,7 @@ public sealed class StudioController : IAsyncDisposable
         var size = geometryNote ?? $"{window.ClientWidth}x{window.ClientHeight}";
         if (window.IsMinimized)
             return new SourceStatus(source.Id, source.DisplayName, source.Kind, SourceState.Warning,
-                $"Minimized, so students see its last picture. Restore it: {window.Title}", window);
+                $"Minimized, so viewers see its last picture. Restore it: {window.Title}", window);
         return new SourceStatus(source.Id, source.DisplayName, source.Kind, SourceState.Live, $"{window.Title} ({size})", window)
         {
             CapturedWidth = Math.Max(0, window.ClientWidth - crop.Left - crop.Right),
@@ -673,10 +673,10 @@ public sealed class StudioController : IAsyncDisposable
     {
         if (source.Adapter == SourceAdapter.ScreenOverlay)
         {
-            // The pen's ink is drawn straight into the students' view; there is no window to capture.
+            // The pen's ink is drawn straight into the audience view; there is no window to capture.
             Live.StopWindow(source.Id);
             return StudioDefaults.IsBuiltInInk(source)
-                ? Status(source, SourceState.Live, "ShowBright's pen, drawn straight into the students' view")
+                ? Status(source, SourceState.Live, "ShowBright's pen, drawn straight into the audience view")
                 : Status(source, SourceState.Warning,
                     $"{source.Match.Describe()}: the built-in engine shows only ShowBright's own pen (Drawing). Switch to OBS in Settings to use another drawing app.");
         }
@@ -707,7 +707,7 @@ public sealed class StudioController : IAsyncDisposable
 
         if (window.IsMinimized)
             return new SourceStatus(source.Id, source.DisplayName, source.Kind, SourceState.Warning,
-                $"Minimized, so students see its last picture. Restore it: {window.Title}", window);
+                $"Minimized, so viewers see its last picture. Restore it: {window.Title}", window);
         if (Live.WindowOf(source.Id)?.Error is { } error)
             return new SourceStatus(source.Id, source.DisplayName, source.Kind, SourceState.Warning,
                 $"{window.Title}: {error} ShowBright tries again every {LiveCapture.RetryInterval.TotalSeconds:0} seconds.", window);
@@ -729,7 +729,7 @@ public sealed class StudioController : IAsyncDisposable
 
     private SharedWindow? _shared;
     private string? _sceneBeforeShare;
-    /// <summary>How long students keep the scene before, while the first picture of a shared window is on its way.</summary>
+    /// <summary>How long viewers keep the scene before, while the first picture of a shared window is on its way.</summary>
     private static readonly TimeSpan FirstPictureWait = TimeSpan.FromSeconds(1.5);
     /// <summary>How long a minimized window may take to come back before it counts as not available.</summary>
     private static readonly TimeSpan RestoreWait = TimeSpan.FromSeconds(3);
@@ -765,9 +765,9 @@ public sealed class StudioController : IAsyncDisposable
     }
 
     /// <summary>
-    /// Shows students this one window and nothing else: it goes on air in the Free share scene. Only this window is
+    /// Shows viewers this one window and nothing else: it goes on air in the Free share scene. Only this window is
     /// shown, never another one of the same program, and nothing when it closes. A minimized window is restored.
-    /// Students keep the scene before until the window's first picture is there; if it cannot be captured, that scene
+    /// Viewers keep the scene before until the window's first picture is there; if it cannot be captured, that scene
     /// (and the window shared before) stays.
     /// </summary>
     public async Task ShareWindowAsync(WindowInfo window)
@@ -825,7 +825,7 @@ public sealed class StudioController : IAsyncDisposable
         if (pinned is null || (pinned.ProcessId != window.ProcessId && !window.IsMinimized))
             throw new InvalidOperationException($"“{window.Title}” can't be shown: it was closed, or it shows a video call now. Choose another window.");
         if (WindowGeometry.HidesFromCapture(window.Handle))
-            throw new InvalidOperationException($"“{window.Title}” hides itself from every screen capture, so students would see only black.");
+            throw new InvalidOperationException($"“{window.Title}” hides itself from every screen capture, so viewers would see only black.");
         return pinned;
     }
 
@@ -877,7 +877,7 @@ public sealed class StudioController : IAsyncDisposable
 
     /// <summary>
     /// Shows Split Screen with these two halves. A chosen window is shown exactly, never another window of the same
-    /// program, and nothing when it closes; a minimized one is restored. Students keep the scene before until each
+    /// program, and nothing when it closes; a minimized one is restored. Viewers keep the scene before until each
     /// chosen window's first picture is there; if one can't be captured, nothing changes. Built-in engine only: OBS's
     /// scene has the slides and the code editor.
     /// </summary>
@@ -942,7 +942,7 @@ public sealed class StudioController : IAsyncDisposable
     }
 
     /// <summary>
-    /// Forgets the shared window. If students see it, the scene that was on air before comes back first. Returns that
+    /// Forgets the shared window. If viewers see it, the scene that was on air before comes back first. Returns that
     /// scene, or null when another scene is on air anyway.
     /// </summary>
     public async Task<SceneDefinition?> StopSharingAsync()
@@ -1215,7 +1215,7 @@ public sealed class StudioController : IAsyncDisposable
 
     /// <summary>
     /// Puts the camera corner of every scene at one place and size, live and remembered. One corner for the whole
-    /// studio: students find the teacher where they were in the scene before.
+    /// studio: viewers find the teacher where they were in the scene before.
     /// </summary>
     /// <param name="byHand">
     /// Put there with the mouse: in the live scene it stays exactly there. In a scene the user does not see now, it still
@@ -1472,17 +1472,17 @@ public sealed class StudioController : IAsyncDisposable
     public async Task<string> SnapProjectorAsync()
     {
         var projector = FindProjectorWindows().FirstOrDefault()
-                        ?? throw new InvalidOperationException("No OBS program projector is open. Use Open students' view first.");
+                        ?? throw new InvalidOperationException("No OBS program projector is open. Use Open audience view first.");
         return await SizeProjectorAsync(projector);
     }
 
-    /// <summary>The screen chosen for the student output window, if it is connected.</summary>
+    /// <summary>The screen chosen for the audience window, if it is connected.</summary>
     public MonitorInfo? OutputMonitor => DisplayMonitors.Find(Config.OutputMonitor);
 
     private Task<string> SizeProjectorAsync(WindowInfo projector) => PlaceStudentWindowAsync(projector.Handle, projector.Title);
 
     /// <summary>
-    /// Moves a student output window (the students' view or OBS's projector) onto the chosen screen, top right, with a
+    /// Moves an audience window (the audience view or OBS's projector) onto the chosen screen, top right, with a
     /// client area of exactly the canvas size, so Google Meet receives the picture 1:1. Returns a one-line report.
     /// </summary>
     public async Task<string> PlaceStudentWindowAsync(IntPtr handle, string title)
@@ -1500,7 +1500,7 @@ public sealed class StudioController : IAsyncDisposable
         var fits = w == Config.Canvas.Width && h == Config.Canvas.Height
             ? ""
             : $" (not {Config.Canvas.Width}x{Config.Canvas.Height}: the screen is too small for it; choose a larger one in the setup guide)";
-        return $"The students' view is open at {w}x{h}{where}{fits}. In Meet choose Present now, A window, then “{title}”.";
+        return $"The audience view is open at {w}x{h}{where}{fits}. In Meet choose Present now, A window, then “{title}”.";
     }
 
     public IReadOnlyList<WindowInfo> FindProjectorWindows() =>
@@ -1587,7 +1587,7 @@ public sealed class StudioController : IAsyncDisposable
     /// <summary>
     /// Keeps every screen-overlay item (LiveDraw) exactly on top of the window item it covers: crops the drawing
     /// layer to the on-screen rectangle that the covered item shows, and gives it the same scale and position on
-    /// the canvas. Ink drawn over the slide on screen therefore lands on the same spot of the slide for students.
+    /// the canvas. Ink drawn over the slide on screen therefore lands on the same spot of the slide for viewers.
     /// </summary>
     private async Task SyncOverlaysAsync(bool force)
     {

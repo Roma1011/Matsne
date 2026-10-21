@@ -19,7 +19,7 @@ namespace TeachingStudio.App.ViewModels;
 
 /// <summary>
 /// State and commands of the main control panel. Owns the engine (built-in, or the connection loop to OBS), the
-/// source sync loop, the students' view, the program preview and the global hotkeys.
+/// source sync loop, the audience view, the program preview and the global hotkeys.
 /// </summary>
 public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 {
@@ -33,7 +33,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private readonly InkOverlayWindow _inkLayer;
     /// <summary>The built-in engine's picture.</summary>
     private readonly StageCompositor _compositor;
-    /// <summary>The built-in engine's students' view, while it is open.</summary>
+    /// <summary>The built-in engine's audience view, while it is open.</summary>
     private StudentOutputWindow? _output;
     private bool _warnedMinimized;
     private readonly Dispatcher _dispatcher = Application.Current.Dispatcher;
@@ -147,7 +147,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     /// <summary>The Teaching tools card: zoom, spotlight, whiteboard, break and the rest (built-in engine).</summary>
     public TeachingToolsViewModel Tools { get; }
 
-    /// <summary>The Record button: the students' view to an MP4 file.</summary>
+    /// <summary>The Record button: the audience view to an MP4 file.</summary>
     public RecordingViewModel Recording { get; }
 
     /// <summary>What happened in the lesson: for the chapters of a recording and the summary page.</summary>
@@ -162,22 +162,22 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public PaletteViewModel Search { get; }
 
     public bool IsConnected => _studio.IsConnected;
-    /// <summary>OBS builds the students' picture (otherwise ShowBright's own engine does).</summary>
+    /// <summary>OBS builds the viewers' picture (otherwise ShowBright's own engine does).</summary>
     public bool UsesObs => _studio.UsesObs;
     public bool IsStudioReady => _studio.IsReady && !_busy;
-    /// <summary>The built-in engine's students' view is open.</summary>
+    /// <summary>The built-in engine's audience view is open.</summary>
     public bool IsStudentViewOpen => _output is { IsLoaded: true };
     /// <summary>The built-in engine's live picture, for tests.</summary>
     public StageCompositor Compositor => _compositor;
 
-    /// <summary>What students see now, by its name: a scene, "Whiteboard", "Break".</summary>
+    /// <summary>What viewers see now, by its name: a scene, "Whiteboard", "Break".</summary>
     public string LiveName { get => _liveName; private set => Set(ref _liveName, value); }
-    /// <summary>Why students do not see what they should, or null when all is well.</summary>
+    /// <summary>Why viewers do not see what they should, or null when all is well.</summary>
     public string? LiveProblem { get => _liveProblem; private set { if (Set(ref _liveProblem, value)) OnPropertyChanged(nameof(LiveHint)); } }
-    /// <summary>One line under the large picture: the problem, or what is left to do before students see it.</summary>
+    /// <summary>One line under the large picture: the problem, or what is left to do before viewers see it.</summary>
     public string LiveHint => LiveProblem ?? (UsesObs || IsStudentViewOpen
-        ? "Students see this picture and nothing else."
-        : "Not shared yet. Open the students' view, then share that window in Meet.");
+        ? "Viewers see this picture and nothing else."
+        : "Not shared yet. Open the audience view, then share that window in Meet.");
     /// <summary>The live scene has a camera corner, and it is on.</summary>
     public bool LiveCameraOn => _studio.LiveScene is { HasCameraSwitch: true, CameraOn: true } && !Tools.IsBreak;
     public bool LiveHasCamera => _studio.LiveScene is { HasCameraSwitch: true };
@@ -192,7 +192,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     /// <summary>Hotkeys that do not work, and why.</summary>
     public IReadOnlyList<string> HotkeyProblems => _hotkeyProblems;
 
-    /// <summary>The picture inside the students' view, in screen pixels.</summary>
+    /// <summary>The picture inside the audience view, in screen pixels.</summary>
     public (int Width, int Height) StudentViewSize =>
         _output is { IsLoaded: true } open && WindowGeometry.GetClientScreenRect(open.Handle) is { } r ? (r.Width, r.Height) : (0, 0);
 
@@ -209,7 +209,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     public string OutputToolTip => UsesObs
         ? "Open the OBS program output as a 1920×1080 window, or bring the open one back to that size. Share this window in Google Meet (Present now → A window), never the entire screen."
-        : "Open the students' view: a 1920×1080 window with exactly what students see. If it is open, this brings it back to that size. Share this window in Google Meet (Present now → A window), never the entire screen.";
+        : "Open the audience view: a 1920×1080 window with exactly what viewers see. If it is open, this brings it back to that size. Share this window in Google Meet (Present now → A window), never the entire screen.";
     private bool CanControlScenes => IsStudioReady;
 
     /// <summary>The connection to OBS, shown only with the OBS engine.</summary>
@@ -251,7 +251,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public ICommand ReadyCheckCommand { get; }
     /// <summary>Swaps the panel for the compact bar and back.</summary>
     public ICommand CompactCommand { get; }
-    /// <summary>Saves the picture students see, and puts it on the clipboard.</summary>
+    /// <summary>Saves the picture viewers see, and puts it on the clipboard.</summary>
     public ICommand SnapshotCommand { get; }
     public ICommand OpenSearchCommand { get; }
     /// <summary>Shows a tab of the right column (parameter: its name).</summary>
@@ -273,8 +273,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public async Task StartAsync()
     {
         Log(UsesObs
-            ? $"ShowBright {AppInfo.Version} started. Students only ever see OBS's program output."
-            : $"ShowBright {AppInfo.Version} started. Students only ever see the students' view.");
+            ? $"ShowBright {AppInfo.Version} started. Viewers only ever see OBS's program output."
+            : $"ShowBright {AppInfo.Version} started. Viewers only ever see the audience view.");
         if (_studio.Config.Panel.SeenVersion != AppInfo.Version)
         {
             // The first start of this version. A new user has the setup guide open and needs no news.
@@ -288,7 +288,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         _syncTimer.Start();
     }
 
-    /// <summary>Starts what builds the students' picture: the built-in engine, or the connection to OBS.</summary>
+    /// <summary>Starts what builds the viewers' picture: the built-in engine, or the connection to OBS.</summary>
     private async Task StartEngineAsync()
     {
         OnEngineChanged();
@@ -365,8 +365,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             await StopEngineAsync(wasObs: !UsesObs);
             _lastConnectError = null;
             Log(UsesObs
-                ? "Engine: OBS. ShowBright connects to OBS and switches its scenes; students see OBS's program output."
-                : "Engine: built-in. ShowBright builds the students' view itself; OBS is not needed (it is left as it is).", LogLevel.Success);
+                ? "Engine: OBS. ShowBright connects to OBS and switches its scenes; viewers see OBS's program output."
+                : "Engine: built-in. ShowBright builds the audience view itself; OBS is not needed (it is left as it is).", LogLevel.Success);
             await StartEngineAsync();
         }
         else
@@ -381,7 +381,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         }
         if (UsesObs && _studio.Config.Connection.AutoConnect) _connectTimer.Start(); else _connectTimer.Stop();
         ConfigChanged();
-        Cards.ShowAgain(); // the students' language may be another one
+        Cards.ShowAgain(); // the viewers' language may be another one
     }
 
     /// <summary>Everything the panel shows differently for the two engines.</summary>
@@ -400,7 +400,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         CommandManager.InvalidateRequerySuggested();
     }
 
-    /// <summary>The built-in engine started, or its students' view was opened, changed or closed.</summary>
+    /// <summary>The built-in engine started, or its audience view was opened, changed or closed.</summary>
     private void UpdateBuiltInStatus()
     {
         if (UsesObs) return;
@@ -411,7 +411,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     }
 
     /// <summary>
-    /// The screen neither turns off nor locks while students watch or a recording runs: Windows would stop drawing, and
+    /// The screen neither turns off nor locks while viewers watch or a recording runs: Windows would stop drawing, and
     /// they would see a frozen picture.
     /// </summary>
     private void KeepScreenOn() => KeepAwake.Set(IsStudentViewOpen || Recording.IsRecording);
@@ -514,8 +514,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public string SnapshotHotkey { get; private set; } = "";
     public string NextPartHotkey { get; private set; } = "";
     public string CompactHotkey { get; private set; } = "";
-    public string SnapshotToolTip => "Save a picture of what students see now and copy it. It is also in the lesson's summary page." + (SnapshotHotkey.Length == 0 ? "" : $" Hotkey: {SnapshotHotkey}.");
-    public string CompactToolTip => "Swap the panel for a small bar that stays in front. Students never see it." + (CompactHotkey.Length == 0 ? "" : $" Hotkey: {CompactHotkey}.");
+    public string SnapshotToolTip => "Save a picture of what viewers see now and copy it. It is also in the lesson's summary page." + (SnapshotHotkey.Length == 0 ? "" : $" Hotkey: {SnapshotHotkey}.");
+    public string CompactToolTip => "Swap the panel for a small bar that stays in front. Viewers never see it." + (CompactHotkey.Length == 0 ? "" : $" Hotkey: {CompactHotkey}.");
 
     private void HotkeyFails(string problem)
     {
@@ -696,7 +696,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     private void UpdateLiveScene()
     {
-        // While the whiteboard or the break screen covers it, no scene is live for the students.
+        // While the whiteboard or the break screen covers it, no scene is live for the viewers.
         var live = Tools.CoverName is null && _studio.IsReady ? _studio.CurrentProgramScene : "";
         foreach (var tile in AllTiles) tile.IsLive = !string.IsNullOrEmpty(live) && tile.ObsName == live;
         Share.Refresh();
@@ -713,7 +713,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         Corner.Refresh();
     }
 
-    /// <summary>Students see less than the scene should show: a window that is not open, or is minimized.</summary>
+    /// <summary>Viewers see less than the scene should show: a window that is not open, or is minimized.</summary>
     private string? FindLiveProblem()
     {
         if (UsesObs && !IsConnected) return "ShowBright is not connected to OBS.";
@@ -725,10 +725,10 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         var missing = windows.Where(x => x.Status!.State is SourceState.Missing or SourceState.Unassigned).ToList();
         if (missing.Count > 0)
             return missing.Count == windows.Count
-                ? $"Students see an empty picture. {missing[0].Status!.Detail}"
+                ? $"Viewers see an empty picture. {missing[0].Status!.Detail}"
                 : $"{missing[0].Source!.DisplayName} is missing in the picture. {missing[0].Status!.Detail}";
         return windows.FirstOrDefault(x => x.Status!.State == SourceState.Warning).Status is { } warning
-            ? warning.Window is { IsMinimized: true } ? $"{warning.Name} is minimized: students see its last picture. Restore it." : warning.Detail
+            ? warning.Window is { IsMinimized: true } ? $"{warning.Name} is minimized: viewers see its last picture. Restore it." : warning.Detail
             : null;
     }
 
@@ -786,8 +786,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     }
 
     /// <summary>
-    /// Saves the students' picture as a PNG file and copies it, so it can be pasted into a chat at once. It holds
-    /// exactly what students see: nothing of the desktop.
+    /// Saves the viewers' picture as a PNG file and copies it, so it can be pasted into a chat at once. It holds
+    /// exactly what viewers see: nothing of the desktop.
     /// </summary>
     public async Task TakeSnapshotAsync()
     {
@@ -819,7 +819,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public Action<IntPtr> BringToFront { get; set; } = WindowGeometry.BringToFront;
 
     /// <summary>
-    /// Free share: students see this one window and nothing else. It also comes to the front on the teacher's screen,
+    /// Free share: viewers see this one window and nothing else. It also comes to the front on the teacher's screen,
     /// ready to be used.
     /// </summary>
     public async Task ShareWindowAsync(WindowInfo window)
@@ -828,7 +828,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         ErrorText = null; // it is on air: an earlier problem is over
         // It replaces the whiteboard or the break like a scene does, and starts without zoom and spotlight.
         Tools.ShowScene(changed: true);
-        Log($"Live: Free share. Students see only “{FreeShareViewModel.Shorten(window.Title)}”.", LogLevel.Success);
+        Log($"Live: Free share. Viewers see only “{FreeShareViewModel.Shorten(window.Title)}”.", LogLevel.Success);
         BringToFront(window.Handle);
         UpdateLiveScene();
         await SyncAsync();
@@ -850,7 +850,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             : _studio.Config.FindSource(c.SourceId ?? "")?.DisplayName ?? "?";
     }
 
-    /// <summary>Ends Free share: the window is forgotten, and students are back at the scene before.</summary>
+    /// <summary>Ends Free share: the window is forgotten, and viewers are back at the scene before.</summary>
     public async Task StopSharingAsync()
     {
         var back = await _studio.StopSharingAsync();
@@ -941,7 +941,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     }
 
     /// <summary>
-    /// Opens the built-in engine's students' view (or brings it back), on the chosen screen at exactly the canvas
+    /// Opens the built-in engine's audience view (or brings it back), on the chosen screen at exactly the canvas
     /// size, so Meet receives the picture 1:1.
     /// </summary>
     public async Task OpenStudentViewAsync()
@@ -959,12 +959,12 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
                 _warnedMinimized = false;
                 UpdateBuiltInStatus();
             };
-            output.PutBehind += () => Log("Students' view put behind your other windows instead of minimized: Meet keeps showing it live. Its taskbar button brings it back.");
+            output.PutBehind += () => Log("Audience view put behind your other windows instead of minimized: Meet keeps showing it live. Its taskbar button brings it back.");
             output.Closed += (_, _) =>
             {
                 if (ReferenceEquals(_output, output)) _output = null;
                 UpdateBuiltInStatus();
-                Log("Students' view closed, so Meet stops showing it. Open students' view brings it back.", LogLevel.Warning);
+                Log("Audience view closed, so Meet stops showing it. Open audience view brings it back.", LogLevel.Warning);
             };
             _output = output;
             output.Show();
@@ -974,16 +974,16 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         Log(placed, LogLevel.Success);
     }
 
-    /// <summary>The students' view to record: opened first when it is closed.</summary>
+    /// <summary>The audience view to record: opened first when it is closed.</summary>
     private async Task<IntPtr> StudentViewForRecordingAsync()
     {
         if (_output is not { IsLoaded: true }) await OpenStudentViewAsync();
         return _output?.Handle is { } handle && handle != IntPtr.Zero
             ? handle
-            : throw new InvalidOperationException("The students' view could not be opened, so there is nothing to record.");
+            : throw new InvalidOperationException("The audience view could not be opened, so there is nothing to record.");
     }
 
-    /// <summary>Moves an open student output window (students' view or OBS projector) to the chosen screen again.</summary>
+    /// <summary>Moves an open audience window (audience view or OBS projector) to the chosen screen again.</summary>
     public async Task PlaceOpenOutputAsync()
     {
         if (UsesObs)
@@ -1073,7 +1073,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             if (_output is { IsLoaded: true, IsMinimized: true } && !_warnedMinimized)
             {
                 _warnedMinimized = true;
-                Log("The students' view is minimized: Meet shows a frozen picture. Restore it (it may lie behind your other windows).", LogLevel.Warning);
+                Log("The audience view is minimized: Meet shows a frozen picture. Restore it (it may lie behind your other windows).", LogLevel.Warning);
             }
         }
         catch (Exception ex) when (ex is ObsRequestException or ObsConnectionException or InvalidOperationException)

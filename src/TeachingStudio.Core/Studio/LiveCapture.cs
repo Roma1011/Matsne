@@ -82,7 +82,7 @@ public sealed class LiveCapture : IDisposable
     /// <summary>The camera that has been giving pictures since the source was last switched on.</summary>
     private readonly Dictionary<string, string> _cameraShown = new();
 
-    /// <summary>A feed was started, replaced or stopped: what the students' view shows has to be looked up again.</summary>
+    /// <summary>A feed was started, replaced or stopped: what the audience view shows has to be looked up again.</summary>
     public event Action? FeedsChanged;
 
     public WindowFeed? WindowOf(string sourceId) => _windows.GetValueOrDefault(sourceId);

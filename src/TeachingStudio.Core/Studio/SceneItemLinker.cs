@@ -6,7 +6,7 @@ namespace TeachingStudio.Core.Studio;
 /// Matches the scene items of studio.json to the items an OBS scene already has. studio.json remembers each item's
 /// OBS id; when those ids are missing or stale (the file was restored from a backup, copied, or written by another
 /// run), every sync would skip the items: the slides lose their crop and the drawing layer never reaches the
-/// student output. Linking gives them back their ids without creating or changing anything in OBS.
+/// audience output. Linking gives them back their ids without creating or changing anything in OBS.
 /// </summary>
 public static class SceneItemLinker
 {

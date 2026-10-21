@@ -15,7 +15,7 @@ using TeachingStudio.Core.Windowing;
 namespace TeachingStudio.App.ViewModels;
 
 /// <summary>
-/// The setup guide: connects to OBS, picks the screen for the student output window, builds the studio in OBS and
+/// The setup guide: connects to OBS, picks the screen for the audience window, builds the studio in OBS and
 /// picks the camera, so ShowBright fits any computer. It opens by itself on the very first start, and any time
 /// from Setup guide in the toolbar. Every step can be skipped; nothing is deleted.
 /// </summary>
@@ -257,28 +257,28 @@ public sealed record HotkeyLine(string Keys, string What);
 
 public sealed class WelcomeStepViewModel(SetupGuideViewModel guide) : GuideStepViewModel(guide, "Welcome",
     "Set up ShowBright on this computer",
-    "Students see one clean picture: your slides, code or demo, your camera and your ink. Never your desktop, " +
+    "Viewers see one clean picture: your slides, code or demo, your camera and your ink. Never your desktop, " +
     "notifications, OBS or other tabs. This guide fits ShowBright to this computer in about five minutes.")
 {
     public IReadOnlyList<GuideLine> Plan { get; } = guide.Main.UsesObs
         ?
         [
-            new("\uE7F4", "OBS", "ShowBright drives OBS Studio, which builds the student picture."),
-            new("\uE7F8", "Screens", "Choose the screen for the students' view, the window you share in Google Meet."),
+            new("\uE7F4", "OBS", "ShowBright drives OBS Studio, which builds the picture viewers see."),
+            new("\uE7F8", "Screens", "Choose the screen for the audience view, the window you share in Google Meet."),
             new("\uE90F", "Studio", "Builds the teaching scenes in OBS, in their own profile and scene collection."),
             new("\uE714", "Camera", "Pick your camera, look at yourself, mirror it if you like."),
-            new("\uE930", "Ready", "How to share the students' view, and the hotkeys."),
+            new("\uE930", "Ready", "How to share the audience view, and the hotkeys."),
         ]
         :
         [
-            new("\uE7F8", "Screens", "Choose the screen for the students' view, the window you share in Google Meet."),
+            new("\uE7F8", "Screens", "Choose the screen for the audience view, the window you share in Google Meet."),
             new("\uE714", "Camera", "Pick your camera, look at yourself, mirror it if you like."),
-            new("\uE930", "Ready", "How to share the students' view, and the hotkeys."),
+            new("\uE930", "Ready", "How to share the audience view, and the hotkeys."),
         ];
 
     public string SafetyText { get; } = guide.Main.UsesObs
         ? "Safe to run any time: nothing is deleted. OBS's settings are backed up before ShowBright changes them, your own OBS profiles and scene collections stay as they are, and every step can be skipped with Next."
-        : "Safe to run any time: nothing is deleted, and every step can be skipped with Next. ShowBright builds the students' picture itself, so OBS is not needed (Settings can switch to OBS).";
+        : "Safe to run any time: nothing is deleted, and every step can be skipped with Next. ShowBright builds the viewers' picture itself, so OBS is not needed (Settings can switch to OBS).";
 }
 
 // ---------------------------------------------------------------------------------------------- 2 OBS
@@ -291,7 +291,7 @@ public sealed class ObsStepViewModel : GuideStepViewModel
     private bool _showConnect;
 
     public ObsStepViewModel(SetupGuideViewModel guide) : base(guide, "OBS", "Connect to OBS Studio",
-        "OBS builds the picture students see. ShowBright controls it through OBS's WebSocket server: only on this " +
+        "OBS builds the picture viewers see. ShowBright controls it through OBS's WebSocket server: only on this " +
         "computer, and only with OBS's password, which ShowBright reads from OBS's own settings for your Windows account.")
     {
         DownloadObsCommand = new RelayCommand(() => SetupGuideViewModel.OpenUrl("https://obsproject.com/download"));
@@ -403,9 +403,9 @@ public sealed class ScreensStepViewModel : GuideStepViewModel
     private double _mapHeight;
     private string _fitText = "";
 
-    public ScreensStepViewModel(SetupGuideViewModel guide) : base(guide, "Screens", "Where should the students' view go?",
-        "Students see one window, the students' view. You share it in Google Meet: Present now, A window. It has to be " +
-        "1920 × 1080 on screen, so text reaches students 1:1. It may lie behind your slides and editor: Meet still sends it. " +
+    public ScreensStepViewModel(SetupGuideViewModel guide) : base(guide, "Screens", "Where should the audience view go?",
+        "Viewers see one window, the audience view. You share it in Google Meet: Present now, A window. It has to be " +
+        "1920 × 1080 on screen, so text reaches viewers 1:1. It may lie behind your slides and editor: Meet still sends it. " +
         "Your slides, editor and the pen can be on any screen.")
     {
         SelectCommand = new RelayCommand(p => Select(p as MonitorOptionViewModel));
@@ -468,8 +468,8 @@ public sealed class ScreensStepViewModel : GuideStepViewModel
         _selected = option;
         var canvas = Studio.Config.Canvas;
         FitText = option.Fits
-            ? $"The students' view opens in the top-right corner of {option.Name} (screen {option.Number}), at {canvas.Width} × {canvas.Height}."
-            : $"{option.Name} has less room than the {canvas.Width} × {canvas.Height} students' view needs, so the window " +
+            ? $"The audience view opens in the top-right corner of {option.Name} (screen {option.Number}), at {canvas.Width} × {canvas.Height}."
+            : $"{option.Name} has less room than the {canvas.Width} × {canvas.Height} audience view needs, so the window " +
               "cannot be shown whole on it." + (HasSeveral ? " Choose a larger screen if you can." : " A larger or second screen is better for teaching.");
     }
 
@@ -480,8 +480,8 @@ public sealed class ScreensStepViewModel : GuideStepViewModel
         if (Studio.Config.OutputMonitor == monitor.Id) return;
         Studio.Config.OutputMonitor = monitor.Id;
         Studio.SaveConfig();
-        Main.Log($"Students' view: {monitor.Name} (screen {_selected.Number}).");
-        // A student output window that is open already moves now.
+        Main.Log($"Audience view: {monitor.Name} (screen {_selected.Number}).");
+        // A audience window that is open already moves now.
         await Main.PlaceOpenOutputAsync();
     }
 }
@@ -587,7 +587,7 @@ public sealed class CameraStepViewModel : GuideStepViewModel
     private bool _blurAvailable;
 
     public CameraStepViewModel(SetupGuideViewModel guide) : base(guide, "Camera", "Choose your camera",
-        "Pick the camera students should see. ShowBright chooses a sharp 16:9 picture mode for it and shows it in every " +
+        "Pick the camera viewers should see. ShowBright chooses a sharp 16:9 picture mode for it and shows it in every " +
         "scene that has a camera. No camera? Choose “No camera”: everything else works without one.")
     {
         SelectCommand = new AsyncCommand(p => SelectAsync((CameraOptionViewModel)p!), Guide.OnError, p => p is CameraOptionViewModel { IsEnabled: true });
@@ -707,7 +707,7 @@ public sealed class CameraStepViewModel : GuideStepViewModel
         }
         // The built-in engine's picture is shown live; OBS's comes as a screenshot every half second.
         if (!Main.UsesObs) Preview = Main.Compositor.Preview;
-        var shows = Main.UsesObs ? "OBS shows" : "Students see";
+        var shows = Main.UsesObs ? "OBS shows" : "Viewers see";
         PreviewCaption = string.IsNullOrEmpty(_restoreScene) || _restoreScene == scene.ObsName
             ? _cameraSwitchedOn is null
                 ? $"Live: {scene.DisplayName}."
@@ -774,8 +774,8 @@ public sealed class CameraStepViewModel : GuideStepViewModel
 
 public sealed class ReadyStepViewModel(SetupGuideViewModel guide) : GuideStepViewModel(guide, "Ready", "You are ready to teach",
     guide.Main.UsesObs
-        ? "Before each lecture: start OBS and ShowBright, open the students' view, and share that window in Google Meet."
-        : $"Before each lecture: start ShowBright, click Open students' view, and in Google Meet share the window “{Views.StudentOutputWindow.WindowTitle}”.")
+        ? "Before you go live: start OBS and ShowBright, open the audience view, and share that window in Google Meet."
+        : $"Before you go live: start ShowBright, click Open audience view, and in Google Meet share the window “{Views.StudentOutputWindow.WindowTitle}”.")
 {
     /// <summary>The window to pick in Google Meet, by the title Meet lists it with.</summary>
     public string ShareInMeet { get; } =
@@ -783,7 +783,7 @@ public sealed class ReadyStepViewModel(SetupGuideViewModel guide) : GuideStepVie
 
     public CheckItemViewModel ObsRow { get; } = new(guide.Main.UsesObs ? "OBS" : "Engine");
     public CheckItemViewModel StudioRow { get; } = new("Studio");
-    public CheckItemViewModel ScreenRow { get; } = new("Students' view");
+    public CheckItemViewModel ScreenRow { get; } = new("Audience view");
     public CheckItemViewModel CameraRow { get; } = new("Camera");
     public ObservableCollection<HotkeyLine> Hotkeys { get; } = [];
     public ICommand OpenProjectorCommand => Main.OpenProjectorCommand;
@@ -812,7 +812,7 @@ public sealed class ReadyStepViewModel(SetupGuideViewModel guide) : GuideStepVie
         var config = Studio.Config;
         if (!Main.UsesObs)
         {
-            ObsRow.Update("Ready", "Built-in: ShowBright builds the students' view itself. OBS is not needed.");
+            ObsRow.Update("Ready", "Built-in: ShowBright builds the audience view itself. OBS is not needed.");
             StudioRow.Update("Ready", $"{config.Scenes.Count(s => s.Key != StudioDefaults.ShareScene)} scenes, switched with the hotkeys below, and Free share for any other window.");
         }
         else

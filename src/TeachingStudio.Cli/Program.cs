@@ -38,12 +38,12 @@ try
             return 0;
     }
 
-    // The other commands drive OBS. With the built-in engine the control panel builds the students' picture
-    // itself, and switching OBS's scenes from here would change nothing students see.
+    // The other commands drive OBS. With the built-in engine the control panel builds the viewers' picture
+    // itself, and switching OBS's scenes from here would change nothing viewers see.
     if (studio.Config.Engine == OutputEngine.BuiltIn)
     {
-        Console.Error.WriteLine($"“{command}” drives OBS, but ShowBright builds the students' picture itself (built-in engine). " +
-                                "Use the control panel and its hotkeys, or switch to OBS in Settings → What builds the students' picture.");
+        Console.Error.WriteLine($"“{command}” drives OBS, but ShowBright builds the viewers' picture itself (built-in engine). " +
+                                "Use the control panel and its hotkeys, or switch to OBS in Settings → What builds the viewers' picture.");
         return 2;
     }
 
@@ -207,8 +207,8 @@ static async Task PrintStatusAsync(StudioController studio)
         Console.WriteLine($"  {s.State,-10} {s.Name,-22} {s.Detail}");
     var projectors = studio.FindProjectorWindows();
     Console.WriteLine(projectors.Count == 0
-        ? "Student output: no program projector open"
-        : "Student output: " + string.Join(", ", projectors.Select(p => $"\"{p.Title}\" {p.ClientWidth}x{p.ClientHeight}")));
+        ? "Audience output: no program projector open"
+        : "Audience output: " + string.Join(", ", projectors.Select(p => $"\"{p.Title}\" {p.ClientWidth}x{p.ClientHeight}")));
 }
 
 static string ReadSecret()
@@ -229,7 +229,7 @@ static void PrintHelp() => Console.WriteLine("""
     ShowBright CLI
 
     Every command except windows and password drives OBS, so it works only with the OBS engine
-    (Settings → What builds the students' picture).
+    (Settings → What builds the viewers' picture).
 
       status                 Connection, video settings, scenes and source status
       setup                  Create/repair ShowBright's profile and scene collection (backs up first)
@@ -237,7 +237,7 @@ static void PrintHelp() => Console.WriteLine("""
       scene <key|name>       Switch program scene (presentation, coding, database, browser, split, camera, fullscreen)
       layout coding "<name>" Live Coding layout: "Code only" or "Code + slides"
       fit <source> [scene]   Resize a source window so it is captured 1:1 (slides, code, database, browser, app)
-      projector [snap]       Open the 1920x1080 student output window (or re-size an open one)
+      projector [snap]       Open the 1920x1080 audience window (or re-size an open one)
       browser                Start the dedicated demo browser (clean profile)
       camera ["<name>"]      List cameras (* = in use), or switch to the one whose name contains <name>
       scene-camera [<scene|live> on|off|toggle]

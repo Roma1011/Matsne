@@ -12,7 +12,7 @@ namespace TeachingStudio.App.ViewModels;
 
 /// <summary>
 /// The Lesson tab: a lesson prepared beforehand, taught part by part. It shows how much time is left in the part and
-/// when the lesson will end, and puts on air what was planned for each part. Students see nothing of the plan itself.
+/// when the lesson will end, and puts on air what was planned for each part. Viewers see nothing of the plan itself.
 /// </summary>
 public sealed class LessonViewModel : ObservableObject
 {
@@ -166,7 +166,7 @@ public sealed class LessonViewModel : ObservableObject
         run.End(DateTime.Now);
         _timer.Stop();
         if (_main.Tools.IsBreak && run.CurrentPart?.Show == LessonPlan.Break) _main.Tools.IsBreak = false;
-        _main.Log($"Lesson ended after {Minutes(run.Elapsed(DateTime.Now))}. A summary page for students can be saved in the Lesson tab.", LogLevel.Success);
+        _main.Log($"Lesson ended after {Minutes(run.Elapsed(DateTime.Now))}. A summary page for viewers can be saved in the Lesson tab.", LogLevel.Success);
         Changed();
         CommandManager.InvalidateRequerySuggested();
     }
@@ -270,11 +270,11 @@ public sealed class LessonViewModel : ObservableObject
 
     // ------------------------------------------------------------------ summary
 
-    /// <summary>Saves a page about the lesson for the students and shows it in its folder.</summary>
+    /// <summary>Saves a page about the lesson for the viewers and shows it in its folder.</summary>
     private async Task SaveSummaryAsync()
     {
         var path = await WriteSummaryAsync();
-        _main.Log($"Summary saved: {path}. Look through it before you send it to the students.", LogLevel.Success);
+        _main.Log($"Summary saved: {path}. Look through it before you send it to the viewers.", LogLevel.Success);
         _main.ShowInFolder(path);
     }
 

@@ -11,8 +11,8 @@ using TeachingStudio.Engine;
 namespace TeachingStudio.App.ViewModels;
 
 /// <summary>
-/// The Record button: records the students' view, exactly what students see, to an MP4 file with the microphone.
-/// Never the desktop: the recording is made from the students' view window alone, which holds nothing else.
+/// The Record button: records the audience view, exactly what viewers see, to an MP4 file with the microphone.
+/// Never the desktop: the recording is made from the audience view window alone, which holds nothing else.
 /// </summary>
 public sealed class RecordingViewModel : ObservableObject
 {
@@ -30,7 +30,7 @@ public sealed class RecordingViewModel : ObservableObject
     public event Action? StateChanged;
 
     /// <param name="main">The control panel.</param>
-    /// <param name="studentView">Opens the students' view if needed and returns its window.</param>
+    /// <param name="studentView">Opens the audience view if needed and returns its window.</param>
     public RecordingViewModel(MainViewModel main, Func<Task<IntPtr>> studentView)
     {
         _main = main;
@@ -67,9 +67,9 @@ public sealed class RecordingViewModel : ObservableObject
                 return $"Recording to {r.Path}" +
                        (r.MicrophoneName is { } mic ? $"\nSound: {mic}" : "\nNo sound" + (r.AudioError is { } e ? $": {e}" : "")) +
                        $"\nClick to stop and save{key}.";
-            if (_studio.UsesObs) return "With OBS, record in OBS itself (Start Recording). The Record button records the built-in engine's students' view.";
-            return $"Record exactly what students see, with your microphone, to an MP4 file in {_studio.Config.Recording.FolderOrDefault}. " +
-                   $"Opens the students' view if it is closed{key}. Never your desktop or other windows.";
+            if (_studio.UsesObs) return "With OBS, record in OBS itself (Start Recording). The Record button records the built-in engine's audience view.";
+            return $"Record exactly what viewers see, with your microphone, to an MP4 file in {_studio.Config.Recording.FolderOrDefault}. " +
+                   $"Opens the audience view if it is closed{key}. Never your desktop or other windows.";
         }
     }
 
@@ -134,7 +134,7 @@ public sealed class RecordingViewModel : ObservableObject
     {
         if (_recorder is { } recorder && recorder.Finished.IsCompleted)
         {
-            // It stopped on its own (the students' view was closed, or the disk is full).
+            // It stopped on its own (the audience view was closed, or the disk is full).
             Finish(recorder);
             return;
         }

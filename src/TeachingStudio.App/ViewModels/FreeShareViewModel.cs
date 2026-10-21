@@ -10,7 +10,7 @@ using TeachingStudio.Core.Windowing;
 namespace TeachingStudio.App.ViewModels;
 
 /// <summary>
-/// The Free share button under the scenes: choose any open window, and students see that window alone. While another scene
+/// The Free share button under the scenes: choose any open window, and viewers see that window alone. While another scene
 /// is live, the window stays at hand and comes back with one click.
 /// </summary>
 public sealed class FreeShareViewModel : ObservableObject
@@ -39,10 +39,10 @@ public sealed class FreeShareViewModel : ObservableObject
     public ICommand ChooseCommand { get; }
     /// <summary>Puts the window chosen last back on air.</summary>
     public ICommand ShowAgainCommand { get; }
-    /// <summary>Forgets the window; students are back at the scene before.</summary>
+    /// <summary>Forgets the window; viewers are back at the scene before.</summary>
     public ICommand StopCommand { get; }
 
-    /// <summary>Students see the shared window's scene now.</summary>
+    /// <summary>Viewers see the shared window's scene now.</summary>
     public bool IsLive => Tile.IsLive;
     public bool CanShowAgain => _studio.IsSharing && !IsLive;
     public bool CanStop => _studio.Shared is not null && (IsLive || _studio.IsSharing);
@@ -51,18 +51,18 @@ public sealed class FreeShareViewModel : ObservableObject
 
     /// <summary>What happens now, in one line.</summary>
     public string StatusText => _studio.Shared is null
-        ? IsLive ? "No window is shared: students see an empty background." : "Choose any open window, such as Calculator. Students see only that window."
+        ? IsLive ? "No window is shared: viewers see an empty background." : "Choose any open window, such as Calculator. Viewers see only that window."
         : _studio.SharedState switch
         {
-            SharedWindowState.Closed when IsLive => $"{WindowName} was closed. Students see an empty background now.",
-            SharedWindowState.Closed => "Choose any open window, such as Calculator. Students see only that window.",
-            SharedWindowState.VideoCall => $"{WindowName} shows the video call now, so students do not see it.",
-            SharedWindowState.Hidden => $"{WindowName} is not on the screen now, so students do not see it.",
-            SharedWindowState.Minimized when IsLive => $"{WindowName} is minimized: students see its last picture. Restore it.",
-            _ => IsLive ? $"Students see only {WindowName}." : $"{WindowName} is ready. Students do not see it now.",
+            SharedWindowState.Closed when IsLive => $"{WindowName} was closed. Viewers see an empty background now.",
+            SharedWindowState.Closed => "Choose any open window, such as Calculator. Viewers see only that window.",
+            SharedWindowState.VideoCall => $"{WindowName} shows the video call now, so viewers do not see it.",
+            SharedWindowState.Hidden => $"{WindowName} is not on the screen now, so viewers do not see it.",
+            SharedWindowState.Minimized when IsLive => $"{WindowName} is minimized: viewers see its last picture. Restore it.",
+            _ => IsLive ? $"Viewers see only {WindowName}." : $"{WindowName} is ready. Viewers do not see it now.",
         };
 
-    /// <summary>Students do not see what the teacher may think they see.</summary>
+    /// <summary>Viewers do not see what the teacher may think they see.</summary>
     public bool IsWarning => IsLive && _studio.SharedState is not SharedWindowState.Visible;
 
     /// <summary>Re-reads everything after a look at the windows or a scene switch, and tells once when the window closed.</summary>
@@ -75,17 +75,17 @@ public sealed class FreeShareViewModel : ObservableObject
         _told = state;
         if (state is SharedWindowState.Closed)
             _main.Log(IsLive
-                ? $"Free share: {WindowName} was closed. Students see an empty background; choose another window or a scene."
+                ? $"Free share: {WindowName} was closed. Viewers see an empty background; choose another window or a scene."
                 : $"Free share: {WindowName} was closed and is forgotten.", IsLive ? LogLevel.Warning : LogLevel.Info);
         else if (state is SharedWindowState.VideoCall)
-            _main.Log($"Free share: {WindowName} shows the video call now, so students do not see it.", LogLevel.Warning);
+            _main.Log($"Free share: {WindowName} shows the video call now, so viewers do not see it.", LogLevel.Warning);
         CommandManager.InvalidateRequerySuggested();
     }
 
     internal static string Shorten(string title) => title.Length <= 60 ? title : title[..59].TrimEnd() + "…";
 }
 
-/// <summary>The list of open windows that Free share opens: pick one, and students see it alone.</summary>
+/// <summary>The list of open windows that Free share opens: pick one, and viewers see it alone.</summary>
 public sealed class SharePickerViewModel : ObservableObject
 {
     /// <summary>Pixels of the small pictures (twice their size on the screen, for scaled displays).</summary>
@@ -130,7 +130,7 @@ public sealed class SharePickerViewModel : ObservableObject
         }
     }
 
-    /// <summary>What to know about the chosen window before students see it.</summary>
+    /// <summary>What to know about the chosen window before viewers see it.</summary>
     public string Hint => Selected?.Hint ?? "Choose a window.";
 
     /// <summary>Why the window could not be shared, or null.</summary>
@@ -229,10 +229,10 @@ public sealed class ShareCandidateViewModel(WindowInfo window, bool isShared) : 
     /// <summary>Shown where the picture would be.</summary>
     public string? Placeholder => Picture is not null ? null : _hidesFromCapture ? "Can't be shared" : _window.IsMinimized ? "Minimized" : "…";
 
-    public string Hint => _hidesFromCapture ? "This program hides its window from every screen capture: students would see only black."
+    public string Hint => _hidesFromCapture ? "This program hides its window from every screen capture: viewers would see only black."
         : _window.IsMinimized ? "This window is minimized. It is restored when you share it."
-        : Browsers.Contains(_window.ExeName, StringComparer.OrdinalIgnoreCase) ? "Students see every tab you open in this window, and its address bar."
-        : "Students see this window alone, also while other windows cover it.";
+        : Browsers.Contains(_window.ExeName, StringComparer.OrdinalIgnoreCase) ? "Viewers see every tab you open in this window, and its address bar."
+        : "Viewers see this window alone, also while other windows cover it.";
 
     public void Update(WindowInfo now, bool isShared)
     {

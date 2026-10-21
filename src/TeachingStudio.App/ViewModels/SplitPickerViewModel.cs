@@ -62,7 +62,7 @@ public sealed class SplitPickerViewModel : ObservableObject
     /// <summary>Why the halves could not be shown, or null.</summary>
     public string? Problem { get => _problem; private set => Set(ref _problem, value); }
 
-    /// <summary>What to know about the choice before students see it.</summary>
+    /// <summary>What to know about the choice before viewers see it.</summary>
     public string Hint
     {
         get
@@ -71,8 +71,8 @@ public sealed class SplitPickerViewModel : ObservableObject
             if (ReferenceEquals(Left, Right)) return "Choose two different ones: the same can't be on both halves.";
             var windows = new[] { Left, Right }.OfType<ShareCandidateViewModel>().ToList();
             if (windows.FirstOrDefault(w => !w.CanShare) is { } hidden) return $"“{FreeShareViewModel.Shorten(hidden.Title)}”: {hidden.Hint}";
-            var warning = windows.Select(w => w.Hint).FirstOrDefault(h => !h.StartsWith("Students see this window alone", StringComparison.Ordinal));
-            return warning ?? "Students see these two side by side, and nothing else: not your desktop or notifications.";
+            var warning = windows.Select(w => w.Hint).FirstOrDefault(h => !h.StartsWith("Viewers see this window alone", StringComparison.Ordinal));
+            return warning ?? "Viewers see these two side by side, and nothing else: not your desktop or notifications.";
         }
     }
 

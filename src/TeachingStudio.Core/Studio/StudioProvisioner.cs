@@ -89,7 +89,7 @@ public sealed class StudioProvisioner(ObsApi api, StudioConfig config, WindowEnu
         var backup = ObsConfigFiles.Backup("before-showbright-setup");
         Report($"Backed up OBS settings to {backup}");
 
-        // 1. Profile with the student-facing video settings.
+        // 1. Profile with the audience-facing video settings.
         var (currentProfile, profiles) = await api.GetProfileListAsync();
         if (!profiles.Contains(config.ProfileName))
         {

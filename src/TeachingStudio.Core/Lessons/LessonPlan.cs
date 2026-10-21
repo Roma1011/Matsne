@@ -3,17 +3,17 @@ using System.Text.RegularExpressions;
 
 namespace TeachingStudio.Core.Lessons;
 
-/// <summary>One part of a lesson: what it is about, how long it should take, and what students see when it starts.</summary>
+/// <summary>One part of a lesson: what it is about, how long it should take, and what viewers see when it starts.</summary>
 public sealed class LessonPart
 {
     public string Title { get; set; } = "";
     public int Minutes { get; set; } = 10;
     /// <summary>
     /// What goes on air when the part starts: a scene's key, <see cref="LessonPlan.Whiteboard"/> or
-    /// <see cref="LessonPlan.Break"/>. Null: what students see stays as it is.
+    /// <see cref="LessonPlan.Break"/>. Null: what viewers see stays as it is.
     /// </summary>
     public string? Show { get; set; }
-    /// <summary>For the teacher only; never on the students' picture.</summary>
+    /// <summary>For the teacher only; never on the viewers' picture.</summary>
     public string Notes { get; set; } = "";
 }
 

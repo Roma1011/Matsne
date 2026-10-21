@@ -24,9 +24,11 @@ public static class Product
     public static readonly string[] WhatsNew =
     [
         "A new name and a new logo: Teaching Studio is now ShowBright.",
-        "Lessons with a plan: parts with their minutes, what students see, and your notes.",
-        "A timer, a message, a link with its QR code and a picked student over the students' picture.",
-        "Snapshots, chapters for recordings, and a summary page for the students.",
+        "Words for every audience: the students' view is now called the audience view.",
+        "Drag the camera with the mouse to any place in the picture.",
+        "Lessons with a plan: parts with their minutes, what viewers see, and your notes.",
+        "A timer, a message, a link with its QR code and a picked name over the viewers' picture.",
+        "Snapshots, chapters for recordings, and a summary page for the viewers.",
         "A check before the lesson, and a compact bar for teaching on one screen.",
         "A new panel with live pictures of every scene, in dark and light.",
     ];

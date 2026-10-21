@@ -44,7 +44,7 @@
                 <TextBlock Text="Settings" Style="{StaticResource PageTitle}" FontSize="19" Margin="12,0,0,12" />
                 <StackPanel x:Name="Pages">
                     <RadioButton x:Name="GeneralPage" Style="{StaticResource Page}" Content="General" IsChecked="True" />
-                    <RadioButton x:Name="PicturePage" Style="{StaticResource Page}" Content="Students' picture" />
+                    <RadioButton x:Name="PicturePage" Style="{StaticResource Page}" Content="Viewers' picture" />
                     <RadioButton x:Name="HotkeysPage" Style="{StaticResource Page}" Content="Hotkeys" />
                     <RadioButton x:Name="RecordingPage" Style="{StaticResource Page}" Content="Recording" />
                     <RadioButton x:Name="BrowserPage" Style="{StaticResource Page}" Content="Demo browser" />
@@ -80,19 +80,19 @@
                         </StackPanel>
                         <TextBlock Text="Privacy" Style="{StaticResource Group}" />
                         <CheckBox Content="Hide ShowBright's own windows from every screen capture" IsChecked="{Binding HideFromCapture}" />
-                        <TextBlock Style="{StaticResource CheckHint}" Text="Recommended. Even if you shared a whole screen by mistake, students would not see the panel, your notes or the list of names." />
+                        <TextBlock Style="{StaticResource CheckHint}" Text="Recommended. Even if you shared a whole screen by mistake, viewers would not see the panel, your notes or the list of names." />
                         <TextBlock Text="Large picture in the panel" Style="{StaticResource Group}" />
-                        <CheckBox Content="Show what students see" IsChecked="{Binding PreviewEnabled}" />
-                        <TextBlock Style="{StaticResource CheckHint}" Text="Turn it off only if this computer is too slow. Students notice no difference." />
+                        <CheckBox Content="Show what viewers see" IsChecked="{Binding PreviewEnabled}" />
+                        <TextBlock Style="{StaticResource CheckHint}" Text="Turn it off only if this computer is too slow. Viewers notice no difference." />
                         <Button Style="{StaticResource ToolButton}" Margin="0,8,0,0" HorizontalAlignment="Left" Content="Open settings folder" Command="{Binding OpenConfigFolderCommand}" />
                     </StackPanel>
 
-                    <!-- Students' picture -->
+                    <!-- Viewers' picture -->
                     <StackPanel Visibility="{Binding IsChecked, ElementName=PicturePage, Converter={StaticResource BoolToVisibility}}">
-                        <TextBlock Text="Students' picture" Style="{StaticResource Title}" />
+                        <TextBlock Text="Viewers' picture" Style="{StaticResource Title}" />
                         <TextBlock Text="Language of your lessons" Style="{StaticResource Label}" Margin="0,0,0,5" />
                         <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" DisplayMemberPath="Language" Width="260" HorizontalAlignment="Left" AutomationProperties.Name="Language of your lessons" />
-                        <TextBlock Style="{StaticResource Hint}" Text="For the words ShowBright shows to students: break, timer, link, picked name and the summary page. The panel stays in English." />
+                        <TextBlock Style="{StaticResource Hint}" Text="For the words ShowBright shows to viewers: break, timer, link, picked name and the summary page. The panel stays in English." />
                         <TextBlock Text="Break" Style="{StaticResource Group}" />
                         <TextBlock Text="Above the countdown" Style="{StaticResource Label}" Margin="0,0,0,5" />
                         <TextBox Text="{Binding BreakTitle}" MaxLength="60" AutomationProperties.Name="Above the countdown" />
@@ -103,7 +103,7 @@
                         <TextBox Text="{Binding BreakOver}" MaxLength="120" AutomationProperties.Name="When the time is up" />
                         <TextBlock Text="Sharp text" Style="{StaticResource Group}" />
                         <CheckBox Content="Resize a window to its place in the picture when its scene goes live" IsChecked="{Binding PixelPerfectOnSwitch}" />
-                        <TextBlock Style="{StaticResource CheckHint}" Text="Students then get its text pixel for pixel. Off, a window is resized only when you click Fit in the Sources tab." />
+                        <TextBlock Style="{StaticResource CheckHint}" Text="Viewers then get its text pixel for pixel. Off, a window is resized only when you click Fit in the Sources tab." />
                     </StackPanel>
 
                     <!-- Hotkeys -->
@@ -144,7 +144,7 @@
                     <!-- Recording -->
                     <StackPanel Visibility="{Binding IsChecked, ElementName=RecordingPage, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="Recording" Style="{StaticResource Title}" />
-                        <TextBlock Style="{StaticResource Muted}" Text="A recording holds exactly what students see, as a 1920×1080 MP4 file with your voice. Never your desktop, other windows or notifications." />
+                        <TextBlock Style="{StaticResource Muted}" Text="A recording holds exactly what viewers see, as a 1920×1080 MP4 file with your voice. Never your desktop, other windows or notifications." />
                         <TextBlock Text="Folder" Style="{StaticResource Label}" Margin="0,18,0,5" />
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Content="Open" Command="{Binding OpenRecordingsCommand}" AutomationProperties.Name="Open the folder" />
@@ -180,7 +180,7 @@
                     <!-- Engine -->
                     <StackPanel Visibility="{Binding IsChecked, ElementName=EnginePage, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="Engine" Style="{StaticResource Title}" />
-                        <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,14" Text="What builds the students' picture. Scenes, hotkeys, sources and the pen are the same with both." />
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,14" Text="What builds the viewers' picture. Scenes, hotkeys, sources and the pen are the same with both." />
                         <RadioButton GroupName="Engine" IsChecked="{Binding UseBuiltInEngine}">
                             <StackPanel>
                                 <TextBlock Text="ShowBright itself" FontWeight="SemiBold" />
@@ -236,7 +236,7 @@
                         </ItemsControl>
                         <TextBlock Text="When something goes wrong" Style="{StaticResource Group}" />
                         <TextBlock Style="{StaticResource Muted}"
-                                   Text="A problem report is one ZIP file with the log of the last two weeks and your settings. Students' names, your lessons and passwords are left out; titles of windows you showed are in it. It is only saved on this computer. Sending it is up to you." />
+                                   Text="A problem report is one ZIP file with the log of the last two weeks and your settings. The names in your list, your lessons and passwords are left out; titles of windows you showed are in it. It is only saved on this computer. Sending it is up to you." />
                         <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                             <Button Style="{StaticResource ToolButton}" Margin="0" Content="Save problem report" Command="{Binding SaveReportCommand}" />
                             <Button Style="{StaticResource ToolButton}" Content="Open log" Command="{Binding OpenLogsCommand}" />

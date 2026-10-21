@@ -33,7 +33,7 @@ public sealed class InkToolbarViewModel : ObservableObject
     private InkTool _tool;
     /// <summary>
     /// The tool that returns after a text. Over the windows the text tool is for one text: otherwise a later click,
-    /// into a password box for example, would open a new text that students read.
+    /// into a password box for example, would open a new text that viewers read.
     /// </summary>
     private InkTool _beforeText;
     private string _drawHotkey = "";
@@ -178,7 +178,7 @@ public sealed class InkToolbarViewModel : ObservableObject
     public string DrawText => IsFreehand ? "Drawing" : "Draw";
     public string VisibilityText => IsInkVisible ? "Hide ink" : "Show ink";
     public string VisibilityToolTip => IsInkVisible
-        ? "Hide ink: the ink disappears for you and the students, but is kept. Click again to show it."
+        ? "Hide ink: the ink disappears for you and the viewers, but is kept. Click again to show it."
         : "Show ink: bring the hidden ink back.";
     public string VisibilityIcon => IsInkVisible ? "\uED1A" : "\uE890";
 
@@ -196,7 +196,7 @@ public sealed class InkToolbarViewModel : ObservableObject
     }
 
     public string DrawToolTip =>
-        "Draw on any window: students see the ink exactly where you draw." +
+        "Draw on any window: viewers see the ink exactly where you draw." +
         (DrawHotkey.Length == 0 ? "" : $" {DrawHotkey} turns the pen on and off.") +
         " Keyboard and clicker keep going to PowerPoint while you draw.";
 
@@ -214,7 +214,7 @@ public sealed class InkToolbarViewModel : ObservableObject
             : IsDrawing
             ? "The pen is on: draw anywhere on the screen. Esc turns it off, Ctrl+Z undoes. This panel and the taskbar stay clickable."
             : !IsInkVisible
-                ? "Ink hidden from you and the students. Show ink brings it back."
+                ? "Ink hidden from you and the viewers. Show ink brings it back."
                 : $"The pen is off: clicks go to your apps, the ink stays.{(DrawHotkey.Length == 0 ? "" : $" {DrawHotkey} turns the pen on.")}";
 
     /// <summary>Raised when a shape gets selected or lets go (Delete is taken only while one is selected).</summary>

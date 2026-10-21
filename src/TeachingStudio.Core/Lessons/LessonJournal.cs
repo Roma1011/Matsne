@@ -13,7 +13,7 @@ public sealed record JournalEntry(DateTime At, JournalKind Kind, string Text, st
 
 /// <summary>
 /// What happened in the lesson, in order. It feeds the chapters of a recording and the lesson's summary page, and holds
-/// nothing that students did not see (window titles are not in it).
+/// nothing that viewers did not see (window titles are not in it).
 /// </summary>
 public sealed class LessonJournal
 {

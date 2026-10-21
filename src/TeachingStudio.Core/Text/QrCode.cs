@@ -3,7 +3,7 @@ using System.Text;
 namespace TeachingStudio.Core.Text;
 
 /// <summary>
-/// Makes a QR code (ISO/IEC 18004) of a text, so students can open a link with their phone. Bytes in UTF-8, error
+/// Makes a QR code (ISO/IEC 18004) of a text, so viewers can open a link with their phone. Bytes in UTF-8, error
 /// correction M (a video call blurs small squares), and the smallest of the versions 1 to 20 that holds it.
 /// </summary>
 public sealed class QrCode

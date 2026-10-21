@@ -9,7 +9,7 @@ public sealed record MicrophoneInfo(string Name, string Id, bool IsDefault);
 
 /// <summary>
 /// Records one window to an MP4 file: H.264 video at a fixed size and frame rate, and the microphone as AAC.
-/// ShowBright records the students' view, so the file holds exactly what students saw: never the desktop,
+/// ShowBright records the audience view, so the file holds exactly what viewers saw: never the desktop,
 /// other windows or notifications. The window is captured with Windows Graphics Capture, also while other windows
 /// cover it; a picture of another size is fitted in with black bars.
 /// <para>
@@ -34,7 +34,7 @@ public sealed unsafe class LectureRecorder : IDisposable
     private long _lastAudioEnd;
     private volatile float _level;
 
-    /// <param name="window">The window to record (the students' view).</param>
+    /// <param name="window">The window to record (the audience view).</param>
     /// <param name="path">The MP4 file; its folder is created.</param>
     /// <param name="width">Width of the video, in pixels (even).</param>
     /// <param name="height">Height of the video, in pixels (even).</param>
@@ -388,7 +388,7 @@ public sealed unsafe class LectureRecorder : IDisposable
             if (capture.Error is { } error)
             {
                 Error = error.Contains("closed", StringComparison.OrdinalIgnoreCase)
-                    ? "The students' view was closed, so recording stopped. The file is saved."
+                    ? "The audience view was closed, so recording stopped. The file is saved."
                     : error + " Recording stopped; the file is saved.";
                 break;
             }

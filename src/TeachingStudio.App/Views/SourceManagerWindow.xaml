@@ -119,7 +119,7 @@
                                                Visibility="{Binding BlurNote, Converter={StaticResource NullToCollapsed}}" />
                                     <CheckBox Content="Mirror (flip left-right)" IsChecked="{Binding Mirror}" Margin="0,6,0,0" />
                                     <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"
-                                               Text="Changes at once, in every scene with the camera. Mirrored, you look as in a mirror: point right and your hand goes right. Text you hold up to the camera then reads backwards for students." />
+                                               Text="Changes at once, in every scene with the camera. Mirrored, you look as in a mirror: point right and your hand goes right. Text you hold up to the camera then reads backwards for viewers." />
                                 </StackPanel>
                             </Border>
 
@@ -190,7 +190,7 @@
                                 <StackPanel>
                                     <TextBlock Text="Placed by itself" Style="{StaticResource SectionTitle}" />
                                     <TextBlock TextWrapping="Wrap"
-                                               Text="What you draw on the slide or in the editor lands on the same spot for students. Move or resize the windows as you like; the ink follows within two seconds." />
+                                               Text="What you draw on the slide or in the editor lands on the same spot for viewers. Move or resize the windows as you like; the ink follows within two seconds." />
                                     <TextBlock Text="{Binding OverlayText}" Margin="0,10,0,0" FontSize="12" Style="{StaticResource Muted}" />
                                     <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="0,10,0,0"
                                                Text="Draw with the pen under the large picture in the main window (Draw, or Ctrl+Alt+F9). Windows that overlap on screen share the ink drawn where they overlap." />

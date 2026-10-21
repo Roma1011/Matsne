@@ -20,7 +20,7 @@ public static class CaptureGuard
     public static void Apply(Window window)
     {
         // The drawing layer is what OBS captures for the ink; hiding it would black out the annotations. The
-        // students' view is what Meet shares.
+        // audience view is what Meet shares.
         if (window is Views.InkOverlayWindow or Views.StudentOutputWindow) return;
         var handle = new WindowInteropHelper(window).Handle;
         if (handle != IntPtr.Zero) WindowGeometry.ExcludeFromCapture(handle, Enabled);

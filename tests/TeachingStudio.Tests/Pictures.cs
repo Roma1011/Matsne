@@ -78,7 +78,7 @@ internal static class Pictures
 
                 var settings = new SettingsWindow(main) { ShowActivated = false };
                 settings.Show();
-                foreach (var page in new[] { "General", "Students' picture", "Hotkeys", "Recording", "Demo browser", "Engine", "About" })
+                foreach (var page in new[] { "General", "Viewers' picture", "Hotkeys", "Recording", "Demo browser", "Engine", "About" })
                 {
                     settings.ShowPage(page);
                     await Draw(settings, $"settings-{page.ToLowerInvariant().Replace(" ", "-").Replace("'", "")}-{name}");

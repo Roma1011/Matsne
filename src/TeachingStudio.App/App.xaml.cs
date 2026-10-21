@@ -70,7 +70,7 @@ public partial class App : Application
 
     /// <summary>
     /// Errors nobody handled are written to the log. Those of the user interface do not end the program: a lesson goes
-    /// on, and students keep seeing the picture.
+    /// on, and viewers keep seeing the picture.
     /// </summary>
     private void CatchErrors()
     {

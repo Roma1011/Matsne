@@ -22,7 +22,7 @@ public sealed record ReadyItem(string State, string Title, string Detail, string
 }
 
 /// <summary>
-/// The check before a lesson: whether students will see and hear what the teacher thinks, and whether the recording has
+/// The check before a lesson: whether viewers will see and hear what the teacher thinks, and whether the recording has
 /// a place to go. It looks again every two seconds, so a line turns green as soon as its problem is gone.
 /// </summary>
 public sealed class ReadyCheckViewModel : ObservableObject
@@ -111,23 +111,23 @@ public sealed class ReadyCheckViewModel : ObservableObject
     private ReadyItem Obs() => !_studio.IsConnected
         ? new ReadyItem("Error", "OBS", "ShowBright is not connected to OBS.", "Setup guide", _main.OpenSetupGuideCommand)
         : _studio.FindProjectorWindows().Count == 0
-            ? new ReadyItem("Error", "Students' output", "The OBS output window is not open, so there is nothing to share in Meet.", "Open it", _main.OpenProjectorCommand)
-            : new ReadyItem("Good", "Students' output", "The OBS output window is open.");
+            ? new ReadyItem("Error", "Audience output", "The OBS output window is not open, so there is nothing to share in Meet.", "Open it", _main.OpenProjectorCommand)
+            : new ReadyItem("Good", "Audience output", "The OBS output window is open.");
 
     private ReadyItem StudentsView()
     {
         if (!_main.IsStudentViewOpen)
-            return new ReadyItem("Error", "Students' view", "It is closed, so there is nothing to share in Meet.", "Open it", _main.OpenProjectorCommand);
+            return new ReadyItem("Error", "Audience view", "It is closed, so there is nothing to share in Meet.", "Open it", _main.OpenProjectorCommand);
         var (w, h) = _main.StudentViewSize;
         var canvas = _studio.Config.Canvas;
         return w == canvas.Width && h == canvas.Height
-            ? new ReadyItem("Good", "Students' view", $"Open at {w}×{h}, so students get every pixel.")
-            : new ReadyItem("Warning", "Students' view", $"Open at {w}×{h} instead of {canvas.Width}×{canvas.Height}: small text is less sharp.", "Bring it back to size", _main.OpenProjectorCommand);
+            ? new ReadyItem("Good", "Audience view", $"Open at {w}×{h}, so viewers get every pixel.")
+            : new ReadyItem("Warning", "Audience view", $"Open at {w}×{h} instead of {canvas.Width}×{canvas.Height}: small text is less sharp.", "Bring it back to size", _main.OpenProjectorCommand);
     }
 
     private ReadyItem LiveScene()
     {
-        if (_main.Tools.CoverName is { } cover) return new ReadyItem("Info", "On air", $"Students see the {cover.ToLowerInvariant()} instead of a scene.");
+        if (_main.Tools.CoverName is { } cover) return new ReadyItem("Info", "On air", $"Viewers see the {cover.ToLowerInvariant()} instead of a scene.");
         return _main.LiveProblem is { } problem
             ? new ReadyItem("Warning", "On air", $"{_main.LiveName}. {problem}")
             : new ReadyItem("Good", "On air", $"{_main.LiveName}, with its windows open.");
@@ -137,8 +137,8 @@ public sealed class ReadyCheckViewModel : ObservableObject
     {
         var call = _studio.Windows.GetWindows().FirstOrDefault(VideoCallWindows.IsCall);
         return call is null
-            ? new ReadyItem("Info", "Video call", "No call window is open yet. In Meet choose Present now, then A window, then the students' view.")
-            : new ReadyItem("Good", "Video call", $"“{FreeShareViewModel.Shorten(call.Title)}” is open. It never appears in the students' picture.");
+            ? new ReadyItem("Info", "Video call", "No call window is open yet. In Meet choose Present now, then A window, then the audience view.")
+            : new ReadyItem("Good", "Video call", $"“{FreeShareViewModel.Shorten(call.Title)}” is open. It never appears in the viewers' picture.");
     }
 
     private ReadyItem? Camera()
@@ -149,7 +149,7 @@ public sealed class ReadyCheckViewModel : ObservableObject
         if (status is { State: SourceState.Error or SourceState.Unassigned or SourceState.Missing })
             return new ReadyItem("Warning", "Camera", status.Detail, "Choose camera", _main.OpenSetupGuideCommand);
         if (on && status is { State: SourceState.Warning }) return new ReadyItem("Warning", "Camera", status.Detail, "Choose camera", _main.OpenSetupGuideCommand);
-        return new ReadyItem(on ? "Good" : "Info", "Camera", on ? "Students see you in this scene." : "Off in this scene. The camera light is on only while students see you.");
+        return new ReadyItem(on ? "Good" : "Info", "Camera", on ? "Viewers see you in this scene." : "Off in this scene. The camera light is on only while viewers see you.");
     }
 
     private ReadyItem Microphone()
@@ -192,7 +192,7 @@ public sealed class ReadyCheckViewModel : ObservableObject
         if (!GetSystemPowerStatus(out var power) || power.BatteryFlag is 128 or 255) return null;
         var percent = power.BatteryLifePercent == 255 ? "" : $" ({power.BatteryLifePercent}%)";
         return power.ACLineStatus == 1
-            ? new ReadyItem("Good", "Power", $"Plugged in{percent}. The screen stays on while the students' view is open.")
+            ? new ReadyItem("Good", "Power", $"Plugged in{percent}. The screen stays on while the audience view is open.")
             : new ReadyItem("Warning", "Power", $"Running on battery{percent}. Plug the charger in: a slowed-down computer drops pictures.");
     }
 

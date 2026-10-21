@@ -11,7 +11,7 @@ namespace TeachingStudio.App.Services;
 
 /// <summary>
 /// Small live pictures of all scenes, also of those not on air, for the buttons that switch to them: the teacher sees
-/// what students will get before they get it. Drawn once a second from the pictures the engine reads anyway.
+/// what viewers will get before they get it. Drawn once a second from the pictures the engine reads anyway.
 /// </summary>
 public sealed class SceneThumbnails(StudioController studio)
 {
@@ -105,7 +105,7 @@ public sealed class SceneThumbnails(StudioController studio)
         return new DrawingImage(group);
     }
 
-    /// <summary>The camera runs only while students see it; elsewhere its place is marked.</summary>
+    /// <summary>The camera runs only while viewers see it; elsewhere its place is marked.</summary>
     private static void DrawCamera(DrawingContext draw, Rect place, BitmapSource? picture, bool corner, CameraShape shape)
     {
         if (picture is not null && !corner)

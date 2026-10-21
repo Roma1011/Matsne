@@ -33,11 +33,11 @@ public enum SourceAdapter
     ScreenOverlay,
 }
 
-/// <summary>What builds the students' picture.</summary>
+/// <summary>What builds the viewers' picture.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum OutputEngine
 {
-    /// <summary>ShowBright itself: captures the windows and the camera and draws the students' view. No OBS needed.</summary>
+    /// <summary>ShowBright itself: captures the windows and the camera and draws the audience view. No OBS needed.</summary>
     BuiltIn,
     /// <summary>OBS Studio, controlled over its WebSocket: ShowBright's scenes live in an OBS scene collection.</summary>
     Obs,
@@ -120,6 +120,7 @@ public sealed class SceneItemDefinition
     /// is on (the camera switch on the scene tile).
     /// </summary>
     public bool CameraCorner { get; set; }
+
     /// <summary>The user put the corner exactly here with the mouse, so it stays here even over a small picture.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool PlacedByHand { get; set; }
@@ -152,7 +153,7 @@ public sealed class SceneDefinition
 
     /// <summary>
     /// Where an item is drawn in OBS: its box, except that a camera corner moves down below a visible inset it would
-    /// otherwise cover (the slide thumbnail of the "Code + slides" layout).
+    /// otherwise cover (the slide thumbnail of the "Code + slides" layout), unless the user put it there by hand.
     /// </summary>
     public Box PlacementOf(SceneItemDefinition item)
     {
@@ -194,7 +195,7 @@ public sealed class InkSettings
     public bool Fade { get; set; }
 }
 
-/// <summary>Recording the students' view to an MP4 file (built-in engine).</summary>
+/// <summary>Recording the audience view to an MP4 file (built-in engine).</summary>
 public sealed class RecordingSettings
 {
     /// <summary>Where recordings are saved; empty: Videos\ShowBright.</summary>
@@ -266,7 +267,7 @@ public sealed class PanelSettings
     public string SeenVersion { get; set; } = "";
 }
 
-/// <summary>What students see over the live picture: timer, message, link and a picked name (built-in engine).</summary>
+/// <summary>What viewers see over the live picture: timer, message, link and a picked name (built-in engine).</summary>
 public sealed class CardSettings
 {
     public int TimerMinutes { get; set; } = 5;
@@ -279,23 +280,23 @@ public sealed class CardSettings
 }
 
 /// <summary>
-/// The teaching tools of the built-in engine, remembered between runs. They change only the students' picture.
+/// The teaching tools of the built-in engine, remembered between runs. They change only the viewers' picture.
 /// Zoom, spotlight, whiteboard and break always start off.
 /// </summary>
 public sealed class TeachingToolsSettings
 {
-    /// <summary>How much Zoom enlarges the students' picture.</summary>
+    /// <summary>How much Zoom enlarges the viewers' picture.</summary>
     public double ZoomLevel { get; set; } = 2;
-    /// <summary>Students see a circle around the mouse, and a ring for every click.</summary>
+    /// <summary>Viewers see a circle around the mouse, and a ring for every click.</summary>
     public bool ShowPointer { get; set; }
-    /// <summary>Students see the key combinations pressed in the windows they see.</summary>
+    /// <summary>Viewers see the key combinations pressed in the windows they see.</summary>
     public bool ShowKeys { get; set; }
     /// <summary>The whiteboard is dark instead of white.</summary>
     public bool DarkWhiteboard { get; set; }
     /// <summary>Lines on the whiteboard to write on.</summary>
     public BoardPattern BoardPattern { get; set; } = BoardPattern.Plain;
     public int BreakMinutes { get; set; } = 10;
-    /// <summary>Language of the words ShowBright itself shows students (<see cref="StudentTexts"/>); empty: not chosen yet.</summary>
+    /// <summary>Language of the words ShowBright itself shows viewers (<see cref="StudentTexts"/>); empty: not chosen yet.</summary>
     public string StudentLanguage { get; set; } = "";
     public string BreakTitle { get; set; } = "შესვენება";
     /// <summary>Under the countdown; {time} is the time the break ends, for example 19:45.</summary>
@@ -311,14 +312,14 @@ public enum BoardPattern { Plain, Grid, Dots, Lines }
 public sealed class StudioConfig
 {
     public int Version { get; set; } = StudioDefaults.CurrentVersion;
-    /// <summary>What builds the students' picture: ShowBright itself (no OBS needed), or OBS Studio.</summary>
+    /// <summary>What builds the viewers' picture: ShowBright itself (no OBS needed), or OBS Studio.</summary>
     public OutputEngine Engine { get; set; } = OutputEngine.BuiltIn;
     /// <summary>Key of the scene the built-in engine has on air, so it comes back after a restart (OBS keeps its own).</summary>
     public string? LiveScene { get; set; }
     /// <summary>The setup guide was finished or closed once; it opens by itself only on the very first start.</summary>
     public bool SetupCompleted { get; set; }
     /// <summary>
-    /// Screen the student output window (the students' view, or OBS's program projector) opens on: a <see cref="MonitorInfo.Id"/>.
+    /// Screen the audience window (the audience view, or OBS's program projector) opens on: a <see cref="MonitorInfo.Id"/>.
     /// Null, or a screen that is not connected: the screen the projector is on already.
     /// </summary>
     public string? OutputMonitor { get; set; }
@@ -343,9 +344,9 @@ public sealed class StudioConfig
     public string SpotlightHotkey { get; set; } = StudioDefaults.SpotlightHotkey;
     public string WhiteboardHotkey { get; set; } = StudioDefaults.WhiteboardHotkey;
     public string BreakHotkey { get; set; } = StudioDefaults.BreakHotkey;
-    /// <summary>Global hotkey that starts or stops recording the students' view (built-in engine only).</summary>
+    /// <summary>Global hotkey that starts or stops recording the audience view (built-in engine only).</summary>
     public string RecordHotkey { get; set; } = StudioDefaults.RecordHotkey;
-    /// <summary>Global hotkey that saves a picture of what students see (built-in engine only).</summary>
+    /// <summary>Global hotkey that saves a picture of what viewers see (built-in engine only).</summary>
     public string SnapshotHotkey { get; set; } = StudioDefaults.SnapshotHotkey;
     /// <summary>Global hotkey that goes on to the lesson's next part.</summary>
     public string NextPartHotkey { get; set; } = StudioDefaults.NextPartHotkey;
@@ -368,7 +369,7 @@ public sealed class StudioConfig
     public List<SourceDefinition> Sources { get; set; } = [];
     public List<SceneDefinition> Scenes { get; set; } = [];
 
-    /// <summary>The words ShowBright itself shows students.</summary>
+    /// <summary>The words ShowBright itself shows viewers.</summary>
     [JsonIgnore]
     public StudentTexts StudentTexts => Tools.StudentLanguage.Length == 0 ? StudentTexts.Detect() : StudentTexts.For(Tools.StudentLanguage);
 

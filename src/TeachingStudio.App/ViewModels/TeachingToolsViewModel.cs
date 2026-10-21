@@ -13,7 +13,7 @@ namespace TeachingStudio.App.ViewModels;
 
 /// <summary>
 /// The Teaching tools card: zoom, the circle around the mouse, spotlight, pressed keys, whiteboard and break. They
-/// change only what students see (<see cref="StageCompositor"/>), so they need the built-in engine.
+/// change only what viewers see (<see cref="StageCompositor"/>), so they need the built-in engine.
 /// </summary>
 public sealed class TeachingToolsViewModel : ObservableObject, IDisposable
 {
@@ -79,14 +79,14 @@ public sealed class TeachingToolsViewModel : ObservableObject, IDisposable
     public ICommand ToggleWhiteboardCommand { get; }
     public ICommand ToggleBreakCommand { get; }
 
-    /// <summary>Students see the whiteboard or the break screen instead of the live scene, or see the scene again.</summary>
+    /// <summary>Viewers see the whiteboard or the break screen instead of the live scene, or see the scene again.</summary>
     public event Action? CoverChanged;
 
     public StageCover Cover => _picture.Cover;
     /// <summary>What covers the live scene, as the preview's caption says it; null when nothing does.</summary>
     public string? CoverName => Cover switch { StageCover.Whiteboard => "Whiteboard", StageCover.Break => "Break", _ => null };
 
-    /// <summary>A hotkey of ShowBright itself is not shown to the students as a pressed key.</summary>
+    /// <summary>A hotkey of ShowBright itself is not shown to the viewers as a pressed key.</summary>
     public Func<HotkeyGesture, bool> IsOwnHotkey { get; set; } = _ => false;
 
     // ------------------------------------------------------------------ zoom, mouse, keys
@@ -146,7 +146,7 @@ public sealed class TeachingToolsViewModel : ObservableObject, IDisposable
 
     private void OnKeysPressed(IReadOnlyList<string> keys, HotkeyGesture gesture)
     {
-        // Only what is pressed in a window students see: not in Meet, a chat, or ShowBright itself.
+        // Only what is pressed in a window viewers see: not in Meet, a chat, or ShowBright itself.
         if (IsOwnHotkey(gesture) || !_picture.IsShown(GetForegroundWindow())) return;
         _picture.ShowKeys(keys);
     }
@@ -212,7 +212,7 @@ public sealed class TeachingToolsViewModel : ObservableObject, IDisposable
         SetCover(StageCover.Whiteboard);
         FollowBoard();
         _ink.IsDrawing = true;
-        _log("Whiteboard: students see the board instead of the scene. A scene's button or the whiteboard key brings the scene back.", LogLevel.Success);
+        _log("Whiteboard: viewers see the board instead of the scene. A scene's button or the whiteboard key brings the scene back.", LogLevel.Success);
     }
 
     /// <summary>
@@ -282,7 +282,7 @@ public sealed class TeachingToolsViewModel : ObservableObject, IDisposable
             else if (IsBreak)
             {
                 SetCover(StageCover.None);
-                _log("Break ended: students see the live scene again.", LogLevel.Success);
+                _log("Break ended: viewers see the live scene again.", LogLevel.Success);
             }
         }
     }
@@ -301,7 +301,7 @@ public sealed class TeachingToolsViewModel : ObservableObject, IDisposable
         _breakEnds = DateTime.Now.AddMinutes(minutes ?? Settings.BreakMinutes);
         CountDown();
         SetCover(StageCover.Break);
-        _log($"Break until {_breakEnds:HH:mm}: students see only the countdown, and the camera is off. Mute your microphone in Meet yourself.", LogLevel.Success);
+        _log($"Break until {_breakEnds:HH:mm}: viewers see only the countdown, and the camera is off. Mute your microphone in Meet yourself.", LogLevel.Success);
     }
 
     private void ChooseBreak(int minutes)
@@ -334,7 +334,7 @@ public sealed class TeachingToolsViewModel : ObservableObject, IDisposable
     /// <summary>The time left of the break, "" without one.</summary>
     public string BreakTime => IsBreak ? _breakCountdown : "";
 
-    // ------------------------------------------------------------------ what students see instead of the scene
+    // ------------------------------------------------------------------ what viewers see instead of the scene
 
     /// <summary>
     /// A scene was chosen: the whiteboard or the break ends. Another scene than before starts unzoomed and fully lit,
@@ -425,10 +425,10 @@ public sealed class TeachingToolsViewModel : ObservableObject, IDisposable
 
     private static string Key(string hotkey) => hotkey.Length == 0 ? "" : $" Hotkey: {hotkey}.";
 
-    public string ZoomToolTip => "Enlarge the students' picture around your mouse. It follows the mouse; your own screen stays as it is." + Key(ZoomHotkey);
-    public string PointerToolTip => "Students see a circle around your mouse and a ring for every click (orange: left, blue: right).";
-    public string SpotlightToolTip => "Darken everything but the place around your mouse for the students." + Key(SpotlightHotkey);
-    public string KeysToolTip => "Students see the key combinations you press in the windows they see (Ctrl+S, F5). Plain typing is never shown.";
+    public string ZoomToolTip => "Enlarge the viewers' picture around your mouse. It follows the mouse; your own screen stays as it is." + Key(ZoomHotkey);
+    public string PointerToolTip => "Viewers see a circle around your mouse and a ring for every click (orange: left, blue: right).";
+    public string SpotlightToolTip => "Darken everything but the place around your mouse for the viewers." + Key(SpotlightHotkey);
+    public string KeysToolTip => "Viewers see the key combinations you press in the windows they see (Ctrl+S, F5). Plain typing is never shown.";
     public string WhiteboardToolTip => "Show an empty board to draw on instead of the scene. What you drew on it is kept for the next time." + Key(WhiteboardHotkey);
     public string BreakToolTip => "Show a countdown instead of the scene and switch the camera off. Change its texts in Settings." + Key(BreakHotkey);
 
@@ -436,17 +436,17 @@ public sealed class TeachingToolsViewModel : ObservableObject, IDisposable
     {
         get
         {
-            if (IsBreak) return "Break: students see only the countdown. Your camera is off; mute your microphone in Meet yourself.";
+            if (IsBreak) return "Break: viewers see only the countdown. Your camera is off; mute your microphone in Meet yourself.";
             var on = new List<string>();
             if (IsWhiteboard) on.Add("the whiteboard");
             if (IsZoomed) on.Add($"the picture enlarged {Levels.First(l => l.IsActive).Text}");
             if (Spotlight) on.Add("the spotlight");
             if (ShowPointer) on.Add("a circle around your mouse");
             if (ShowKeys) on.Add("your key combinations");
-            if (on.Count > 0) return "Students see " + string.Join(", ", on) + ". Your own screen stays as it is.";
+            if (on.Count > 0) return "Viewers see " + string.Join(", ", on) + ". Your own screen stays as it is.";
             var keys = new[] { ("zoom", ZoomHotkey), ("spotlight", SpotlightHotkey), ("whiteboard", WhiteboardHotkey), ("break", BreakHotkey) }
                 .Where(k => k.Item2.Length > 0).Select(k => $"{k.Item2} {k.Item1}").ToList();
-            return "Only the students' picture changes, not your screen." + (keys.Count == 0 ? "" : " Hotkeys: " + string.Join(", ", keys) + ".");
+            return "Only the viewers' picture changes, not your screen." + (keys.Count == 0 ? "" : " Hotkeys: " + string.Join(", ", keys) + ".");
         }
     }
 

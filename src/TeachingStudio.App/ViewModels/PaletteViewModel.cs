@@ -5,7 +5,7 @@ using TeachingStudio.App.Mvvm;
 namespace TeachingStudio.App.ViewModels;
 
 /// <summary>Something that can be found and done by typing its name.</summary>
-/// <param name="Group">What kind it is, shown beside it: "Show students", "Tool", "Open".</param>
+/// <param name="Group">What kind it is, shown beside it: "Show", "Tool", "Open".</param>
 /// <param name="Words">Other words it is found by.</param>
 public sealed record PaletteItem(string Title, string Group, string Icon, ICommand Command, object? Parameter = null, string Hotkey = "", string Words = "")
 {

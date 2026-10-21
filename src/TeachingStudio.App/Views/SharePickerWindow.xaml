@@ -52,7 +52,7 @@
                 </StackPanel>
             </Button>
             <StackPanel>
-                <TextBlock Text="Which window should students see?" FontSize="18" FontWeight="SemiBold" />
+                <TextBlock Text="Which window should viewers see?" FontSize="18" FontWeight="SemiBold" />
                 <TextBlock Style="{StaticResource Muted}" Margin="0,4,12,0"
                            Text="They see only this one: not your desktop, your other windows or notifications. ShowBright, OBS and video calls are not in the list." />
             </StackPanel>

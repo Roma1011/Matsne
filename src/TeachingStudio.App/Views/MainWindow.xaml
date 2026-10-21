@@ -195,7 +195,7 @@
                             ToolTip="Create or repair ShowBright's profile and scene collection in OBS (backs up first)"
                             Visibility="{Binding UsesObs, Converter={StaticResource BoolToVisibility}}" />
                     <Button Style="{StaticResource ToolButton}" Command="{Binding ReadyCheckCommand}" AutomationProperties.Name="Check before the lesson"
-                            ToolTip="Look at everything once before the lesson: students' view, windows, camera, microphone, free space">
+                            ToolTip="Look at everything once before the lesson: audience view, windows, camera, microphone, free space">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE9D5;" />
                             <TextBlock Text="Check" Margin="8,0,0,0" />
@@ -205,7 +205,7 @@
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE73F;" FontSize="15" />
                     </Button>
                     <Button Style="{StaticResource QuietButton}" Command="{Binding OpenSetupGuideCommand}" AutomationProperties.Name="Setup guide"
-                            ToolTip="Setup guide: choose the screen for the students' view and the camera, step by step">
+                            ToolTip="Setup guide: choose the screen for the audience view and the camera, step by step">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE897;" FontSize="15" />
                     </Button>
                     <Button Style="{StaticResource QuietButton}" Command="{Binding OpenSettingsCommand}" ToolTip="Settings" AutomationProperties.Name="Settings">
@@ -241,14 +241,14 @@
                     <Button Command="{Binding OpenProjectorCommand}" ToolTip="{Binding OutputToolTip}">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource AccentToolButton}">
-                                <Setter Property="AutomationProperties.Name" Value="Open students' view" />
+                                <Setter Property="AutomationProperties.Name" Value="Open audience view" />
                                 <Style.Triggers>
                                     <!-- Open: nothing left to do here, so it steps back. -->
                                     <DataTrigger Binding="{Binding IsStudentViewOpen}" Value="True">
                                         <Setter Property="Background" Value="{DynamicResource LiveSoftBrush}" />
                                         <Setter Property="BorderBrush" Value="{DynamicResource LiveBrush}" />
                                         <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-                                        <Setter Property="AutomationProperties.Name" Value="Students' view is open, bring it back to its size" />
+                                        <Setter Property="AutomationProperties.Name" Value="Audience view is open, bring it back to its size" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -258,10 +258,10 @@
                             <TextBlock Margin="8,0,0,0" VerticalAlignment="Center">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
-                                        <Setter Property="Text" Value="Open students' view" />
+                                        <Setter Property="Text" Value="Open audience view" />
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsStudentViewOpen}" Value="True">
-                                                <Setter Property="Text" Value="Students' view open" />
+                                                <Setter Property="Text" Value="Audience view open" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -305,7 +305,7 @@
                     <ColumnDefinition x:Name="SideColumn" Width="460" />
                 </Grid.ColumnDefinitions>
 
-                <!-- What students see, and the tools that change it -->
+                <!-- What viewers see, and the tools that change it -->
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*" MinHeight="180" />
@@ -346,7 +346,7 @@
                                 </StackPanel>
                             </Button>
                             <Button Style="{StaticResource QuietButton}" Command="{Binding Corner.ToggleOpenCommand}" AutomationProperties.Name="Camera corner: place, size and shape"
-                                    ToolTip="Place, size and shape of the camera corner">
+                                    ToolTip="Place, size and shape of the camera. You can also drag it in the picture with the mouse.">
                                 <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="11" />
                             </Button>
                             <Button Style="{StaticResource ToolButton}" Command="{Binding SnapshotCommand}" ToolTip="{Binding SnapshotToolTip}" AutomationProperties.Name="Snapshot">
@@ -415,10 +415,11 @@
                             <Border Style="{StaticResource Separator}" />
                             <ItemsControl ItemsSource="{Binding Shapes}" ItemsPanel="{StaticResource InARow}" ItemTemplate="{StaticResource Choice}" Focusable="False"
                                           Visibility="{Binding DataContext.UsesObs, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource InverseBoolToVisibility}}" />
+                            <TextBlock Text="Or drag the camera in the picture." Foreground="{DynamicResource MutedBrush}" FontSize="12" VerticalAlignment="Center" Margin="4,0,0,6" />
                         </WrapPanel>
                     </Border>
 
-                    <!-- Tools: they change only the students' picture -->
+                    <!-- Tools: they change only the viewers' picture -->
                     <Border x:Name="ToolsCard" Grid.Row="3" Style="{StaticResource Card}" Padding="14,12,14,8" SizeChanged="OnBodySizeChanged">
                         <StackPanel>
                             <WrapPanel DataContext="{Binding Tools}"
@@ -451,7 +452,7 @@
                                 </Button>
                             </WrapPanel>
 
-                            <!-- The pen. Students see the ink over the captured windows. -->
+                            <!-- The pen. Viewers see the ink over the captured windows. -->
                             <WrapPanel DataContext="{Binding Ink}" Margin="0,2,0,0">
                                 <Button Style="{StaticResource ToggleTool}" Tag="{Binding IsFreehand}" Command="{Binding ToggleDrawingCommand}" ToolTip="{Binding DrawToolTip}" AutomationProperties.Name="{Binding DrawText}">
                                     <StackPanel Orientation="Horizontal">
@@ -538,7 +539,7 @@
                     </Border>
                 </Grid>
 
-                <!-- What students can see, and the tabs -->
+                <!-- What viewers can see, and the tabs -->
                 <Grid Grid.Column="2">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -589,7 +590,7 @@
                             <!-- Free share: any one open window, picked from a list -->
                             <Grid Margin="0,0,8,8" DataContext="{Binding Share}">
                                 <Button Style="{StaticResource LiveTile}" Tag="{Binding IsLive}" Command="{Binding ChooseCommand}" AutomationProperties.Name="Free share: choose a window"
-                                        ToolTip="Opens a list of all open windows. Students see only the one you choose: not your desktop, not your other windows, no notifications.">
+                                        ToolTip="Opens a list of all open windows. Viewers see only the one you choose: not your desktop, not your other windows, no notifications.">
                                     <StackPanel>
                                         <views:AspectBox Radius="6" MaxHeight="{DynamicResource SmallPictureHeight}">
                                             <Grid Background="{DynamicResource WellBrush}">
@@ -660,9 +661,9 @@
                     <StackPanel Grid.Row="1">
                         <DockPanel DataContext="{Binding Share}" Margin="2,0,0,8" Visibility="{Binding CanStop, Converter={StaticResource BoolToVisibility}}">
                             <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Command="{Binding StopCommand}" Content="Stop sharing" Padding="10,3" MinHeight="28"
-                                    ToolTip="Forget this window. If students see it, they are back at the scene before." />
+                                    ToolTip="Forget this window. If viewers see it, they are back at the scene before." />
                             <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Command="{Binding ShowAgainCommand}" Content="Show again" Padding="10,3" MinHeight="28"
-                                    ToolTip="Students see this window again" Visibility="{Binding CanShowAgain, Converter={StaticResource BoolToVisibility}}" />
+                                    ToolTip="Viewers see this window again" Visibility="{Binding CanShowAgain, Converter={StaticResource BoolToVisibility}}" />
                             <TextBlock Text="{Binding StatusText}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding StatusText}">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
@@ -688,10 +689,10 @@
                                 <StackPanel Orientation="Horizontal">
                                     <RadioButton x:Name="LessonTab" Style="{StaticResource TabChoice}" GroupName="Tabs" Content="Lesson" IsChecked="True" />
                                     <RadioButton x:Name="CardsTab" Style="{StaticResource TabChoice}" GroupName="Tabs" AutomationProperties.Name="On screen"
-                                                 ToolTip="Timer, message, link and names over the students' picture">
+                                                 ToolTip="Timer, message, link and names over the viewers' picture">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="On screen" />
-                                            <Ellipse Width="7" Height="7" Margin="7,1,0,0" Fill="{DynamicResource LiveBrush}" ToolTip="Something is on the students' picture"
+                                            <Ellipse Width="7" Height="7" Margin="7,1,0,0" Fill="{DynamicResource LiveBrush}" ToolTip="Something is on the viewers' picture"
                                                      Visibility="{Binding Cards.AnyShown, Converter={StaticResource BoolToVisibility}}" />
                                         </StackPanel>
                                     </RadioButton>
@@ -710,7 +711,7 @@
                                             <StackPanel Visibility="{Binding HasLessons, Converter={StaticResource InverseBoolToVisibility}}">
                                                 <TextBlock Text="No lesson is prepared yet" Style="{StaticResource PartTitle}" />
                                                 <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,12"
-                                                           Text="Write down the parts of a lesson once, with their minutes and what students see. While you teach, this tab shows how much time is left and switches the picture with you." />
+                                                           Text="Write down the parts of a lesson once, with their minutes and what viewers see. While you teach, this tab shows how much time is left and switches the picture with you." />
                                             </StackPanel>
                                             <DockPanel Margin="0,0,0,8" Visibility="{Binding HasLessons, Converter={StaticResource BoolToVisibility}}">
                                                 <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Content="Prepare…" Command="{Binding EditCommand}" ToolTip="Add and change lessons" />
@@ -736,7 +737,7 @@
                                                         </Style>
                                                     </Button.Style>
                                                 </Button>
-                                                <Button Style="{StaticResource ToolButton}" Margin="0,0,6,6" Content="Save summary for students" Command="{Binding SummaryCommand}"
+                                                <Button Style="{StaticResource ToolButton}" Margin="0,0,6,6" Content="Save summary for viewers" Command="{Binding SummaryCommand}"
                                                         ToolTip="A page with what was covered, the snapshots, links and messages. You look at it before you send it."
                                                         Visibility="{Binding HasRun, Converter={StaticResource BoolToVisibility}}" />
                                             </WrapPanel>
@@ -782,7 +783,7 @@
                                             </TextBlock>
                                             <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="8" Padding="12,9" Margin="0,0,0,12"
                                                     Visibility="{Binding PartNotes, Converter={StaticResource NullToCollapsed}}">
-                                                <TextBlock Text="{Binding PartNotes}" TextWrapping="Wrap" ToolTip="Your notes. Students never see them." />
+                                                <TextBlock Text="{Binding PartNotes}" TextWrapping="Wrap" ToolTip="Your notes. Viewers never see them." />
                                             </Border>
                                             <WrapPanel>
                                                 <Button Style="{StaticResource AccentToolButton}" Margin="0,0,6,6" Content="Next part" Command="{Binding NextCommand}"
@@ -876,7 +877,7 @@
                                               Visibility="{Binding IsChecked, ElementName=CardsTab, Converter={StaticResource BoolToVisibility}}">
                                     <Grid>
                                         <TextBlock Style="{StaticResource Muted}" Visibility="{Binding UsesObs, Converter={StaticResource BoolToVisibility}}"
-                                                   Text="Timer, message, link and names are drawn into the students' picture by the built-in engine. Switch to it in Settings, Engine." />
+                                                   Text="Timer, message, link and names are drawn into the viewers' picture by the built-in engine. Switch to it in Settings, Engine." />
                                         <StackPanel DataContext="{Binding Cards}" Visibility="{Binding DataContext.UsesObs, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource InverseBoolToVisibility}}">
                                             <!-- Timer -->
                                             <DockPanel>
@@ -902,7 +903,7 @@
                                             <!-- Message -->
                                             <TextBlock Text="Message" Style="{StaticResource PartTitle}" />
                                             <TextBox Text="{Binding Message, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="54" MaxHeight="110" MaxLength="400"
-                                                     VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Message for students" />
+                                                     VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Message for viewers" />
                                             <WrapPanel Margin="0,8,0,0">
                                                 <Button Style="{StaticResource ToggleTool}" Content="{Binding MessageButton}" Command="{Binding ShowMessageCommand}" AutomationProperties.Name="Show message" />
                                                 <Button Style="{StaticResource ToggleTool}" Content="Hide" Command="{Binding HideMessageCommand}" AutomationProperties.Name="Hide message"
@@ -918,7 +919,7 @@
                                                 </Border>
                                                 <StackPanel>
                                                     <TextBlock Text="Link with a QR code" Style="{StaticResource PartTitle}" />
-                                                    <TextBox Text="{Binding Link, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Link for students" />
+                                                    <TextBox Text="{Binding Link, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Link for viewers" />
                                                     <TextBlock Text="{Binding LinkProblem}" Foreground="{DynamicResource WarnBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0"
                                                                Visibility="{Binding LinkProblem, Converter={StaticResource NullToCollapsed}}" />
                                                     <WrapPanel Margin="0,8,0,0">
@@ -934,11 +935,11 @@
                                             <!-- Names -->
                                             <DockPanel>
                                                 <TextBlock DockPanel.Dock="Right" Text="{Binding PickedName}" FontWeight="SemiBold" Foreground="{DynamicResource LiveBrush}" TextTrimming="CharacterEllipsis" MaxWidth="240" />
-                                                <TextBlock Text="Pick a student" Style="{StaticResource PartTitle}" />
+                                                <TextBlock Text="Pick a name" Style="{StaticResource PartTitle}" />
                                             </DockPanel>
                                             <TextBlock Text="{Binding NamesText}" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,0,8" />
                                             <WrapPanel>
-                                                <Button Style="{StaticResource ToggleTool}" Content="Pick" Command="{Binding PickCommand}" AutomationProperties.Name="Pick a student" />
+                                                <Button Style="{StaticResource ToggleTool}" Content="Pick" Command="{Binding PickCommand}" AutomationProperties.Name="Pick a name" />
                                                 <Button Style="{StaticResource ToggleTool}" Content="Hide" Command="{Binding HideNameCommand}" AutomationProperties.Name="Hide name"
                                                         Visibility="{Binding IsNameShown, Converter={StaticResource BoolToVisibility}}" />
                                                 <Button Style="{StaticResource ToggleTool}" Tag="{Binding EditsNames}" Content="Names…" Command="{Binding EditNamesCommand}" />

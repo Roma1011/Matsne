@@ -261,7 +261,7 @@
                                                 </Border>
                                                 <Border Style="{StaticResource Badge}" Margin="6,0,0,0"
                                                         Visibility="{Binding Fits, Converter={StaticResource InverseBoolToVisibility}}">
-                                                    <TextBlock Text="Too small for the students' view" FontSize="11" Foreground="{DynamicResource WarnBrush}" />
+                                                    <TextBlock Text="Too small for the audience view" FontSize="11" Foreground="{DynamicResource WarnBrush}" />
                                                 </Border>
                                             </StackPanel>
                                         </Grid>
@@ -273,7 +273,7 @@
                     </StackPanel>
                 </Border>
                 <TextBlock Style="{StaticResource MutedBody}" Margin="4,12,0,0"
-                           Text="ShowBright never captures a whole screen: students only ever get the students' view, even if Meet shares it from a screen full of other windows." />
+                           Text="ShowBright never captures a whole screen: viewers only ever get the audience view, even if Meet shares it from a screen full of other windows." />
             </StackPanel>
         </DataTemplate>
 
@@ -344,12 +344,12 @@
                         </Button>
                         <CheckBox Margin="0,18,0,0" IsChecked="{Binding Mirror}" Content="Mirror the camera" />
                         <TextBlock Style="{StaticResource MutedBody}" Margin="28,2,0,0"
-                                   Text="You appear the way you see yourself in a mirror. Text you hold up to the camera then reads backwards for students." />
+                                   Text="You appear the way you see yourself in a mirror. Text you hold up to the camera then reads backwards for viewers." />
                         <CheckBox Margin="0,12,0,0" IsChecked="{Binding Blur}" Content="Blur the background"
                                   Visibility="{Binding BlurAvailable, Converter={StaticResource BoolToVisibility}}" />
                     </StackPanel>
                     <StackPanel Grid.Column="2" Width="420">
-                        <TextBlock Text="What students see of the camera" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="What viewers see of the camera" Style="{StaticResource SectionTitle}" />
                         <Border Background="Black" Height="236" CornerRadius="12" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
                             <Grid>
                                 <TextBlock Text="No picture" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -377,16 +377,16 @@
                 </Border>
                 <Border Style="{StaticResource Card}" Margin="0,12,0,0">
                     <StackPanel>
-                        <TextBlock Text="Share with students" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="Share with viewers" Style="{StaticResource SectionTitle}" />
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Style="{StaticResource AccentToolButton}" Command="{Binding OpenProjectorCommand}" VerticalAlignment="Top">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xE7F4;" VerticalAlignment="Center" />
-                                    <TextBlock Text="Open students' view" Margin="8,0,0,0" FontWeight="SemiBold" />
+                                    <TextBlock Text="Open audience view" Margin="8,0,0,0" FontWeight="SemiBold" />
                                 </StackPanel>
                             </Button>
                             <StackPanel Margin="0,0,16,0">
-                                <TextBlock Style="{StaticResource Body}" Margin="0,0,0,4">1. <Run FontWeight="SemiBold" Text="Open students' view" /> (also at the top right of the panel).</TextBlock>
+                                <TextBlock Style="{StaticResource Body}" Margin="0,0,0,4">1. <Run FontWeight="SemiBold" Text="Open audience view" /> (also at the top right of the panel).</TextBlock>
                                 <TextBlock Style="{StaticResource Body}">2. In Google Meet: <Run FontWeight="SemiBold" Text="{Binding ShareInMeet, Mode=OneTime}" />. Never share the entire screen.</TextBlock>
                             </StackPanel>
                         </DockPanel>

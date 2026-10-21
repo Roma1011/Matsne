@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace TeachingStudio.Core.Windowing;
 
 /// <summary>
-/// Recognizes the windows of a video call (Google Meet in a browser, Zoom, Teams). They show the students' view and
+/// Recognizes the windows of a video call (Google Meet in a browser, Zoom, Teams). They show the audience view and
 /// the participants, so no source may ever follow one: not when it is chosen, and not later, when a browser window
 /// that was chosen for another page turns into the call.
 /// </summary>

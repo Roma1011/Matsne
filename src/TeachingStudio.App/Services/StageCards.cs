@@ -18,8 +18,8 @@ namespace TeachingStudio.App.Services;
 public sealed record TimerCard(string Time, string Label, double Left, bool Large, bool Urgent);
 
 /// <summary>
-/// Cards over the students' picture: a timer (top left, or large in the middle), a message (bottom), a link with its QR
-/// code (bottom right) and the name of a picked student (middle). They lie over the scene and the whiteboard and under
+/// Cards over the viewers' picture: a timer (top left, or large in the middle), a message (bottom), a link with its QR
+/// code (bottom right) and the name of a picked name (middle). They lie over the scene and the whiteboard and under
 /// the break screen, and nothing of them is on the teacher's own screen.
 /// </summary>
 internal sealed class CardsLayer

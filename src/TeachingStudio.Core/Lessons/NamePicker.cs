@@ -1,7 +1,7 @@
 namespace TeachingStudio.Core.Lessons;
 
 /// <summary>
-/// Picks a student at random. Everybody gets a turn before anybody gets a second one, and nobody is picked twice in a
+/// Picks a name at random. Everybody gets a turn before anybody gets a second one, and nobody is picked twice in a
 /// row when a new round begins.
 /// </summary>
 public sealed class NamePicker(Random? random = null)

@@ -20,7 +20,7 @@ public enum InkPage { Screen, Whiteboard /* and further pages of the whiteboard:
 /// <summary>
 /// ShowBright's drawing layer: one transparent window over the whole desktop, always on top. OBS captures it as
 /// the annotation source and lays the part that covers each window over that window in every scene, so ink drawn on
-/// the slide lands on the same spot of the slide for students.
+/// the slide lands on the same spot of the slide for viewers.
 /// <para>
 /// It never takes the keyboard focus, so PowerPoint, the editor and a presentation clicker keep working while you
 /// draw. While the pen is off every click passes through it; while the pen is on, clicks on ShowBright's own
@@ -36,7 +36,7 @@ public sealed class InkOverlayWindow : Window
 {
     /// <summary>
     /// Nearly invisible fill that makes the whole layer catch the mouse while drawing (Windows lets clicks through
-    /// fully transparent pixels of a layered window). 1/255 black is not visible on the student output.
+    /// fully transparent pixels of a layered window). 1/255 black is not visible on the audience output.
     /// </summary>
     private static readonly Brush CatchMouse = Frozen(new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)));
 
@@ -192,7 +192,7 @@ public sealed class InkOverlayWindow : Window
 
     public IntPtr Handle => _handle;
 
-    /// <summary>The ink and the shape being drawn, as one visual: the built-in engine draws it into the students' view.</summary>
+    /// <summary>The ink and the shape being drawn, as one visual: the built-in engine draws it into the audience view.</summary>
     public Visual? InkVisual => _handle == IntPtr.Zero ? null : Content as Visual;
 
     /// <summary>
@@ -250,7 +250,7 @@ public sealed class InkOverlayWindow : Window
         }
     }
 
-    /// <summary>Hides the ink from you and from the students without deleting it.</summary>
+    /// <summary>Hides the ink from you and from the viewers without deleting it.</summary>
     public bool IsInkVisible
     {
         get => _canvas.Visibility == Visibility.Visible;

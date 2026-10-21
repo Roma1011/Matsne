@@ -133,7 +133,7 @@ public sealed class WizardViewModel : ObservableObject
     {
         WizardPage.Welcome =>
             "Switch your teaching scenes with one click or a hotkey, show your camera and draw on any window, " +
-            "while students see one clean 1920×1080 picture: never your desktop, notifications or other tabs. No OBS needed.",
+            "while viewers see one clean 1920×1080 picture: never your desktop, notifications or other tabs. No OBS needed.",
         WizardPage.Options => "ShowBright is installed for your Windows account only. No administrator rights are needed.",
         WizardPage.Progress => "This takes a few seconds.",
         WizardPage.Done => _doneText,
@@ -152,7 +152,7 @@ public sealed class WizardViewModel : ObservableObject
             if (_payload is null || !_payload.HasApp)
                 return "This copy of Setup contains no program files (it was built without them). Download Setup again.";
             if (_installed is null)
-                return $"Setup installs ShowBright {Product.Version}. It builds the students' picture itself, so nothing else is needed. " +
+                return $"Setup installs ShowBright {Product.Version}. It builds the viewers' picture itself, so nothing else is needed. " +
                        "When it first starts, its setup guide helps you choose your screen and camera.";
             var where = $"in {_installed.Folder}";
             if (_installed.OldName)
@@ -240,8 +240,8 @@ public sealed class WizardViewModel : ObservableObject
 
     public string NextStepText => HasBackup
         ? (_installed is { OldName: true } ? "If Teaching Studio was pinned to the taskbar, pin ShowBright there again. " : "") +
-          "Your settings are kept. ShowBright now builds the students' picture itself: OBS is not needed (Settings can switch back to OBS). " +
-          "Click Open students' view and share that window in Google Meet."
+          "Your settings are kept. ShowBright now builds the viewers' picture itself: OBS is not needed (Settings can switch back to OBS). " +
+          "Click Open audience view and share that window in Google Meet."
         : "When it first starts, its setup guide walks you through your screens and your camera.";
 
     public bool IsLiveDrawRunning => SetupEngine.IsLiveDrawRunning();

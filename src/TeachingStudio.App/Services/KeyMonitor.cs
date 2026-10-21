@@ -139,7 +139,7 @@ public sealed class KeyCombinations
         return (keys, new HotkeyGesture(modifiers, key));
     }
 
-    /// <summary>A key as it is written on the keyboard; null for keys that say nothing to a student.</summary>
+    /// <summary>A key as it is written on the keyboard; null for keys that say nothing to a viewer.</summary>
     private static string? Name(Key key) => key switch
     {
         >= Key.A and <= Key.Z => key.ToString(),

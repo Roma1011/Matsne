@@ -17,7 +17,7 @@ namespace TeachingStudio.App.Services;
 /// <summary>
 /// The built-in engine's picture: the live scene drawn on a canvas of the studio's size (1920×1080), from the
 /// windows and the camera the engine captures, with the pen's ink drawn straight over the windows it was drawn on.
-/// The students' view window shows this stage; the control panel's preview shows the same stage, live.
+/// The audience view window shows this stage; the control panel's preview shows the same stage, live.
 /// <para>
 /// Items are placed the way OBS places them: a window is scaled to fit its box and centred in it (so a window of
 /// the box's size lands 1:1), a camera fills its box, and the list order is the stacking order.
@@ -87,7 +87,7 @@ public sealed class StageCompositor
         _studio.Live.FeedsChanged += () => OnUi(Rebind);
     }
 
-    /// <summary>The picture itself (the students' view hosts it).</summary>
+    /// <summary>The picture itself (the audience view hosts it).</summary>
     public FrameworkElement Stage => _stage;
 
     /// <summary>The same picture, live, for the control panel's preview.</summary>
@@ -100,23 +100,23 @@ public sealed class StageCompositor
 
     // ------------------------------------------------------------------ teaching tools
 
-    /// <summary>Students see a circle around the mouse and a ring for every click.</summary>
+    /// <summary>Viewers see a circle around the mouse and a ring for every click.</summary>
     public bool ShowPointer { get; set; }
 
-    /// <summary>Everything but the place around the mouse is darkened for the students.</summary>
+    /// <summary>Everything but the place around the mouse is darkened for the viewers.</summary>
     public bool Spotlight { get; set; }
 
-    /// <summary>How much the students' picture is enlarged around the mouse; 1 is off.</summary>
+    /// <summary>How much the viewers' picture is enlarged around the mouse; 1 is off.</summary>
     public double Zoom
     {
         get => _zoom.Target;
         set => _zoom.ZoomTo(value, MouseOnCanvas(), CanvasSize);
     }
 
-    /// <summary>The enlargement and the part of the canvas students see right now, for tests.</summary>
+    /// <summary>The enlargement and the part of the canvas viewers see right now, for tests.</summary>
     public (double Scale, Point Origin) ZoomState => (_zoom.Scale, _zoom.Origin);
 
-    /// <summary>What students see instead of the live scene.</summary>
+    /// <summary>What viewers see instead of the live scene.</summary>
     public StageCover Cover
     {
         get => _cover;
@@ -172,7 +172,7 @@ public sealed class StageCompositor
     /// <summary>The cards on show, for tests.</summary>
     public string CardsShown => _cards.Shown;
 
-    /// <summary>The picture as students see it at this moment, in full size.</summary>
+    /// <summary>The picture as viewers see it at this moment, in full size.</summary>
     public BitmapSource Snapshot()
     {
         Refresh();
@@ -187,12 +187,12 @@ public sealed class StageCompositor
         return opaque;
     }
 
-    /// <summary>Shows a key combination to the students for a moment.</summary>
+    /// <summary>Shows a key combination to the viewers for a moment.</summary>
     public void ShowKeys(IReadOnlyList<string> keys) => _keys.Show(keys, DateTime.UtcNow);
 
     public IEnumerable<string> KeysShown => _keys.Texts;
 
-    /// <summary>Students see this window now, so the key combinations pressed in it may be shown.</summary>
+    /// <summary>Viewers see this window now, so the key combinations pressed in it may be shown.</summary>
     public bool IsShown(IntPtr window) =>
         _cover == StageCover.None && _views.OfType<WindowView>().Any(v => !v.Drawn.IsEmpty && BelongsTo(v.Window, window));
 
@@ -206,7 +206,7 @@ public sealed class StageCompositor
         Cover = StageCover.None;
     }
 
-    /// <summary>The whole picture, fully lit, at once (students see something else now).</summary>
+    /// <summary>The whole picture, fully lit, at once (viewers see something else now).</summary>
     public void ResetView()
     {
         Spotlight = false;
@@ -264,8 +264,8 @@ public sealed class StageCompositor
     }
 
     /// <summary>
-    /// The mouse in canvas coordinates, or null while it is not over something students see. Another program's window
-    /// may lie over a captured one: the mouse on that window is none of the students' business.
+    /// The mouse in canvas coordinates, or null while it is not over something viewers see. Another program's window
+    /// may lie over a captured one: the mouse on that window is none of the viewers' business.
     /// </summary>
     private Point? MouseOnCanvas()
     {
@@ -296,7 +296,7 @@ public sealed class StageCompositor
 
     /// <summary>
     /// The window itself, or a menu, list or dialog of it (windows of their own that it owns). Not another window of
-    /// the same program: the browser that shows a page to the students may have Meet in its other window.
+    /// the same program: the browser that shows a page to the viewers may have Meet in its other window.
     /// </summary>
     private static bool BelongsTo(IntPtr window, IntPtr other)
     {
@@ -355,7 +355,7 @@ public sealed class StageCompositor
         if (changed) PicturesDrawn++;
         if (_stage.Parent is null)
         {
-            // Not in the students' view: lay it out here, so the preview still shows it.
+            // Not in the audience view: lay it out here, so the preview still shows it.
             _stage.Measure(new Size(_stage.Width, _stage.Height));
             _stage.Arrange(new Rect(0, 0, _stage.Width, _stage.Height));
         }
@@ -457,7 +457,7 @@ public sealed class StageCompositor
         public virtual bool Update() => false;
     }
 
-    /// <summary>Something on the teacher's screen that is drawn in the students' picture, and that ink can lie on.</summary>
+    /// <summary>Something on the teacher's screen that is drawn in the viewers' picture, and that ink can lie on.</summary>
     private interface ISurface
     {
         IntPtr Window { get; }
@@ -652,7 +652,7 @@ public sealed class StageCompositor
 
     /// <summary>
     /// The pen's ink over one window: the part of the drawing layer that lies over that window's picture on screen,
-    /// scaled onto where the picture is drawn, so ink on the slide lands on the same spot of the slide for students.
+    /// scaled onto where the picture is drawn, so ink on the slide lands on the same spot of the slide for viewers.
     /// </summary>
     private sealed class InkView : ItemView
     {

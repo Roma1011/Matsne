@@ -4,16 +4,16 @@ using TeachingStudio.Core.Studio;
 
 namespace TeachingStudio.App.Services;
 
-/// <summary>The whiteboard's paper, the same on the board's window and in the students' picture.</summary>
+/// <summary>The whiteboard's paper, the same on the board's window and in the viewers' picture.</summary>
 public static class BoardPaper
 {
-    /// <summary>Distance of the lines in the students' picture, in its pixels (40 squares across 1920).</summary>
+    /// <summary>Distance of the lines in the viewers' picture, in its pixels (40 squares across 1920).</summary>
     public const double Step = 48;
 
     public static readonly Color White = Color.FromRgb(0xFF, 0xFF, 0xFF);
     public static readonly Color Dark = Color.FromRgb(0x14, 0x13, 0x1D);
 
-    /// <param name="scale">Size of the board against the students' picture; 1 for the picture itself.</param>
+    /// <param name="scale">Size of the board against the viewers' picture; 1 for the picture itself.</param>
     public static Brush Brush(bool dark, BoardPattern pattern, double scale)
     {
         var paper = new SolidColorBrush(dark ? Dark : White);

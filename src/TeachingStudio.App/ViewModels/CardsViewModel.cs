@@ -14,7 +14,7 @@ using TeachingStudio.Core.Text;
 namespace TeachingStudio.App.ViewModels;
 
 /// <summary>
-/// The On screen tab: an exercise timer, a message, a link with its QR code, and a student picked at random. Students
+/// The On screen tab: an exercise timer, a message, a link with its QR code, and a name picked at random. Viewers
 /// see them over the live picture; the teacher's own screen stays as it is. They need the built-in engine.
 /// </summary>
 public sealed class CardsViewModel : ObservableObject
@@ -99,7 +99,7 @@ public sealed class CardsViewModel : ObservableObject
     public string TimerButton => _timerOn ? "Stop timer" : "Start timer";
     public string PauseText => _timerPaused ? "Go on" : "Pause";
     public string Hotkey { get => _hotkey; set { if (Set(ref _hotkey, value)) OnPropertyChanged(nameof(TimerToolTip)); } }
-    public string TimerToolTip => "Students see the time that is left. Your own screen stays as it is." + (Hotkey.Length == 0 ? "" : $" Hotkey: {Hotkey}.");
+    public string TimerToolTip => "Viewers see the time that is left. Your own screen stays as it is." + (Hotkey.Length == 0 ? "" : $" Hotkey: {Hotkey}.");
 
     /// <summary>As text, so that anything typed is accepted and what is no number is put right.</summary>
     public string TimerMinutes
@@ -160,7 +160,7 @@ public sealed class CardsViewModel : ObservableObject
         _clock.Start();
         ShowTimer();
         Changed();
-        _main.Log($"Timer: {Settings.TimerMinutes} min. Students see it over the picture.", LogLevel.Success);
+        _main.Log($"Timer: {Settings.TimerMinutes} min. Viewers see it over the picture.", LogLevel.Success);
     }
 
     public void StopTimer()
@@ -206,7 +206,7 @@ public sealed class CardsViewModel : ObservableObject
         if (!over || _toldOver) return;
         _toldOver = true;
         Changed();
-        _main.Log("The timer is over. Students see that the time is up until you stop it.", LogLevel.Warning);
+        _main.Log("The timer is over. Viewers see that the time is up until you stop it.", LogLevel.Warning);
     }
 
     // ------------------------------------------------------------------ message
@@ -232,7 +232,7 @@ public sealed class CardsViewModel : ObservableObject
         _journal.Add(JournalKind.Message, _shownMessage, DateTime.Now);
         Save();
         MessageChanged();
-        _main.Log("Students see your message.", LogLevel.Success);
+        _main.Log("Viewers see your message.", LogLevel.Success);
     }
 
     private void HideMessage()
@@ -251,9 +251,9 @@ public sealed class CardsViewModel : ObservableObject
     public ICommand HideLinkCommand { get; }
     public ICommand PasteLinkCommand { get; }
 
-    /// <summary>The code students would scan; null while there is no link, or it is too long.</summary>
+    /// <summary>The code viewers would scan; null while there is no link, or it is too long.</summary>
     public Geometry? LinkCode => QrCode.TryMake(AsAddress(Link)) is { } code ? QrPicture.Geometry(code, 84.0 / code.Size) : null;
-    public string? LinkProblem => AsAddress(Link).Length > 0 && LinkCode is null ? "This is too long for a QR code. Students would see only the text." : null;
+    public string? LinkProblem => AsAddress(Link).Length > 0 && LinkCode is null ? "This is too long for a QR code. Viewers would see only the text." : null;
 
     /// <summary>What a phone opens: "meet.google.com/abc" gets the https:// people leave out.</summary>
     internal static string AsAddress(string text)
@@ -289,7 +289,7 @@ public sealed class CardsViewModel : ObservableObject
         _journal.Add(JournalKind.Link, _shownLink, DateTime.Now);
         Save();
         LinkChanged();
-        _main.Log("Students see the link and its QR code.", LogLevel.Success);
+        _main.Log("Viewers see the link and its QR code.", LogLevel.Success);
     }
 
     private void HideLink()
@@ -357,7 +357,7 @@ public sealed class CardsViewModel : ObservableObject
         _shownName = _nextName;
         _picture.ShowName(_shownName, Texts.PickTitle);
         NameChanged();
-        _main.Log("A student is picked. Everyone sees the name.", LogLevel.Success); // the log is a file: no names in it
+        _main.Log("A name is picked. Everyone sees it.", LogLevel.Success); // the log is a file: no names in it
     }
 
     private void HideName()
@@ -386,7 +386,7 @@ public sealed class CardsViewModel : ObservableObject
         if (_shownName is not null) HideName();
     }
 
-    /// <summary>The camera moved to another corner, or the students' language changed.</summary>
+    /// <summary>The camera moved to another corner, or the viewers' language changed.</summary>
     public void ShowAgain()
     {
         if (_shownLink is not null) _picture.ShowLink(_shownLink, Texts.LinkTitle);

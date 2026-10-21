@@ -1,14 +1,14 @@
 # ShowBright
 
-A control panel for teaching live online, in Google Meet or any other call that can share a window. Students see one
-1920×1080 picture, the **students' view**, and nothing else: never your desktop, notifications, other browser tabs or
+A control panel for teaching live online, in Google Meet or any other call that can share a window. Viewers see one
+1920×1080 picture, the **audience view**, and nothing else: never your desktop, notifications, other browser tabs or
 private windows. You choose what is in it with one click or a hotkey: slides, code, a database, a browser, any other
 single window, a whiteboard or a break with a countdown.
 
 - **Lessons with a plan**: parts with their minutes, the picture that belongs to each, and notes only you see.
-- **Cards over the picture**: an exercise timer, a message, a link with its QR code, a student picked at random.
+- **Cards over the picture**: an exercise timer, a message, a link with its QR code, a name picked at random.
 - **A pen for every window**, zoom, spotlight, pressed keys, and a whiteboard with pages.
-- **Recording** of exactly what students see, with chapters, snapshots, and a summary page to send afterwards.
+- **Recording** of exactly what viewers see, with chapters, snapshots, and a summary page to send afterwards.
 
 ShowBright builds the picture itself, with its **built-in engine**; nothing else has to be installed. It can also
 drive OBS Studio (Settings, *Engine*; see [Built-in engine and OBS](#built-in-engine-and-obs)).
@@ -17,14 +17,14 @@ Until version 2.0 the program was called Teaching Studio.
 
 ```
  PowerPoint ─┐
- Editor ─────┤  window capture   ┌────────── ShowBright ───────────┐   Students' view       ┌─── Meet ──────┐
+ Editor ─────┤  window capture   ┌────────── ShowBright ───────────┐   Audience view       ┌─── Meet ──────┐
  Database ───┼─────────────────► │ scenes, pen, cards, whiteboard, │ ─────────────────────► │ Present now,  │
  Demo browser┤  (per window)     │ camera corner, hotkeys          │   exactly 1920×1080    │ A window      │
  Camera ─────┘                   └─────────────────────────────────┘                        └───────────────┘
 ```
 
 With the OBS engine, OBS builds the same scenes, ShowBright switches them over obs-websocket 5
-(authenticated, 127.0.0.1), and Meet shares OBS's *Windowed Projector* instead of the students' view.
+(authenticated, 127.0.0.1), and Meet shares OBS's *Windowed Projector* instead of the audience view.
 
 ## Contents
 
@@ -85,17 +85,17 @@ computer's screens and camera in about five minutes. Reopen it any time with the
 the panel. With the built-in engine it has four steps: **Welcome**, **Screens**, **Camera** and **Ready**
 (the camera list then comes from Windows). With the OBS engine it has six:
 
-1. **Welcome**: what students will and won't see.
+1. **Welcome**: what viewers will and won't see.
 2. **OBS**: checks that OBS Studio is installed and running, that its WebSocket server is on, and that
    ShowBright can connect. Buttons download OBS, start it or connect; the steps for the WebSocket
    server are shown when it is off (the same as step 1 below).
-3. **Screens**: shows your screens as a small map and picks the one for the students' view. That screen
+3. **Screens**: shows your screens as a small map and picks the one for the audience view. That screen
    must fit a 1920×1080 window; with several screens, it suggests a screen other than the one you
    work on. **Identify screens** shows each screen's number on it for three seconds.
 4. **Studio**: runs **Set up studio** (step 2 below), or **Repair studio** when the studio already exists.
-5. **Camera**: lists the cameras OBS can see, with a live preview. Choose the one students should see,
+5. **Camera**: lists the cameras OBS can see, with a live preview. Choose the one viewers should see,
    with mirroring and, where available, background blur, or choose **No camera**.
-6. **Ready**: a summary, the hotkeys, and a button that opens the students' view on the chosen screen.
+6. **Ready**: a summary, the hotkeys, and a button that opens the audience view on the chosen screen.
 
 A green tick marks a finished step. You can jump to any step, go back, or close the guide and finish
 later. The sections below describe the same steps by hand. **Steps 1 and 2 are for the OBS engine only**;
@@ -144,7 +144,7 @@ Running it again is safe: it repairs missing pieces and keeps what already exist
 
 A windowed slide show can be sized so the slide is exactly 1920×1080. It is then captured 1:1, with no
 scaling, and you keep your other monitor space free. ShowBright crops away PowerPoint's status bar
-and any black bars automatically, so students see only the slide.
+and any black bars automatically, so viewers see only the slide.
 
 A full-screen slide show (**Presented by a speaker**) also works. The panel follows either kind, and
 never the editing window.
@@ -186,15 +186,15 @@ each source per scene, and remove it (after a confirmation).
    (**Launch** next to *Demo Browser* in the Sources tab; the button is there while the browser is closed).
 3. **Click Fit** next to *Slides* and *Code Editor* in the Sources tab. The windows resize so they are
    captured pixel for pixel.
-4. **Click Open students' view.** Its window opens, exactly 1920×1080, in the top-right corner of the chosen screen
+4. **Click Open audience view.** Its window opens, exactly 1920×1080, in the top-right corner of the chosen screen
    (with the OBS engine: OBS's windowed projector). Other windows may cover it. Minimizing it puts it behind your
    other windows and it stays live in Meet (with the OBS engine, **do not minimize** the projector).
-5. **Share it in Google Meet:** **Present now**, **A window**, *ShowBright — students' view*
+5. **Share it in Google Meet:** **Present now**, **A window**, *ShowBright — audience view*
    (with the OBS engine: *Windowed Projector (Program)*). Never choose *Entire screen*.
-6. **Click Check** at the top of the panel. It looks at the students' view, the windows of your scenes, the camera, the
+6. **Click Check** at the top of the panel. It looks at the audience view, the windows of your scenes, the camera, the
    microphone, the recording folder and the free space, and says what to do about each problem.
 7. **Teach.** Switch scenes with the tiles or hotkeys, or start a [lesson](#lessons) and go through its parts. The large
-   picture in the panel always shows exactly what students see.
+   picture in the panel always shows exactly what viewers see.
 
 To end the class, stop presenting in Meet first, then close the output window.
 
@@ -237,32 +237,35 @@ Database and off in Live Coding.
   background blur apply to the corner too.
 - The arrow beside **Camera on/off** under the large picture opens the choice of corner (all four), size (three) and shape
   (rectangle, rounded or circle), for all scenes at once. For one scene alone, use **Sources**, **Manage**, *Camera*.
+- **Drag the camera anywhere:** take it with the mouse in the large picture of the panel, or in the audience view itself,
+  and put it down where you want it. Viewers see it move along (with the OBS engine it moves when you let go). The place is
+  remembered and is the same in all scenes; a new size or shape keeps it.
 - No new **Set up studio** is needed: the first time you switch a scene's camera on, ShowBright adds the
   corner to that scene (with the OBS engine, in OBS, after backing up OBS's settings once).
 
 ### Free share: any one window
 
-The **Free share** tile shows students any single window, for example Calculator:
+The **Free share** tile shows viewers any single window, for example Calculator:
 
 1. Click **Free share**. A list of all open windows appears, each with a small picture. Windows you open or close
    while it is open appear and disappear by themselves.
 2. Click the window, then **Share this window** (or double-click it). The window comes to the front on your screen, and
-   students see it and nothing else: centred, as large as fits, on the dark background.
-3. **Stop** takes students back to the scene they saw before. A scene tile or hotkey works at any time too; the window
+   viewers see it and nothing else: centred, as large as fits, on the dark background.
+3. **Stop** takes viewers back to the scene they saw before. A scene tile or hotkey works at any time too; the window
    then stays at hand, and **Show again** brings it back with one click.
 
 Good to know:
 
 - **Only that window is shown.** Another window of the same program, opened before or after, is never shown instead.
   A dialog or menu that the program opens as a window of its own is not shown either.
-- **When it closes,** students see the empty background, the button says so in amber, and the window is forgotten.
+- **When it closes,** viewers see the empty background, the button says so in amber, and the window is forgotten.
   Nothing about it is saved: after a restart ShowBright begins with the scene before it.
 - **Minimized windows** are in the list too and are restored when you share them. If you minimize the window while it
-  is live, students keep seeing its last picture.
-- **In a browser window** students see every tab you open in it, and the address bar. A window that shows the video
+  is live, viewers keep seeing its last picture.
+- **In a browser window** viewers see every tab you open in it, and the address bar. A window that shows the video
   call is never in the list, and a shared browser window is no longer shown as soon as it shows the call.
 - **Windows that hide themselves** from screen capture (some password managers) are listed but can't be shared.
-- A small window is enlarged for students; it keeps its size on your screen. Zoom, spotlight, the pen and the camera
+- A small window is enlarged for viewers; it keeps its size on your screen. Zoom, spotlight, the pen and the camera
   switch work as in every scene.
 - It has no hotkey by default. Give it one in **Settings**, *Hotkeys* (*Free share*); it opens the list.
 - With the OBS engine, click **Set up studio** once after updating: it adds the *FREE SHARE* scene to OBS.
@@ -273,11 +276,11 @@ Clicking the **Split Screen** tile opens a choice with two lists, **Left half** 
 
 - **Studio sources** follow their program as everywhere else: the slide show, the code editor, the demo browser…
 - **Open windows** are every window you could share with Free share, with a small picture, such as a second
-  VSCodium window. Students see exactly that window, never another one of the same program, and nothing in that half
+  VSCodium window. Viewers see exactly that window, never another one of the same program, and nothing in that half
   once it closes.
 
 Pick one in each list and click **Show Split Screen** (or double-click a row once both are chosen). **Swap** exchanges
-the halves. The same window can't be on both halves. Students keep the scene before until both pictures are there.
+the halves. The same window can't be on both halves. Viewers keep the scene before until both pictures are there.
 
 - The hotkey (Ctrl+Alt+F5) shows Split Screen as it is, without the list.
 - The choice of studio sources is kept; chosen windows are forgotten when ShowBright closes, and their half shows
@@ -335,9 +338,9 @@ Text stays crisp when OBS doesn't have to scale it. ShowBright sets this up in f
   scene you switch to. Use it when you change often between Live Coding (code 1920×1080) and Split
   Screen (code 960×1080).
 - **The projector is exactly 1920×1080 client pixels**, so Meet receives the canvas 1:1. If the window
-  was resized, click **Open students' view** again: it brings the open window back to that size.
+  was resized, click **Open audience view** again: it brings the open window back to that size.
 
-Recommended editor setup for students on laptops:
+Recommended editor setup for viewers on laptops:
 
 - Font size **16–18 pt** in Rider or VS Code/VSCodium at 1920×1080. Use Rider's *Presentation Mode* or
   VS Code's/VSCodium's *Zen Mode* for even less chrome.
@@ -351,7 +354,7 @@ The Samsung G9 is 5120×1440, so a 1920×1080 window fits with plenty of room le
 
 ## Lessons
 
-A lesson is a list of parts. Each has a title, its minutes, what students see when it starts (a scene, the whiteboard, a
+A lesson is a list of parts. Each has a title, its minutes, what viewers see when it starts (a scene, the whiteboard, a
 break with a countdown, or no change) and notes for yourself. Click **Prepare** in the *Lesson* tab to write one;
 **Edit as text** takes a whole plan at once, one part on each line with its minutes at the end:
 
@@ -366,44 +369,44 @@ next, and whether you are ahead or behind, with the time the lesson will end. **
 switches the picture; a click on a part goes straight to it. Nothing moves on by itself: when the time of a part is over, it
 only says so. A lesson can also be started without a plan, for the clock alone.
 
-**Mark** notes a moment; it becomes a chapter of the recording. Marks and notes are never shown to students and are not in the
+**Mark** notes a moment; it becomes a chapter of the recording. Marks and notes are never shown to viewers and are not in the
 summary.
 
-After **End lesson**, **Save summary for students** writes one HTML page with the topics and their minutes, the snapshots, and the
+After **End lesson**, **Save summary for viewers** writes one HTML page with the topics and their minutes, the snapshots, and the
 links and messages you showed. Look through it, then send it or put it online; it needs no other files.
 
 ## On screen
 
-The *On screen* tab puts cards over the students' picture. Your own screen stays as it is.
+The *On screen* tab puts cards over the viewers' picture. Your own screen stays as it is.
 
-| Card | What students see |
+| Card | What viewers see |
 |---|---|
 | **Timer** | The time left for an exercise, small in a corner or large in the middle. Pause it, or add a minute. When it is over, they see that the time is up until you stop it. |
 | **Message** | One or two sentences at the bottom. |
 | **Link** | The address with a QR code to scan. |
-| **Pick a student** | A name from your list. Everyone gets a turn before anyone gets a second one. |
+| **Pick a name** | A name from your list. Everyone gets a turn before anyone gets a second one. |
 
 The words around them (*Time left*, *Your turn*) and those of the break and the summary are in the language chosen under
-**Settings**, *Students' picture*. The names stay on this computer, and are never written to the log.
+**Settings**, *Viewers' picture*. The names stay on this computer, and are never written to the log.
 
 ## The panel
 
 - **Search** (Ctrl+K): type what you want to do, for example *break* or *zoom 3*, and press Enter.
 - **Compact bar** (Ctrl+Alt+Shift+F8): a narrow bar that stays in front of your slides, with the picture, all scenes and the
-  most used tools. For teaching on one screen. It never takes the keyboard from PowerPoint, and students cannot see it.
-- **Snapshot** (Ctrl+Alt+Shift+F10): saves the students' picture as a PNG file and copies it.
+  most used tools. For teaching on one screen. It never takes the keyboard from PowerPoint, and viewers cannot see it.
+- **Snapshot** (Ctrl+Alt+Shift+F10): saves the viewers' picture as a PNG file and copies it.
 - **Colours**: dark, light, or the same as Windows (**Settings**, *General*).
-- While a lesson, a recording or the students' view is on, Windows does not switch the screen off.
+- While a lesson, a recording or the audience view is on, Windows does not switch the screen off.
 
 ---
 
 ## Teaching tools
 
-The tools are under the large picture. They change **only the students' picture**; your own
-screen stays as it is, and the panel's large picture shows what students see. They need the built-in engine: with OBS they
+The tools are under the large picture. They change **only the viewers' picture**; your own
+screen stays as it is, and the panel's large picture shows what viewers see. They need the built-in engine: with OBS they
 are not there and their hotkeys stay free.
 
-| Tool | Hotkey | What students see |
+| Tool | Hotkey | What viewers see |
 |---|---|---|
 | **Zoom** 1.5×, 2×, 3× | Ctrl+Alt+F11 | The picture enlarged around your mouse. |
 | **Mouse** | | A yellow circle around your mouse, and a ring for every click (orange: left, blue: right). |
@@ -420,7 +423,7 @@ scene switches zoom and spotlight off.
 - **Zoom follows the mouse**, not the typing caret: while you type at the edge of the enlarged part, move the mouse
   along. It stands still while the mouse stays near the middle.
 - The camera corner and the pressed keys keep their size while the picture is enlarged.
-- The tools follow the mouse only over a window students see. On the control panel, in Meet or in any other program,
+- The tools follow the mouse only over a window viewers see. On the control panel, in Meet or in any other program,
   the circle disappears, and the zoom and the light stay where they were.
 - A window captured at 1920×1080 is enlarged from its own pixels, so text gets larger but not sharper. A larger font in the
   editor is still the sharpest choice.
@@ -429,13 +432,13 @@ scene switches zoom and spotlight off.
 
 **Plain typing is never shown**: only combinations with Ctrl, Alt or Win, and the F-keys. Letters, digits and characters typed
 with Shift or AltGr are dropped, so a password cannot appear. Keys are shown only while you work in a window
-students see, and ShowBright's own hotkeys are left out. Nothing is stored.
+viewers see, and ShowBright's own hotkeys are left out. Nothing is stored.
 
 ### Whiteboard
 
-The board opens over the window students were looking at, and the pen turns on. Draw, write and use shapes as on any window.
+The board opens over the window viewers were looking at, and the pen turns on. Draw, write and use shapes as on any window.
 
-- Students see only the board, never the buttons above it.
+- Viewers see only the board, never the buttons above it.
 - The board has ink of its own: what you drew on the slides is not on it and is still there afterwards. The board's ink is kept for
   the next time, until you click **Clear** or close ShowBright.
 - **Pages**: the arrows turn to the page before and to the next one; after the last comes a new page. Every page keeps its ink.
@@ -445,20 +448,20 @@ The board opens over the window students were looking at, and the pen turns on. 
 
 ### Break
 
-Students see a title, the time that is left and when you will be back. The camera is really switched off, not only covered.
+Viewers see a title, the time that is left and when you will be back. The camera is really switched off, not only covered.
 **Your microphone belongs to Meet: mute it there yourself.** At 00:00 the screen stays, with another text, until you end
 the break with the button, the hotkey or a scene. Choosing another length during a break starts the countdown again.
-Change the three texts in **Settings**, *Students' picture*.
+Change the three texts in **Settings**, *Viewers' picture*.
 
 ### Recording
 
-**Record** (top right, next to *Open students' view*) saves the lesson as an MP4 file: exactly what students see,
+**Record** (top right, next to *Open audience view*) saves the lesson as an MP4 file: exactly what viewers see,
 1920×1080 at 30 frames per second, with your microphone. Click it again (or press **Ctrl+Alt+Shift+R**) to stop; the
 file is then saved in **Videos\ShowBright** as *Lecture 2026-12-20 18-05.mp4*, or with the name of the lesson. An existing file is never
 overwritten.
 
-- It records the **students' view** and nothing else: never your desktop, other windows or notifications. If the
-  students' view is closed, Record opens it first. Closing it during a recording stops and saves the recording.
+- It records the **audience view** and nothing else: never your desktop, other windows or notifications. If the
+  audience view is closed, Record opens it first. Closing it during a recording stops and saves the recording.
 - While recording, the button shows the time and a small bar that moves when the microphone hears you. A warning
   sign means there is no sound (the reason is in the activity log); the picture is recorded anyway.
 - Beside it lies a small text file with the **chapters**: the parts of the lesson, or the scenes, and your marks. Paste it into the
@@ -478,7 +481,7 @@ overwritten.
 ## Drawing
 
 ShowBright has its own pen; no separate drawing app is needed. Its buttons are under the
-large picture. Draw on top of the slide show, the editor, SSMS or the demo browser, and students see the ink
+large picture. Draw on top of the slide show, the editor, SSMS or the demo browser, and viewers see the ink
 on the same spot of the slide or code.
 
 | Control | What it does |
@@ -491,7 +494,7 @@ on the same spot of the slide or code.
 | Disappearing ink (clock) | What you draw goes away by itself 3 seconds after the last stroke, all of it together. Ctrl+Z does not bring it back. Text, and everything on the whiteboard, stays. |
 | Undo, redo | Also **Ctrl+Z** and **Ctrl+Y** while the pen is on. |
 | Clear (**Ctrl+Alt+F10**) | Removes all ink. Undo brings it back. |
-| Hide ink | Hides the ink from you and the students without deleting it. |
+| Hide ink | Hides the ink from you and the viewers without deleting it. |
 
 While the pen is on:
 
@@ -507,10 +510,10 @@ While the pen is on:
 
 ### Text
 
-- **Write:** choose **Text** (the letters), click and type. Students see every letter as you type. **Enter** starts a new line;
+- **Write:** choose **Text** (the letters), click and type. Viewers see every letter as you type. **Enter** starts a new line;
   **Esc** or a click elsewhere finishes the text, and the keyboard goes back to the window you came from.
 - **One text at a time:** after a text over a window, the tool you had before comes back, so a later click (into a
-  password box, for example) can't start a new text that students would read. On the whiteboard, Text stays on.
+  password box, for example) can't start a new text that viewers would read. On the whiteboard, Text stays on.
 - **Change it:** choose Text and click it. **Move it:** drag it. Both can be undone with **Ctrl+Z**.
 - The three pen sizes are also the three text sizes.
 - While you type, Ctrl+Z, Ctrl+Y and the arrow keys belong to the text.
@@ -531,7 +534,7 @@ A new shape stays selected, with a dashed frame and handles, just like in Snippi
 Every move, resize, recolour and delete can be undone with **Ctrl+Z**. A resized ellipse stays a true
 ellipse, and an arrowhead keeps its size.
 
-**Students see the frame and handles** while a shape is selected, because they are drawn on the ink
+**Viewers see the frame and handles** while a shape is selected, because they are drawn on the ink
 layer. Let go of the shape (Esc or a click elsewhere) for a clean picture.
 
 ### How it works
@@ -547,7 +550,7 @@ transparency, and layers it directly above every large window in every scene:
 
 In each scene the layer is cropped to exactly the on-screen rectangle that the window below shows. It is
 then scaled and positioned like that window, so a circle drawn around a line of code circles the same line
-for students, even when the editor is shown at half size in Split Screen.
+for viewers, even when the editor is shown at half size in Split Screen.
 
 The panel re-measures the windows every two seconds. Moving or resizing the slide show or editor is
 fine, and the ink layer follows.
@@ -575,17 +578,17 @@ What to keep in mind:
 
 | Risk | How it is prevented |
 |---|---|
-| Desktop, taskbar or other apps visible | Meet receives only the students' view (or OBS's output window). Windows are captured one by one, never a display; there is no desktop or display capture anywhere. |
+| Desktop, taskbar or other apps visible | Meet receives only the audience view (or OBS's output window). Windows are captured one by one, never a display; there is no desktop or display capture anywhere. |
 | Notifications and toasts | They are drawn on the desktop, not inside the captured windows or the output window. |
 | Personal browser tabs | The Browser Demo scene follows only the dedicated demo browser (its own profile folder). It never falls back to another window and ignores Meet tabs. |
-| OBS panels or the control panel | OBS and ShowBright are excluded from window pickers. The control panel also hides itself from all screen capture (Settings, *General*); the students' view is the only ShowBright window Meet can share. |
-| Drawing layer | Only the ink lying over a window that is on air is shown, never the rest of the screen. The built-in engine draws exactly that part into the students' view; with OBS, the layer is parked off-canvas where no window is captured. The drawing tools belong to the control panel and are never captured. |
-| Pressed keys | Off until you switch **Keys** on. Plain typing is dropped before anything sees it; only combinations and F-keys pressed in a window students see are shown. Nothing is stored or sent. |
+| OBS panels or the control panel | OBS and ShowBright are excluded from window pickers. The control panel also hides itself from all screen capture (Settings, *General*); the audience view is the only ShowBright window Meet can share. |
+| Drawing layer | Only the ink lying over a window that is on air is shown, never the rest of the screen. The built-in engine draws exactly that part into the audience view; with OBS, the layer is parked off-canvas where no window is captured. The drawing tools belong to the control panel and are never captured. |
+| Pressed keys | Off until you switch **Keys** on. Plain typing is dropped before anything sees it; only combinations and F-keys pressed in a window viewers see are shown. Nothing is stored or sent. |
 | Your plan, notes, marks and the list of names | They are only in the panel, which is hidden from every capture. A picked name is shown because you click for it. |
-| Files you send afterwards | The summary holds only what students saw. A problem report leaves out lessons, names, messages and passwords. |
-| Mouse, zoom, whiteboard, break | Drawn only into the students' view. The whiteboard's window is hidden from every capture like the control panel; students get only the board. |
+| Files you send afterwards | The summary holds only what viewers saw. A problem report leaves out lessons, names, messages and passwords. |
+| Mouse, zoom, whiteboard, break | Drawn only into the audience view. The whiteboard's window is hidden from every capture like the control panel; viewers get only the board. |
 | Another window instead of the shared one | Free share shows one window, held by its own identity, not by its name. Nothing takes its place when it closes. |
-| Recursive "hall of mirrors" | OBS, its projector, the students' view and video-call windows (Meet, Zoom, Teams) can't be chosen as sources. A browser window that was chosen for another page is dropped as soon as it shows the call. |
+| Recursive "hall of mirrors" | OBS, its projector, the audience view and video-call windows (Meet, Zoom, Teams) can't be chosen as sources. A browser window that was chosen for another page is dropped as soon as it shows the call. |
 | Wrong window after an app restart | Rules match the executable, the window class and optionally the title. "Exact title only" never switches to an unrelated window. |
 | Passwords | The built-in engine needs none. The OBS engine's password is not hard-coded and not in `studio.json`: it is read from OBS's own settings or stored DPAPI-encrypted, and authentication stays on. |
 
@@ -596,15 +599,15 @@ What to keep in mind:
 OBS's Virtual Camera also works with Meet, but Meet treats a camera as a face. It sends it at a lower
 resolution with stronger compression, and in some views crops or mirrors it. A presented window is sent
 as *content*: higher resolution and tuned for sharp text, so code and SQL stay readable. That's why
-ShowBright shows the students' view in a window (with OBS, the windowed projector) and Meet shares it with
+ShowBright shows the audience view in a window (with OBS, the windowed projector) and Meet shares it with
 **Present now → A window**.
 
 Two things are needed for that:
 
-- **The window must be exactly 1920×1080.** That is what **Open students' view** does, also for a
+- **The window must be exactly 1920×1080.** That is what **Open audience view** does, also for a
   window that is already open.
 - **The window must not be minimized.** Windows does not draw a minimized window, so Meet keeps its last picture.
-  The students' view therefore never stays minimized: the minimize button puts it behind your other windows, where
+  The audience view therefore never stays minimized: the minimize button puts it behind your other windows, where
   it stays live, and its taskbar button brings it back. OBS's projector has no such protection: cover it with
   another window instead.
 
@@ -626,7 +629,7 @@ You can still use your normal webcam as your Meet camera.
   With the built-in engine, switching the camera on then uses the first connected camera instead. A camera that is
   pulled out *while it shows* is never replaced by another one; switch the camera off and on to use another.
 - **A camera that is in use elsewhere.** If another app holds the camera (for example the Windows Camera app
-  you opened to test it), students see no camera picture. The Camera row then turns amber, and ShowBright re-opens the
+  you opened to test it), viewers see no camera picture. The Camera row then turns amber, and ShowBright re-opens the
   camera every 10 seconds, so it appears as soon as you close the other app.
 - **Background blur.** Click **Blur: off/on** on the Camera row of the Sources tab (or Manage, *Camera*,
   *Blur the background behind me*; with the OBS engine also `ShowBright.Cli blur on|off`). It runs on the
@@ -643,7 +646,7 @@ You can still use your normal webcam as your Meet camera.
 - **Mirror the camera.** In **Sources**, **Manage**, *Camera*, **Mirror**, or `ShowBright.Cli mirror on`
   (`off` to undo). It takes effect immediately in every scene that shows the camera, and the camera stays
   in its box. Mirrored, your movements match what you see in a mirror. Anything you hold up to the camera
-  with writing on it then reads backwards for students.
+  with writing on it then reads backwards for viewers.
 - **Minimized windows** can't be captured. The Sources list shows *Minimized* in amber. Covered windows
   are fine.
 - **PowerPoint presenter view** isn't needed for the windowed slide show. If you use a full-screen
@@ -687,7 +690,7 @@ sync [--watch]         Bind window sources to their current windows and apply cr
 scene <key|name>       Switch scene: presentation, coding, database, browser, split, fullscreen
 layout coding "<name>" Live Coding layout: "Code only", or "Code + slides" (adds a small slide, top right)
 fit <source> [scene]   Resize a source window for 1:1 capture (slides, code, database, browser, app)
-projector [snap]       Open the 1920x1080 students' view (or re-size the open one)
+projector [snap]       Open the 1920x1080 audience view (or re-size the open one)
 browser                Start the dedicated demo browser (clean profile)
 camera ["<name>"]      List cameras (* = in use), or switch to the one whose name contains <name>
 scene-camera [<scene|live> on|off|toggle]
@@ -729,7 +732,7 @@ document it) and `--data <folder>` (it keeps its settings there and leaves your 
 | *Authentication failed* | The password changed in OBS. Settings → **Use password from OBS settings**, or type the new one. |
 | *Port mismatch* | Settings → Port must match OBS (Tools → WebSocket Server Settings). |
 | Scene tiles are greyed out | OBS engine: OBS isn't connected, or it's on another scene collection. Click **Set up studio**. |
-| Meet shows a frozen picture | With the OBS engine: the projector is minimized. Restore it; covering it with other windows is fine. With the built-in engine: the slides' or editor's own window is minimized (the students' view itself stays live since 1.2.5). |
+| Meet shows a frozen picture | With the OBS engine: the projector is minimized. Restore it; covering it with other windows is fine. With the built-in engine: the slides' or editor's own window is minimized (the audience view itself stays live since 1.2.5). |
 | Free share: the window isn't in the list | It must be open; a program only in the notification area has no window. OBS, ShowBright and video calls are left out on purpose. |
 | Something else is wrong | **Settings**, *About*, **Save problem report** makes one ZIP file with the log and your settings, without lessons, names or passwords. The log can hold titles of windows: look through it before you send it. |
 | A source says *Minimized* | A window updates only while it is on a screen. Restore it; it may stay behind other windows. |
@@ -738,9 +741,9 @@ document it) and `--data <folder>` (it keeps its settings there and leaves your 
 | Blurry text | Click **Fit**. The source row should then say *Sharp, 1:1*. |
 | Meet shows a black window | The output window is minimized. Restore it. |
 | The camera does not show | The Camera row says why. *“…” is not connected*: choose the camera you plugged in under **Sources**, **Manage**, *Camera*. *Gives no picture*: another app (Windows Camera, Meet, WhatsApp…) has the camera; close it there and the camera appears within 10 seconds. See [Camera conflicts](#camera-and-other-notes). |
-| Ink doesn't appear for students | The *Annotations* row in Sources should be Live (*ShowBright pen*). Draw over a captured window (not the projector). Run **Set up studio** once if the source is listed as *Not in OBS*. Close LiveDraw if it still runs. |
+| Ink doesn't appear for viewers | The *Annotations* row in Sources should be Live (*ShowBright pen*). Draw over a captured window (not the projector). Run **Set up studio** once if the source is listed as *Not in OBS*. Close LiveDraw if it still runs. |
 | The pen draws but you can't click your app | The pen is on. Press **Esc** or **Ctrl+Alt+F9**. |
-| Zoom or the circle doesn't follow the mouse | They follow it only over a window students see in the live scene. Another program's window under the mouse (Meet, the control panel) doesn't count. |
+| Zoom or the circle doesn't follow the mouse | They follow it only over a window viewers see in the live scene. Another program's window under the mouse (Meet, the control panel) doesn't count. |
 | A key combination isn't shown | **Keys** must be on and the window you type in must be in the live scene. Programs started *as administrator* hide their keys from others. Plain letters are never shown. |
 | After a crash, OBS offers **Safe Mode** | Choose **Run in Normal Mode**. Safe Mode turns the WebSocket server off, so ShowBright can't connect. |
 | A hotkey tile shows "hotkey unavailable" | Another program owns that combination. Pick another one in Settings. |
@@ -788,7 +791,7 @@ the camera corner and the pen are the same with both, and switching takes effect
 
 | | Built-in engine (default) | OBS engine |
 |---|---|---|
-| What Meet shares | *ShowBright — students' view* | OBS's *Windowed Projector (Program)* |
+| What Meet shares | *ShowBright — audience view* | OBS's *Windowed Projector (Program)* |
 | Needs | ShowBright only | OBS Studio 28+ with its WebSocket server on |
 | Pen, shapes and text | drawn into the picture | captured from the ink layer by OBS |
 | Teaching tools, cards, snapshots, live pictures on the tiles | yes | no |

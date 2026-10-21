@@ -59,7 +59,7 @@ public sealed class StudioLog
 
     /// <summary>
     /// Packs what is needed to find a problem into one ZIP file: the logs, the settings and a page about this computer.
-    /// The students' names, the lessons with their notes, and the saved OBS password are never in it. The file is only made
+    /// The viewers' names, the lessons with their notes, and the saved OBS password are never in it. The file is only made
     /// here; sending it is up to the user.
     /// </summary>
     public void SaveReport(string zipPath, StudioConfigStore store, string about)

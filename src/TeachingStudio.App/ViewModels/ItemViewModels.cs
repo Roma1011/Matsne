@@ -38,7 +38,7 @@ public sealed class SceneTileViewModel(SceneDefinition scene, ICommand switchCom
     public string Hotkey { get => _hotkey; set => Set(ref _hotkey, value); }
     public string? HotkeyProblem { get => _hotkeyProblem; set => Set(ref _hotkeyProblem, value); }
     public bool IsLive { get => _isLive; set => Set(ref _isLive, value); }
-    /// <summary>What students see, or would see, in this scene; null while none of its windows is open.</summary>
+    /// <summary>What viewers see, or would see, in this scene; null while none of its windows is open.</summary>
     public ImageSource? Picture { get => _picture; set { if (Set(ref _picture, value)) OnPropertyChanged(nameof(HasPicture)); } }
     public bool HasPicture => Picture is not null;
     public override string ToString() => DisplayName;
@@ -55,7 +55,7 @@ public sealed class SceneTileViewModel(SceneDefinition scene, ICommand switchCom
     }
 
     public string CameraToolTip =>
-        $"{(CameraOn ? "Students see your camera" : "Show your camera")} in the corner of {DisplayName}. Click to switch it " +
+        $"{(CameraOn ? "Viewers see your camera" : "Show your camera")} in the corner of {DisplayName}. Click to switch it " +
         $"{(CameraOn ? "off" : "on")}." +
         (CameraHotkey.Length == 0 ? "" : $" {CameraHotkey} switches it in the live scene.") +
         " The Camera button under the large picture moves the corner.";
@@ -112,7 +112,7 @@ public sealed class SourceStatusViewModel(string sourceId, ICommand fitCommand, 
     public void Update(SourceStatus status, StudioConfig config, string currentProgramScene, bool isOnAir)
     {
         Name = status.Name;
-        // A window that is not open is a problem only in the scene students see now.
+        // A window that is not open is a problem only in the scene viewers see now.
         State = (!isOnAir && status.State is SourceState.Missing or SourceState.Unassigned ? SourceState.Inactive : status.State).ToString();
         Detail = status.Detail;
         KindIcon = status.Kind switch
@@ -125,11 +125,11 @@ public sealed class SourceStatusViewModel(string sourceId, ICommand fitCommand, 
         CanFit = status.Kind == SourceKind.Window && status.Window is not null && source?.Adapter != SourceAdapter.ScreenOverlay &&
                  status.State is SourceState.Live or SourceState.Warning;
         QualityHint = source is null ? null : ScaleHint(status, source, config, currentProgramScene);
-        // A small program such as Calculator is better enlarged for students than blown up on the teacher's screen.
+        // A small program such as Calculator is better enlarged for viewers than blown up on the teacher's screen.
         if (status.SourceId == StudioDefaults.Share && QualityHint is { } hint && hint.StartsWith("Enlarged", StringComparison.Ordinal))
         {
             CanFit = false;
-            QualityHint = hint[..hint.IndexOf('.')] + " for students.";
+            QualityHint = hint[..hint.IndexOf('.')] + " for viewers.";
         }
         CanBlur = status.Kind == SourceKind.Camera && status.State is SourceState.Live or SourceState.Warning;
         BlurOn = source?.BackgroundBlur == true;

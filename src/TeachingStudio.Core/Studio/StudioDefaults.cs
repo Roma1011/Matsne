@@ -34,7 +34,7 @@ public static class StudioDefaults
     /// camera corner, switched on and off per scene, to every scene that has no camera of its own; version 5 moved
     /// that corner up to the top right, and mirrors the camera; version 6 replaced
     /// LiveDraw with ShowBright's own pen; version 7 added the setup guide, which studios made before it skip;
-    /// version 8 added the built-in engine, which builds the students' picture without OBS; version 9 removed the
+    /// version 8 added the built-in engine, which builds the viewers' picture without OBS; version 9 removed the
     /// separate Presentation + Camera scene, which the camera switch of Presentation replaces;
     /// version 10 follows the panel, which no longer switches Live Coding's layout; version 11 added the teaching
     /// tools (zoom, spotlight, whiteboard, break) and their hotkeys; version 12 added Free share; version 13 added the
@@ -52,7 +52,7 @@ public static class StudioDefaults
     /// <summary>Removes all ink.</summary>
     public const string ClearInkHotkey = "Ctrl+Alt+F10";
 
-    /// <summary>Enlarges the students' picture around the mouse.</summary>
+    /// <summary>Enlarges the viewers' picture around the mouse.</summary>
     public const string ZoomHotkey = "Ctrl+Alt+F11";
 
     /// <summary>Darkens everything but the place around the mouse.</summary>
@@ -69,7 +69,7 @@ public static class StudioDefaults
 
     // The whiteboard's neighbours: Ctrl+Alt+Shift with an F key. Letters would take Ś, Ń and the like from keyboards
     // whose AltGr types them.
-    /// <summary>Saves a picture of what students see.</summary>
+    /// <summary>Saves a picture of what viewers see.</summary>
     public const string SnapshotHotkey = "Ctrl+Alt+Shift+F10";
 
     /// <summary>The next part of the lesson.</summary>
@@ -148,7 +148,7 @@ public static class StudioDefaults
     }
 
     /// <summary>
-    /// Changes the language of the words students read. Texts the teacher wrote stay; those that are still the ones of
+    /// Changes the language of the words viewers read. Texts the teacher wrote stay; those that are still the ones of
     /// some language become the new language's.
     /// </summary>
     public static void SetStudentLanguage(StudioConfig config, StudentTexts texts)
@@ -432,7 +432,7 @@ public static class StudioDefaults
         if (config.Version < 7) config.SetupCompleted = true;
         if (config.Version < 8)
         {
-            // The students' picture is built by ShowBright itself from now on; OBS stays one click away in
+            // The viewers' picture is built by ShowBright itself from now on; OBS stays one click away in
             // Settings, with its scene collection untouched. The scene that was live in OBS is not known here, so
             // the built-in engine starts with the first scene.
             config.Engine = OutputEngine.BuiltIn;
@@ -518,7 +518,7 @@ public static class StudioDefaults
 
     /// <summary>
     /// Presentation + Camera is gone: Presentation shows the camera with its own switch. If that scene was on air,
-    /// Presentation takes over with its camera on, so students keep seeing the slides and the teacher. In OBS the
+    /// Presentation takes over with its camera on, so viewers keep seeing the slides and the teacher. In OBS the
     /// old scene is left as it is; nothing uses it.
     /// </summary>
     private static void RemoveCameraScene(StudioConfig config)

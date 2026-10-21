@@ -41,7 +41,7 @@
         <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}">
             <TextBlock Text="Prepare your first lesson" Style="{StaticResource PageTitle}" TextAlignment="Center" />
             <TextBlock Style="{StaticResource Muted}" TextAlignment="Center" Margin="0,8,0,18"
-                       Text="A lesson is a list of parts. Each has its minutes, what students see when it begins, and your own notes. Students see nothing of the list." />
+                       Text="A lesson is a list of parts. Each has its minutes, what viewers see when it begins, and your own notes. Viewers see nothing of the list." />
             <Button Style="{StaticResource AccentToolButton}" Content="New lesson" Command="{Binding NewCommand}" HorizontalAlignment="Center" Padding="18,6" />
         </StackPanel>
 
@@ -100,8 +100,8 @@
                                             <TextBox Text="{Binding Minutes}" Width="52" MaxLength="3" HorizontalContentAlignment="Right" AutomationProperties.Name="Minutes" />
                                             <TextBlock Text="min" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="6,0,0,0" />
                                         </StackPanel>
-                                        <ComboBox Grid.Column="2" ItemsSource="{Binding Targets}" SelectedItem="{Binding Show}" DisplayMemberPath="Name" Margin="12,0,0,0" ToolTip="What students see when the part begins"
-                                                  AutomationProperties.Name="What students see" HorizontalAlignment="Stretch" />
+                                        <ComboBox Grid.Column="2" ItemsSource="{Binding Targets}" SelectedItem="{Binding Show}" DisplayMemberPath="Name" Margin="12,0,0,0" ToolTip="What viewers see when the part begins"
+                                                  AutomationProperties.Name="What viewers see" HorizontalAlignment="Stretch" />
                                         <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="6,0,0,0">
                                             <Button Style="{StaticResource QuietButton}" Command="{Binding UpCommand}" ToolTip="Move up" AutomationProperties.Name="Move up">
                                                 <TextBlock Style="{StaticResource Icon}" Text="&#xE70E;" FontSize="12" />

@@ -54,7 +54,7 @@ public sealed class WindowEnumerator
     private const string FrameHost = "ApplicationFrameHost.exe";
     internal const string AppFrameClass = "ApplicationFrameWindow";
 
-    /// <summary>Never shown to students, not even when the teacher picks a window by hand.</summary>
+    /// <summary>Never shown to viewers, not even when the teacher picks a window by hand.</summary>
     private static readonly HashSet<string> NeverShared = new(StringComparer.OrdinalIgnoreCase)
     {
         "obs64.exe", "obs32.exe", "ShowBright.exe", "ShowBright.Cli.exe", "TeachingStudio.exe", "TeachingStudio.Cli.exe",

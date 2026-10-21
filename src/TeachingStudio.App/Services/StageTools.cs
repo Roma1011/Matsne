@@ -6,11 +6,11 @@ using System.Windows.Shapes;
 
 namespace TeachingStudio.App.Services;
 
-/// <summary>What students see instead of the live scene.</summary>
+/// <summary>What viewers see instead of the live scene.</summary>
 public enum StageCover { None, Whiteboard, Break }
 
 /// <summary>
-/// Which part of the canvas the students see while zoomed. It glides towards the mouse, but stands still while the
+/// Which part of the canvas the viewers see while zoomed. It glides towards the mouse, but stands still while the
 /// mouse stays in the middle of the enlarged part, so the picture does not move with every small mouse movement.
 /// </summary>
 internal sealed class ZoomCamera
@@ -27,7 +27,7 @@ internal sealed class ZoomCamera
     /// <summary>Wanted enlargement; 1 is off.</summary>
     public double Target { get; private set; } = 1;
     public double Scale => _now;
-    /// <summary>Canvas point at the top left of the students' picture.</summary>
+    /// <summary>Canvas point at the top left of the viewers' picture.</summary>
     public Point Origin { get; private set; }
 
     /// <summary>Zooms in on a canvas point, changes the enlargement, or (1) zooms out again.</summary>
@@ -75,7 +75,7 @@ internal sealed class ZoomCamera
     }
 }
 
-/// <summary>The circle around the mouse, a ring for every click, and the spotlight, in the students' picture only.</summary>
+/// <summary>The circle around the mouse, a ring for every click, and the spotlight, in the viewers' picture only.</summary>
 internal sealed class PointerLayer
 {
     private const double HaloRadius = 38, RingFrom = 34, RingTo = 78;
@@ -119,7 +119,7 @@ internal sealed class PointerLayer
         _spot.Center = _spot.GradientOrigin = new Point(width / 2, height / 2);
     }
 
-    /// <param name="at">The mouse in the students' picture; null while it is not over something they see.</param>
+    /// <param name="at">The mouse in the viewers' picture; null while it is not over something they see.</param>
     public void Update(Point? at, bool halo, bool spotlight, DateTime now)
     {
         _dark.Visibility = spotlight ? Visibility.Visible : Visibility.Collapsed;
@@ -165,7 +165,7 @@ internal sealed class PointerLayer
     }
 }
 
-/// <summary>The key combinations just pressed, as key caps at the bottom of the students' picture.</summary>
+/// <summary>The key combinations just pressed, as key caps at the bottom of the viewers' picture.</summary>
 internal sealed class KeysLayer
 {
     private static readonly TimeSpan Shown = TimeSpan.FromSeconds(1.8), FadeOut = TimeSpan.FromSeconds(0.35);
