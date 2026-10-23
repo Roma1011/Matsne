@@ -132,7 +132,7 @@ public sealed class WizardViewModel : ObservableObject
     public string Intro => Page switch
     {
         WizardPage.Welcome =>
-            "Switch your teaching scenes with one click or a hotkey, show your camera and draw on any window, " +
+            "Switch your scenes with one click or a hotkey, show your camera and draw on any window, " +
             "while viewers see one clean 1920×1080 picture: never your desktop, notifications or other tabs. No OBS needed.",
         WizardPage.Options => "ShowBright is installed for your Windows account only. No administrator rights are needed.",
         WizardPage.Progress => "This takes a few seconds.",

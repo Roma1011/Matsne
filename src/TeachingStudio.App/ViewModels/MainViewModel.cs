@@ -514,7 +514,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public string SnapshotHotkey { get; private set; } = "";
     public string NextPartHotkey { get; private set; } = "";
     public string CompactHotkey { get; private set; } = "";
-    public string SnapshotToolTip => "Save a picture of what viewers see now and copy it. It is also in the lesson's summary page." + (SnapshotHotkey.Length == 0 ? "" : $" Hotkey: {SnapshotHotkey}.");
+    public string SnapshotToolTip => "Save a picture of what viewers see now and copy it. It is also in the session's summary page." + (SnapshotHotkey.Length == 0 ? "" : $" Hotkey: {SnapshotHotkey}.");
     public string CompactToolTip => "Swap the panel for a small bar that stays in front. Viewers never see it." + (CompactHotkey.Length == 0 ? "" : $" Hotkey: {CompactHotkey}.");
 
     private void HotkeyFails(string problem)
@@ -672,7 +672,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         }
         else if (!_studio.IsStudioCollectionActive)
         {
-            SetBanner("Set up the teaching studio in OBS",
+            SetBanner("Set up the studio in OBS",
                 $"OBS is using the scene collection “{_studio.CurrentSceneCollection}”. Set up studio creates a separate “{_studio.Config.ProfileName}” " +
                 "profile (1920×1080, 30 FPS, Lanczos) and scene collection with all the scenes. Your existing profile and scenes are not changed, " +
                 "and OBS's configuration is backed up first.",
@@ -895,10 +895,10 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private async Task SetupStudioAsync()
     {
         var answer = MessageBox.Show(
-            $"Set up the teaching studio in OBS?\n\n" +
+            $"Set up the studio in OBS?\n\n" +
             $"• Backs up OBS's configuration first (folder: {ObsConfigFiles.BackupRoot}).\n" +
             $"• Creates/uses the profile “{_studio.Config.ProfileName}”: 1920×1080 canvas and output, 30 FPS, Lanczos, Rec.709 SDR.\n" +
-            $"• Creates/uses the scene collection “{_studio.Config.SceneCollectionName}” with the teaching scenes.\n" +
+            $"• Creates/uses the scene collection “{_studio.Config.SceneCollectionName}” with its scenes.\n" +
             "• Your other profiles and scene collections are not modified.\n\n" +
             "OBS must not be streaming or recording.",
             "Set up studio", MessageBoxButton.OKCancel, MessageBoxImage.Question);

@@ -4,8 +4,8 @@ using System.Runtime.InteropServices;
 namespace TeachingStudio.Core.Lessons;
 
 /// <summary>
-/// The words ShowBright itself puts in front of viewers (break, timer, summary), in the language of the lesson.
-/// The panel's own language is another matter: it is the teacher's.
+/// The words ShowBright itself puts in front of viewers (break, timer, summary), in the viewers' language.
+/// The panel's own language is another matter: it is for whoever presents.
 /// </summary>
 public sealed record StudentTexts(
     string Code, string Language,
@@ -43,11 +43,11 @@ public sealed record StudentTexts(
     public static StudentTexts For(string? code) =>
         All.FirstOrDefault(t => t.Code.Equals(code, StringComparison.OrdinalIgnoreCase)) ?? English;
 
-    /// <summary>The language of lessons on this computer: the country set in Windows, else Windows' own language.</summary>
+    /// <summary>The language of the viewers of this computer: the country set in Windows, else Windows' own language.</summary>
     public static StudentTexts Detect() => ForCountry(HomeCountry(), CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
 
     /// <summary>
-    /// The country goes first: Windows is in English on many computers in Georgia, and the lessons are not. Countries
+    /// The country goes first: Windows is in English on many computers in Georgia, and the viewers are not. Countries
     /// with more than one language, or one not in the list, take Windows' language.
     /// </summary>
     public static StudentTexts ForCountry(string? country, string windowsLanguage) => country?.ToUpperInvariant() switch

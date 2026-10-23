@@ -44,7 +44,7 @@ public static class OutputFiles
         var safe = string.Concat(name.Select(c => bad.Contains(c) ? ' ' : c)).Trim().TrimEnd('.');
         while (safe.Contains("  ")) safe = safe.Replace("  ", " ");
         if (safe.Length > 80) safe = safe[..80].TrimEnd();
-        return safe.Length == 0 ? "Lesson" : safe;
+        return safe.Length == 0 ? "Session" : safe;
     }
 
     /// <summary>Creates the folder if needed and checks that a file can be made there (an empty one, removed again).</summary>

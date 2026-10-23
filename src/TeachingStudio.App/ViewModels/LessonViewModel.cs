@@ -126,7 +126,7 @@ public sealed class LessonViewModel : ObservableObject
         _toldOver = false;
         _timer.Start();
         ShowParts();
-        _main.Log(plan is null ? "Lesson started, without a plan." : $"Lesson started: {plan.Name}, {plan.TotalMinutes()} minutes planned.", LogLevel.Success);
+        _main.Log(plan is null ? "Session started, without a plan." : $"Session started: {plan.Name}, {plan.TotalMinutes()} minutes planned.", LogLevel.Success);
         if (_run.CurrentPart is { } first)
         {
             _journal.Add(JournalKind.Part, first.Title, DateTime.Now);
@@ -143,7 +143,7 @@ public sealed class LessonViewModel : ObservableObject
         _toldOver = false;
         var part = plan.Parts[index];
         _journal.Add(JournalKind.Part, part.Title, DateTime.Now);
-        _main.Log($"Lesson: {part.Title}, {part.Minutes} minutes.");
+        _main.Log($"Session: {part.Title}, {part.Minutes} minutes.");
         Changed();
         await ShowAsync(part, before);
         CommandManager.InvalidateRequerySuggested();
@@ -166,7 +166,7 @@ public sealed class LessonViewModel : ObservableObject
         run.End(DateTime.Now);
         _timer.Stop();
         if (_main.Tools.IsBreak && run.CurrentPart?.Show == LessonPlan.Break) _main.Tools.IsBreak = false;
-        _main.Log($"Lesson ended after {Minutes(run.Elapsed(DateTime.Now))}. A summary page for viewers can be saved in the Lesson tab.", LogLevel.Success);
+        _main.Log($"Session ended after {Minutes(run.Elapsed(DateTime.Now))}. A summary page for viewers can be saved in the Session tab.", LogLevel.Success);
         Changed();
         CommandManager.InvalidateRequerySuggested();
     }
@@ -280,12 +280,12 @@ public sealed class LessonViewModel : ObservableObject
 
     internal async Task<string> WriteSummaryAsync()
     {
-        var run = _run ?? throw new InvalidOperationException("There is no lesson to write about yet.");
+        var run = _run ?? throw new InvalidOperationException("There is no session to write about yet.");
         var until = run.EndedAt ?? DateTime.Now;
         var entries = _journal.Entries.Where(e => e.At >= run.StartedAt && e.At <= until).ToList();
         var pictures = await Task.Run(() => entries.Where(e => e is { Kind: JournalKind.Snapshot, File: not null } && File.Exists(e.File))
             .Select(e => (e.At, Smaller(e.File!), "image/jpeg")).ToList());
-        var title = run.Plan is { Name.Length: > 0 } plan ? plan.Name : "Lesson";
+        var title = run.Plan is { Name.Length: > 0 } plan ? plan.Name : "Session";
         var html = SummaryPage.Build(new SummaryContent(title, run.StartedAt, until, run, entries, pictures), _studio.Config.StudentTexts);
         var path = OutputFiles.New(_studio.Config.Recording.FolderOrDefault, $"{title} {run.StartedAt:yyyy-MM-dd}", ".html", _main.Log);
         await File.WriteAllTextAsync(path, html);

@@ -1,12 +1,12 @@
 # ShowBright
 
-A control panel for teaching live online, in Google Meet or any other call that can share a window. Viewers see one
+A control panel for presenting, teaching and streaming live, in Google Meet or any other call that can share a window. Viewers see one
 1920×1080 picture, the **audience view**, and nothing else: never your desktop, notifications, other browser tabs or
 private windows. You choose what is in it with one click or a hotkey: slides, code, a database, a browser, any other
 single window, a whiteboard or a break with a countdown.
 
-- **Lessons with a plan**: parts with their minutes, the picture that belongs to each, and notes only you see.
-- **Cards over the picture**: an exercise timer, a message, a link with its QR code, a name picked at random.
+- **Sessions with a plan**: parts with their minutes, the picture that belongs to each, and notes only you see.
+- **Cards over the picture**: a timer, a message, a link with its QR code, a name picked at random.
 - **A pen for every window**, zoom, spotlight, pressed keys, and a whiteboard with pages.
 - **Recording** of exactly what viewers see, with chapters, snapshots, and a summary page to send afterwards.
 
@@ -29,14 +29,14 @@ With the OBS engine, OBS builds the same scenes, ShowBright switches them over o
 ## Contents
 
 1. [One-time setup](#one-time-setup)
-2. [Before every class](#before-every-class)
+2. [Before you go live](#before-you-go-live)
 3. [Scenes](#scenes)
 4. [Hotkeys](#hotkeys)
 5. [Sharp, readable text](#sharp-readable-text)
-6. [Lessons](#lessons)
+6. [Sessions](#sessions)
 7. [On screen](#on-screen)
 8. [The panel](#the-panel)
-9. [Teaching tools](#teaching-tools)
+9. [Tools](#tools)
 10. [Drawing](#drawing)
 11. [Privacy guarantees](#privacy-guarantees)
 12. [Why a shared window, not a virtual camera](#why-a-shared-window-not-a-virtual-camera)
@@ -68,7 +68,7 @@ Run **ShowBrightSetup.exe** and follow the wizard: **Welcome → Location → In
   as it is. New recordings go on being saved beside the old ones. If Teaching Studio was pinned to the taskbar, pin
   ShowBright there again; if it was allowed through Controlled folder access, allow ShowBright.exe too.
 - **ShowBright must be closed** while Setup replaces its files. Setup never closes it for you, so a
-  lesson in progress is never cut off: close it (X), then click **Try again**.
+  session in progress is never cut off: close it (X), then click **Try again**.
 - **Removing:** Settings → Apps → Installed apps → ShowBright → **Uninstall**. This removes only the files
   Setup installed, its shortcuts and the Installed apps entry. It keeps your settings
   (`%APPDATA%\ShowBright`), the backups and OBS's ShowBright profile and scenes.
@@ -178,7 +178,7 @@ each source per scene, and remove it (after a confirmation).
 
 ---
 
-## Before every class
+## Before you go live
 
 1. **Start ShowBright.** With the OBS engine, start OBS first; the panel connects by itself and
    reconnects if OBS restarts.
@@ -193,17 +193,17 @@ each source per scene, and remove it (after a confirmation).
    (with the OBS engine: *Windowed Projector (Program)*). Never choose *Entire screen*.
 6. **Click Check** at the top of the panel. It looks at the audience view, the windows of your scenes, the camera, the
    microphone, the recording folder and the free space, and says what to do about each problem.
-7. **Teach.** Switch scenes with the tiles or hotkeys, or start a [lesson](#lessons) and go through its parts. The large
+7. **Go live.** Switch scenes with the tiles or hotkeys, or start a [session](#sessions) and go through its parts. The large
    picture in the panel always shows exactly what viewers see.
 
-To end the class, stop presenting in Meet first, then close the output window.
+To end the session, stop presenting in Meet first, then close the output window.
 
 ---
 
 ## Scenes
 
 For any other program, use [Free share](#free-share-any-one-window). The whiteboard and the break are among the
-[teaching tools](#teaching-tools). Every tile shows a small live picture of its scene.
+[tools](#tools). Every tile shows a small live picture of its scene.
 
 | # | Scene | Hotkey | Layout on the 1920×1080 canvas |
 |---|---|---|---|
@@ -305,8 +305,8 @@ the halves. The same window can't be on both halves. Viewers keep the scene befo
 | Ctrl+Alt+Shift+F8 | Compact bar |
 | Ctrl+Alt+Shift+F9 | Whiteboard |
 | Ctrl+Alt+Shift+F10 | Snapshot |
-| Ctrl+Alt+Shift+F11 | Start the lesson, then its next part |
-| Ctrl+Alt+Shift+F12 | Exercise timer |
+| Ctrl+Alt+Shift+F11 | Start the session, then its next part |
+| Ctrl+Alt+Shift+F12 | Timer |
 | Ctrl+Alt+Shift+R | Record |
 | Ctrl+K, in the panel | Search |
 
@@ -352,27 +352,28 @@ The Samsung G9 is 5120×1440, so a 1920×1080 window fits with plenty of room le
 
 ---
 
-## Lessons
+## Sessions
 
-A lesson is a list of parts. Each has a title, its minutes, what viewers see when it starts (a scene, the whiteboard, a
-break with a countdown, or no change) and notes for yourself. Click **Prepare** in the *Lesson* tab to write one;
+A session is a list of parts. Each has a title, its minutes, what viewers see when it starts (a scene, the whiteboard, a
+break with a countdown, or no change) and notes for yourself. Click **Prepare** in the *Session* tab to write one;
 **Edit as text** takes a whole plan at once, one part on each line with its minutes at the end:
 
 ```
-Homework review 10
-Inner and outer joins 25
+Welcome 5
+What is new 25
 Break 10
+Questions 15
 ```
 
-**Start lesson** starts the clock and shows the first part. The tab then has the time left in the part, its notes, what comes
-next, and whether you are ahead or behind, with the time the lesson will end. **Next part** (or Ctrl+Alt+Shift+F11) goes on and
+**Start session** starts the clock and shows the first part. The tab then has the time left in the part, its notes, what comes
+next, and whether you are ahead or behind, with the time the session will end. **Next part** (or Ctrl+Alt+Shift+F11) goes on and
 switches the picture; a click on a part goes straight to it. Nothing moves on by itself: when the time of a part is over, it
-only says so. A lesson can also be started without a plan, for the clock alone.
+only says so. A session can also be started without a plan, for the clock alone.
 
 **Mark** notes a moment; it becomes a chapter of the recording. Marks and notes are never shown to viewers and are not in the
 summary.
 
-After **End lesson**, **Save summary for viewers** writes one HTML page with the topics and their minutes, the snapshots, and the
+After **End session**, **Save summary for viewers** writes one HTML page with the topics and their minutes, the snapshots, and the
 links and messages you showed. Look through it, then send it or put it online; it needs no other files.
 
 ## On screen
@@ -381,7 +382,7 @@ The *On screen* tab puts cards over the viewers' picture. Your own screen stays 
 
 | Card | What viewers see |
 |---|---|
-| **Timer** | The time left for an exercise, small in a corner or large in the middle. Pause it, or add a minute. When it is over, they see that the time is up until you stop it. |
+| **Timer** | The time left, small in a corner or large in the middle. Pause it, or add a minute. When it is over, they see that the time is up until you stop it. |
 | **Message** | One or two sentences at the bottom. |
 | **Link** | The address with a QR code to scan. |
 | **Pick a name** | A name from your list. Everyone gets a turn before anyone gets a second one. |
@@ -393,14 +394,14 @@ The words around them (*Time left*, *Your turn*) and those of the break and the 
 
 - **Search** (Ctrl+K): type what you want to do, for example *break* or *zoom 3*, and press Enter.
 - **Compact bar** (Ctrl+Alt+Shift+F8): a narrow bar that stays in front of your slides, with the picture, all scenes and the
-  most used tools. For teaching on one screen. It never takes the keyboard from PowerPoint, and viewers cannot see it.
+  most used tools. For presenting on one screen. It never takes the keyboard from PowerPoint, and viewers cannot see it.
 - **Snapshot** (Ctrl+Alt+Shift+F10): saves the viewers' picture as a PNG file and copies it.
 - **Colours**: dark, light, or the same as Windows (**Settings**, *General*).
-- While a lesson, a recording or the audience view is on, Windows does not switch the screen off.
+- While a session, a recording or the audience view is on, Windows does not switch the screen off.
 
 ---
 
-## Teaching tools
+## Tools
 
 The tools are under the large picture. They change **only the viewers' picture**; your own
 screen stays as it is, and the panel's large picture shows what viewers see. They need the built-in engine: with OBS they
@@ -455,16 +456,16 @@ Change the three texts in **Settings**, *Viewers' picture*.
 
 ### Recording
 
-**Record** (top right, next to *Open audience view*) saves the lesson as an MP4 file: exactly what viewers see,
+**Record** (top right, next to *Open audience view*) saves the session as an MP4 file: exactly what viewers see,
 1920×1080 at 30 frames per second, with your microphone. Click it again (or press **Ctrl+Alt+Shift+R**) to stop; the
-file is then saved in **Videos\ShowBright** as *Lecture 2026-12-20 18-05.mp4*, or with the name of the lesson. An existing file is never
+file is then saved in **Videos\ShowBright** as *Session 2026-12-20 18-05.mp4*, or with the name of the session. An existing file is never
 overwritten.
 
 - It records the **audience view** and nothing else: never your desktop, other windows or notifications. If the
   audience view is closed, Record opens it first. Closing it during a recording stops and saves the recording.
 - While recording, the button shows the time and a small bar that moves when the microphone hears you. A warning
   sign means there is no sound (the reason is in the activity log); the picture is recorded anyway.
-- Beside it lies a small text file with the **chapters**: the parts of the lesson, or the scenes, and your marks. Paste it into the
+- Beside it lies a small text file with the **chapters**: the parts of the session, or the scenes, and your marks. Paste it into the
   description of the video on YouTube and the video gets chapters.
 - Meet can use the same microphone at the same time.
 - Closing ShowBright saves the recording first. The file is complete only once it is saved: if the computer
@@ -585,7 +586,7 @@ What to keep in mind:
 | Drawing layer | Only the ink lying over a window that is on air is shown, never the rest of the screen. The built-in engine draws exactly that part into the audience view; with OBS, the layer is parked off-canvas where no window is captured. The drawing tools belong to the control panel and are never captured. |
 | Pressed keys | Off until you switch **Keys** on. Plain typing is dropped before anything sees it; only combinations and F-keys pressed in a window viewers see are shown. Nothing is stored or sent. |
 | Your plan, notes, marks and the list of names | They are only in the panel, which is hidden from every capture. A picked name is shown because you click for it. |
-| Files you send afterwards | The summary holds only what viewers saw. A problem report leaves out lessons, names, messages and passwords. |
+| Files you send afterwards | The summary holds only what viewers saw. A problem report leaves out sessions, names, messages and passwords. |
 | Mouse, zoom, whiteboard, break | Drawn only into the audience view. The whiteboard's window is hidden from every capture like the control panel; viewers get only the board. |
 | Another window instead of the shared one | Free share shows one window, held by its own identity, not by its name. Nothing takes its place when it closes. |
 | Recursive "hall of mirrors" | OBS, its projector, the audience view and video-call windows (Meet, Zoom, Teams) can't be chosen as sources. A browser window that was chosen for another page is dropped as soon as it shows the call. |
@@ -673,7 +674,7 @@ collection in OBS's **Profile** and **Scene Collection** menus. Setup never chan
 
 ShowBright's own settings are in `%APPDATA%\ShowBright\studio.json`. A file that can't be
 read is kept as `studio.json.broken-<date>`, and defaults are used. Before an update changes its format, the old file is
-kept next to it (`studio.json.v13.bak` for version 2.0, which adds lessons, cards, the look of the panel and five hotkeys, and
+kept next to it (`studio.json.v13.bak` for version 2.0, which adds sessions with a plan, cards, the look of the panel and five hotkeys, and
 leaves everything you had as it was; `studio.json.v14.bak` for version 2.1, which has the new name).
 
 ---
@@ -734,7 +735,7 @@ document it) and `--data <folder>` (it keeps its settings there and leaves your 
 | Scene tiles are greyed out | OBS engine: OBS isn't connected, or it's on another scene collection. Click **Set up studio**. |
 | Meet shows a frozen picture | With the OBS engine: the projector is minimized. Restore it; covering it with other windows is fine. With the built-in engine: the slides' or editor's own window is minimized (the audience view itself stays live since 1.2.5). |
 | Free share: the window isn't in the list | It must be open; a program only in the notification area has no window. OBS, ShowBright and video calls are left out on purpose. |
-| Something else is wrong | **Settings**, *About*, **Save problem report** makes one ZIP file with the log and your settings, without lessons, names or passwords. The log can hold titles of windows: look through it before you send it. |
+| Something else is wrong | **Settings**, *About*, **Save problem report** makes one ZIP file with the log and your settings, without sessions, names or passwords. The log can hold titles of windows: look through it before you send it. |
 | A source says *Minimized* | A window updates only while it is on a screen. Restore it; it may stay behind other windows. |
 | Slides show the PowerPoint editor | That can't happen with the default rule. If the source says the slide show is not running, start the slide show. |
 | Slide has black bars | Click **Fit** next to *Slides*, or check the slide size (Design → Slide Size, 16:9). For 4:3 decks, set `SlideAspect` to `1.3333` in `studio.json`. |
@@ -794,7 +795,7 @@ the camera corner and the pen are the same with both, and switching takes effect
 | What Meet shares | *ShowBright — audience view* | OBS's *Windowed Projector (Program)* |
 | Needs | ShowBright only | OBS Studio 28+ with its WebSocket server on |
 | Pen, shapes and text | drawn into the picture | captured from the ink layer by OBS |
-| Teaching tools, cards, snapshots, live pictures on the tiles | yes | no |
+| Tools, cards, snapshots, live pictures on the tiles | yes | no |
 | Background blur | NVIDIA RTX, with NVIDIA's Video Effects runtime | the same, as an OBS filter |
 | Recording | yes, with chapters | in OBS itself |
 | Streaming | no | yes, with OBS |
@@ -815,7 +816,7 @@ How the built-in engine works:
 - **Picture**: a 1920×1080 WPF stage, drawn on the GPU with high-quality scaling. Items are placed as OBS places
   them ("scale to inner bounds", centred), so a window of exactly the item's size is drawn 1:1.
 - **Pen**: the ink over a window that is on air is drawn into the picture, scaled and cropped with that window.
-- **Teaching tools**: layers of the same picture. From back to front: the scene or the whiteboard (enlarged by zoom),
+- **Tools**: layers of the same picture. From back to front: the scene or the whiteboard (enlarged by zoom),
   the spotlight and the circle, the camera corner, the keys, the break screen. The keys come from Windows' Raw Input, which
   hands over a copy; unlike a keyboard hook it cannot slow typing down.
 - The live scene is remembered: the next start shows it again.

@@ -49,7 +49,7 @@ public sealed class ReadyCheckViewModel : ObservableObject
     public string Verdict => Items.Count == 0 ? "Checking…"
         : Items.Count(i => i.State == "Error") is > 0 and var errors ? errors == 1 ? "One thing needs you" : $"{errors} things need you"
         : Items.Count(i => i.State == "Warning") is > 0 and var warnings ? warnings == 1 ? "Ready, with one thing to know" : $"Ready, with {warnings} things to know"
-        : "Ready to teach";
+        : "Ready to start";
 
     public string VerdictState => Items.Any(i => i.State == "Error") ? "Error" : Items.Any(i => i.State == "Warning") ? "Warning" : "Good";
 

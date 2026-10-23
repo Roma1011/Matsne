@@ -265,7 +265,7 @@ public sealed class WelcomeStepViewModel(SetupGuideViewModel guide) : GuideStepV
         [
             new("\uE7F4", "OBS", "ShowBright drives OBS Studio, which builds the picture viewers see."),
             new("\uE7F8", "Screens", "Choose the screen for the audience view, the window you share in Google Meet."),
-            new("\uE90F", "Studio", "Builds the teaching scenes in OBS, in their own profile and scene collection."),
+            new("\uE90F", "Studio", "Builds the scenes in OBS, in their own profile and scene collection."),
             new("\uE714", "Camera", "Pick your camera, look at yourself, mirror it if you like."),
             new("\uE930", "Ready", "How to share the audience view, and the hotkeys."),
         ]
@@ -335,7 +335,7 @@ public sealed class ObsStepViewModel : GuideStepViewModel
             exe ?? (running ? "OBS is running." : "Not found. Download OBS Studio (free), install it, then come back here."));
         Running.Update(running ? "Ready" : exe is null ? "Pending" : "Error",
             running
-                ? "OBS is open. Keep it open while you teach; it can stay minimized."
+                ? "OBS is open. Keep it open while you present; it can stay minimized."
                 : "Start OBS. If OBS offers its Auto-Configuration Wizard the first time, you can cancel it: this guide sets up what is needed.");
 
         ObsWebSocketServerConfig? ws = null;
@@ -470,7 +470,7 @@ public sealed class ScreensStepViewModel : GuideStepViewModel
         FitText = option.Fits
             ? $"The audience view opens in the top-right corner of {option.Name} (screen {option.Number}), at {canvas.Width} × {canvas.Height}."
             : $"{option.Name} has less room than the {canvas.Width} × {canvas.Height} audience view needs, so the window " +
-              "cannot be shown whole on it." + (HasSeveral ? " Choose a larger screen if you can." : " A larger or second screen is better for teaching.");
+              "cannot be shown whole on it." + (HasSeveral ? " Choose a larger screen if you can." : " A larger or second screen is better.");
     }
 
     public override async Task LeaveAsync()
@@ -495,7 +495,7 @@ public sealed class StudioStepViewModel : GuideStepViewModel
     private string _stateText = "";
 
     public StudioStepViewModel(SetupGuideViewModel guide) : base(guide, "Studio", "Build the studio in OBS",
-        "ShowBright creates its own OBS profile (1920 × 1080, 30 FPS) and scene collection with the teaching scenes. " +
+        "ShowBright creates its own OBS profile (1920 × 1080, 30 FPS) and scene collection with its scenes. " +
         "Your own OBS profiles and scenes are not changed, and OBS's settings are backed up first.")
     {
         SetupCommand = new AsyncCommand(SetupAsync, Guide.OnError, () => Main.IsConnected && !_running);
@@ -772,7 +772,7 @@ public sealed class CameraStepViewModel : GuideStepViewModel
 
 // ---------------------------------------------------------------------------------------------- 6 ready
 
-public sealed class ReadyStepViewModel(SetupGuideViewModel guide) : GuideStepViewModel(guide, "Ready", "You are ready to teach",
+public sealed class ReadyStepViewModel(SetupGuideViewModel guide) : GuideStepViewModel(guide, "Ready", "You are ready",
     guide.Main.UsesObs
         ? "Before you go live: start OBS and ShowBright, open the audience view, and share that window in Google Meet."
         : $"Before you go live: start ShowBright, click Open audience view, and in Google Meet share the window “{Views.StudentOutputWindow.WindowTitle}”.")

@@ -31,21 +31,21 @@ internal sealed class PaletteItems(MainViewModel main)
             Add(tools.ShowKeys ? "Stop showing pressed keys" : "Show pressed keys", "Tool", "\uE765", tools.ToggleKeysCommand, "", "keyboard shortcuts");
             Add("Take a snapshot", "Tool", "\uE722", main.SnapshotCommand, main.SnapshotHotkey, "picture screenshot save copy");
             Add(main.Recording.IsRecording ? "Stop recording" : "Start recording", "Tool", "\uE7C8", main.Recording.ToggleCommand, main.Recording.Hotkey, "record video mp4");
-            Add(cards.IsTimerOn ? "Stop the exercise timer" : $"Start a {config.Cards.TimerMinutes} minute timer", "Tool", "\uE916", cards.ToggleTimerCommand, cards.Hotkey, "countdown exercise");
+            Add(cards.IsTimerOn ? "Stop the timer" : $"Start a {config.Cards.TimerMinutes} minute timer", "Tool", "\uE916", cards.ToggleTimerCommand, cards.Hotkey, "countdown exercise");
             Add("Pick a name", "Tool", "\uE716", cards.PickCommand, "", "random name");
             if (cards.AnyShown) Add("Take everything off the picture", "Tool", "\uE894", new RelayCommand(cards.HideAll), "", "hide timer message link name");
         }
         Add(ink.IsDrawing ? "Pen off" : "Draw", "Tool", "\uE76D", ink.ToggleDrawingCommand, ink.DrawHotkey, "pen annotate ink");
         Add("Clear all ink", "Tool", "\uE74D", ink.ClearCommand, ink.ClearHotkey, "erase delete drawing");
 
-        Add("Start the lesson", "Lesson", "\uE768", lesson.StartCommand, lesson.IsRunning ? "" : main.NextPartHotkey, "plan begin clock");
-        Add("Next part of the lesson", "Lesson", "\uE893", lesson.NextCommand, main.NextPartHotkey, "plan");
-        Add("End the lesson", "Lesson", "\uE71A", lesson.EndCommand, "", "plan stop finish");
-        Add("Save a summary for viewers", "Lesson", "\uE8A5", lesson.SummaryCommand, "", "page html export");
-        Add("Prepare lessons", "Lesson", "\uE70F", lesson.EditCommand, "", "plan edit new");
+        Add("Start the session", "Session", "\uE768", lesson.StartCommand, lesson.IsRunning ? "" : main.NextPartHotkey, "plan begin clock lesson");
+        Add("Next part of the session", "Session", "\uE893", lesson.NextCommand, main.NextPartHotkey, "plan lesson");
+        Add("End the session", "Session", "\uE71A", lesson.EndCommand, "", "plan stop finish lesson");
+        Add("Save a summary for viewers", "Session", "\uE8A5", lesson.SummaryCommand, "", "page html export");
+        Add("Prepare sessions", "Session", "\uE70F", lesson.EditCommand, "", "plan edit new lesson");
 
         Add("Open audience view", "Open", "\uE7F4", main.OpenProjectorCommand, "", "output window meet share");
-        Add("Check before the lesson", "Open", "\uE9D5", main.ReadyCheckCommand, "", "ready test microphone");
+        Add("Check before the session", "Open", "\uE9D5", main.ReadyCheckCommand, "", "ready test microphone");
         Add("Compact bar", "Open", "\uE73F", main.CompactCommand, main.CompactHotkey, "small dock mini");
         Add("Sources", "Open", "\uE737", main.OpenSourcesCommand, "", "windows programs manage");
         Add("Setup guide", "Open", "\uE7BE", main.OpenSetupGuideCommand, "", "camera screen help start");

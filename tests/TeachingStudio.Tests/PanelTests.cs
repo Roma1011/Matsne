@@ -133,7 +133,7 @@ public static class PanelTests
             Check.That(!File.Exists(first), "the check leaves a file behind");
             File.WriteAllText(first, "old");
             Check.Equal("SQL joins keys (2).html", Path.GetFileName(OutputFiles.New(folder, "SQL: joins / keys?", ".html", NoLog)));
-            Check.Equal("Lesson", OutputFiles.SafeName(" ??? "));
+            Check.Equal("Session", OutputFiles.SafeName(" ??? "));
             Check.Equal("გაკვეთილი 1", OutputFiles.SafeName("გაკვეთილი 1."));
         }
         finally { Directory.Delete(folder, recursive: true); }

@@ -77,7 +77,7 @@ public sealed class SourceManagerViewModel : ObservableObject
             WindowHint = value is null ? null
                 : BrowserExecutables.Contains(value.Window.ExeName)
                     ? "Browser windows show their tab strip and address bar. Prefer the Demo Browser (own clean profile, launched from the main window) so personal tabs can never appear."
-                    : value.Window.IsMinimized ? "This window is minimized. Restore it before class: minimized windows cannot be shown." : null;
+                    : value.Window.IsMinimized ? "This window is minimized. Restore it before you start: minimized windows cannot be shown." : null;
             if (value is not null && string.IsNullOrWhiteSpace(NewName))
                 NewName = SuggestName(value.Window);
             CommandManager.InvalidateRequerySuggested();

@@ -24,12 +24,12 @@ public static class Product
     public static readonly string[] WhatsNew =
     [
         "A new name and a new logo: Teaching Studio is now ShowBright.",
-        "Words for every audience: the students' view is now called the audience view.",
+        "Words for every audience: the students' view is now the audience view, and a lesson is a session.",
         "Drag the camera with the mouse to any place in the picture.",
-        "Lessons with a plan: parts with their minutes, what viewers see, and your notes.",
+        "Sessions with a plan: parts with their minutes, what viewers see, and your notes.",
         "A timer, a message, a link with its QR code and a picked name over the viewers' picture.",
         "Snapshots, chapters for recordings, and a summary page for the viewers.",
-        "A check before the lesson, and a compact bar for teaching on one screen.",
+        "A check before the session, and a compact bar for presenting on one screen.",
         "A new panel with live pictures of every scene, in dark and light.",
     ];
 
@@ -296,14 +296,14 @@ public static class SetupEngine
             if (options.StartMenuShortcut)
             {
                 var link = Path.Combine(options.StartMenuFolder, Product.ShortcutName);
-                ShellLink.Create(link, exe, folder, "ShowBright: teaching scenes, camera and pen for Google Meet");
+                ShellLink.Create(link, exe, folder, "ShowBright: scenes, camera and pen for Google Meet");
                 changed.Add(link);
                 log.Add($"Start menu: {link}");
             }
             if (options.DesktopShortcut)
             {
                 var link = Path.Combine(options.DesktopFolder, Product.ShortcutName);
-                ShellLink.Create(link, exe, folder, "ShowBright: teaching scenes, camera and pen for Google Meet");
+                ShellLink.Create(link, exe, folder, "ShowBright: scenes, camera and pen for Google Meet");
                 changed.Add(link);
                 log.Add($"Desktop: {link}");
             }

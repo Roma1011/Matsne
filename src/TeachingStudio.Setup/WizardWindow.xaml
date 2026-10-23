@@ -166,7 +166,7 @@
                         </DockPanel>
                     </Border>
                     <TextBlock Style="{StaticResource MutedBody}" Margin="0,12,0,0" Visibility="{Binding IsAppRunning, Converter={StaticResource BoolToVisibility}}"
-                               Text="Your settings are safe, and a lesson in progress is never cut off." />
+                               Text="Your settings are safe, and a session in progress is never cut off." />
                 </StackPanel>
 
                 <!-- Remove -->

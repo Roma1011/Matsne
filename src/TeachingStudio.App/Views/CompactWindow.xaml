@@ -47,7 +47,7 @@
             <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
                 <DockPanel Margin="1,0,0,7" Width="{Binding ActualWidth, ElementName=Buttons}">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0">
-                        <TextBlock Text="{Binding Cards.TimerTime}" FontWeight="SemiBold" Foreground="{DynamicResource LiveBrush}" Typography.NumeralAlignment="Tabular" Margin="0,0,12,0" ToolTip="Exercise timer"
+                        <TextBlock Text="{Binding Cards.TimerTime}" FontWeight="SemiBold" Foreground="{DynamicResource LiveBrush}" Typography.NumeralAlignment="Tabular" Margin="0,0,12,0" ToolTip="Timer"
                                    Visibility="{Binding Cards.IsTimerOn, Converter={StaticResource BoolToVisibility}}" />
                         <TextBlock Text="{Binding Lesson.ShortText}" MaxWidth="260" TextTrimming="CharacterEllipsis" Typography.NumeralAlignment="Tabular" ToolTip="{Binding Lesson.ScheduleText}" />
                     </StackPanel>
@@ -110,7 +110,7 @@
                         <Button Style="{StaticResource BarButton}" Tag="{Binding Tools.Spotlight}" Command="{Binding Tools.ToggleSpotlightCommand}" ToolTip="Spotlight" AutomationProperties.Name="Spotlight">
                             <TextBlock Style="{StaticResource Icon}" Text="&#xEA80;" FontSize="15" />
                         </Button>
-                        <Button Style="{StaticResource BarButton}" Tag="{Binding Cards.IsTimerOn}" Command="{Binding Cards.ToggleTimerCommand}" ToolTip="{Binding Cards.TimerButton}" AutomationProperties.Name="Exercise timer">
+                        <Button Style="{StaticResource BarButton}" Tag="{Binding Cards.IsTimerOn}" Command="{Binding Cards.ToggleTimerCommand}" ToolTip="{Binding Cards.TimerButton}" AutomationProperties.Name="Timer">
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE916;" FontSize="15" />
                         </Button>
                         <Button Style="{StaticResource BarButton}" Command="{Binding SnapshotCommand}" ToolTip="Snapshot" AutomationProperties.Name="Snapshot">
@@ -123,7 +123,7 @@
                             </Grid>
                         </Button>
                     </StackPanel>
-                    <Button Style="{StaticResource BarButton}" Command="{Binding Lesson.NextCommand}" ToolTip="{Binding Lesson.NextTitle}" AutomationProperties.Name="Next part of the lesson"
+                    <Button Style="{StaticResource BarButton}" Command="{Binding Lesson.NextCommand}" ToolTip="{Binding Lesson.NextTitle}" AutomationProperties.Name="Next part of the session"
                             Visibility="{Binding Lesson.IsRunning, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE893;" FontSize="14" />
                     </Button>

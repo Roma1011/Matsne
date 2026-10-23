@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:TeachingStudio.App.ViewModels"
         mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:LessonEditorViewModel}"
-        Title="ShowBright: Lessons" Width="1040" Height="760" MinWidth="820" MinHeight="520"
+        Title="ShowBright: Sessions" Width="1040" Height="760" MinWidth="820" MinHeight="520"
         WindowStartupLocation="CenterOwner" Style="{StaticResource StudioWindow}">
     <Grid>
         <Grid.ColumnDefinitions>
@@ -16,14 +16,14 @@
         <!-- The lessons -->
         <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0" Padding="12,16,12,12">
             <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Text="Lessons" Style="{StaticResource PageTitle}" FontSize="19" Margin="8,0,0,10" />
-                <Button DockPanel.Dock="Bottom" Style="{StaticResource ToolButton}" Margin="0,10,0,0" Command="{Binding NewCommand}" AutomationProperties.Name="New lesson">
+                <TextBlock DockPanel.Dock="Top" Text="Sessions" Style="{StaticResource PageTitle}" FontSize="19" Margin="8,0,0,10" />
+                <Button DockPanel.Dock="Bottom" Style="{StaticResource ToolButton}" Margin="0,10,0,0" Command="{Binding NewCommand}" AutomationProperties.Name="New session">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" />
-                        <TextBlock Text="New lesson" Margin="8,0,0,0" />
+                        <TextBlock Text="New session" Margin="8,0,0,0" />
                     </StackPanel>
                 </Button>
-                <ListBox ItemsSource="{Binding Lessons}" SelectedItem="{Binding Selected}" Background="Transparent" BorderThickness="0" AutomationProperties.Name="Lessons"
+                <ListBox ItemsSource="{Binding Lessons}" SelectedItem="{Binding Selected}" Background="Transparent" BorderThickness="0" AutomationProperties.Name="Sessions"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" ItemContainerStyle="{StaticResource ListRow}">
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:LessonDraft}">
@@ -39,27 +39,27 @@
 
         <!-- Nothing yet -->
         <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}">
-            <TextBlock Text="Prepare your first lesson" Style="{StaticResource PageTitle}" TextAlignment="Center" />
+            <TextBlock Text="Prepare your first session" Style="{StaticResource PageTitle}" TextAlignment="Center" />
             <TextBlock Style="{StaticResource Muted}" TextAlignment="Center" Margin="0,8,0,18"
-                       Text="A lesson is a list of parts. Each has its minutes, what viewers see when it begins, and your own notes. Viewers see nothing of the list." />
-            <Button Style="{StaticResource AccentToolButton}" Content="New lesson" Command="{Binding NewCommand}" HorizontalAlignment="Center" Padding="18,6" />
+                       Text="A session is a list of parts. Each has its minutes, what viewers see when it begins, and your own notes. Viewers see nothing of the list." />
+            <Button Style="{StaticResource AccentToolButton}" Content="New session" Command="{Binding NewCommand}" HorizontalAlignment="Center" Padding="18,6" />
         </StackPanel>
 
         <!-- The chosen lesson -->
         <DockPanel Grid.Column="1" Margin="24,18,24,16" Visibility="{Binding HasSelected, Converter={StaticResource BoolToVisibility}}">
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
-                    <Button Style="{StaticResource ToolButton}" Content="Copy" Command="{Binding CopyCommand}" ToolTip="Another lesson with the same parts" AutomationProperties.Name="Copy lesson" />
-                    <Button Style="{StaticResource ToolButton}" Content="Delete" Command="{Binding DeleteCommand}" AutomationProperties.Name="Delete lesson" />
+                    <Button Style="{StaticResource ToolButton}" Content="Copy" Command="{Binding CopyCommand}" ToolTip="Another session with the same parts" AutomationProperties.Name="Copy session" />
+                    <Button Style="{StaticResource ToolButton}" Content="Delete" Command="{Binding DeleteCommand}" AutomationProperties.Name="Delete session" />
                 </StackPanel>
-                <TextBox Text="{Binding Selected.Name, UpdateSourceTrigger=PropertyChanged}" FontSize="18" FontWeight="SemiBold" MaxLength="80" AutomationProperties.Name="Name of the lesson" />
+                <TextBox Text="{Binding Selected.Name, UpdateSourceTrigger=PropertyChanged}" FontSize="18" FontWeight="SemiBold" MaxLength="80" AutomationProperties.Name="Name of the session" />
             </DockPanel>
             <Border DockPanel.Dock="Top" Background="{DynamicResource ErrorSoftBrush}" BorderBrush="{DynamicResource ErrorBrush}" BorderThickness="1" CornerRadius="10" Padding="14,8" Margin="0,4,0,6"
                     Visibility="{Binding AsksDelete, Converter={StaticResource BoolToVisibility}}">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <Button Style="{StaticResource ToolButton}" Content="Keep" Command="{Binding KeepCommand}" AutomationProperties.Name="Keep the lesson" />
-                        <Button Style="{StaticResource ToolButton}" Content="Delete" Command="{Binding ConfirmDeleteCommand}" BorderBrush="{DynamicResource ErrorBrush}" AutomationProperties.Name="Yes, delete the lesson" />
+                        <Button Style="{StaticResource ToolButton}" Content="Keep" Command="{Binding KeepCommand}" AutomationProperties.Name="Keep the session" />
+                        <Button Style="{StaticResource ToolButton}" Content="Delete" Command="{Binding ConfirmDeleteCommand}" BorderBrush="{DynamicResource ErrorBrush}" AutomationProperties.Name="Yes, delete the session" />
                     </StackPanel>
                     <TextBlock Text="{Binding DeleteQuestion}" TextWrapping="Wrap" VerticalAlignment="Center" />
                 </DockPanel>

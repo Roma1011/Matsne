@@ -95,10 +95,10 @@ public sealed class SettingsViewModel : ObservableObject
         new("#clear-ink", "Clear all ink", c => c.ClearInkHotkey, (c, k) => c.ClearInkHotkey = k),
         new("#zoom", "Zoom", c => c.ZoomHotkey, (c, k) => c.ZoomHotkey = k),
         new("#spotlight", "Spotlight", c => c.SpotlightHotkey, (c, k) => c.SpotlightHotkey = k),
-        new("#timer", "Exercise timer", c => c.TimerHotkey, (c, k) => c.TimerHotkey = k),
+        new("#timer", "Timer", c => c.TimerHotkey, (c, k) => c.TimerHotkey = k),
         new("#snapshot", "Snapshot", c => c.SnapshotHotkey, (c, k) => c.SnapshotHotkey = k),
         new("#record", "Record", c => c.RecordHotkey, (c, k) => c.RecordHotkey = k),
-        new("#next-part", "Start lesson, then next part", c => c.NextPartHotkey, (c, k) => c.NextPartHotkey = k, "Lesson and panel"),
+        new("#next-part", "Start session, then next part", c => c.NextPartHotkey, (c, k) => c.NextPartHotkey = k, "Session and panel"),
         new("#compact", "Compact bar", c => c.CompactHotkey, (c, k) => c.CompactHotkey = k),
     ];
 
@@ -147,13 +147,13 @@ public sealed class SettingsViewModel : ObservableObject
     public IReadOnlyList<string> News { get; } =
     [
         "A new name and a new logo: Teaching Studio is now ShowBright.",
-        "Words for every audience: the students' view is now called the audience view.",
+        "Words for every audience: the students' view is now the audience view, and a lesson is a session.",
         "Drag the camera with the mouse to any place in the picture.",
-        "Lessons with a plan: parts with their minutes, the picture that belongs to each, and your notes.",
-        "Exercise timer, message, link with a QR code, and a picked name, right over the viewers' picture.",
+        "Sessions with a plan: parts with their minutes, the picture that belongs to each, and your notes.",
+        "Timer, message, link with a QR code, and a picked name, right over the viewers' picture.",
         "Snapshots, chapters for recordings, and a summary page to send to the viewers.",
-        "A check before the lesson: audience view, windows, camera, microphone and free space.",
-        "A compact bar that stays in front of your slides, for teaching on one screen.",
+        "A check before the session: audience view, windows, camera, microphone and free space.",
+        "A compact bar that stays in front of your slides, for presenting on one screen.",
         "Search with Ctrl+K: type what you want to do.",
         "The camera corner moves to any corner, in three sizes and three shapes.",
         "Whiteboard with pages and with squared, dotted or lined paper.",

@@ -167,7 +167,7 @@ public sealed class RecordingViewModel : ObservableObject
 
     /// <summary>"SQL joins 2026-12-23 18-05" while a lesson with a plan is taught, else "Lecture 2026-12-23 18-05".</summary>
     private string FileName(DateTime now) =>
-        $"{(_main.Lesson is { IsRunning: true, Run.Plan.Name: { Length: > 0 } name } ? name : "Lecture")} {now:yyyy-MM-dd HH-mm}";
+        $"{(_main.Lesson is { IsRunning: true, Run.Plan.Name: { Length: > 0 } name } ? name : "Session")} {now:yyyy-MM-dd HH-mm}";
 
     /// <summary>
     /// Writes the chapters beside the recording: paste them into the description of the video and YouTube shows them in

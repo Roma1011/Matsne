@@ -194,8 +194,8 @@
                     <Button Style="{StaticResource ToolButton}" Command="{Binding SetupStudioCommand}" Content="Set up studio"
                             ToolTip="Create or repair ShowBright's profile and scene collection in OBS (backs up first)"
                             Visibility="{Binding UsesObs, Converter={StaticResource BoolToVisibility}}" />
-                    <Button Style="{StaticResource ToolButton}" Command="{Binding ReadyCheckCommand}" AutomationProperties.Name="Check before the lesson"
-                            ToolTip="Look at everything once before the lesson: audience view, windows, camera, microphone, free space">
+                    <Button Style="{StaticResource ToolButton}" Command="{Binding ReadyCheckCommand}" AutomationProperties.Name="Check before the session"
+                            ToolTip="Look at everything once before the session: audience view, windows, camera, microphone, free space">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE9D5;" />
                             <TextBlock Text="Check" Margin="8,0,0,0" />
@@ -687,7 +687,7 @@
                         <DockPanel>
                             <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="8,7">
                                 <StackPanel Orientation="Horizontal">
-                                    <RadioButton x:Name="LessonTab" Style="{StaticResource TabChoice}" GroupName="Tabs" Content="Lesson" IsChecked="True" />
+                                    <RadioButton x:Name="LessonTab" Style="{StaticResource TabChoice}" GroupName="Tabs" Content="Session" IsChecked="True" />
                                     <RadioButton x:Name="CardsTab" Style="{StaticResource TabChoice}" GroupName="Tabs" AutomationProperties.Name="On screen"
                                                  ToolTip="Timer, message, link and names over the viewers' picture">
                                         <StackPanel Orientation="Horizontal">
@@ -709,23 +709,23 @@
                                         <!-- Before it starts -->
                                         <StackPanel Visibility="{Binding IsRunning, Converter={StaticResource InverseBoolToVisibility}}">
                                             <StackPanel Visibility="{Binding HasLessons, Converter={StaticResource InverseBoolToVisibility}}">
-                                                <TextBlock Text="No lesson is prepared yet" Style="{StaticResource PartTitle}" />
+                                                <TextBlock Text="No session is prepared yet" Style="{StaticResource PartTitle}" />
                                                 <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,12"
-                                                           Text="Write down the parts of a lesson once, with their minutes and what viewers see. While you teach, this tab shows how much time is left and switches the picture with you." />
+                                                           Text="Write down the parts of a session once, with their minutes and what viewers see. While you present, this tab shows how much time is left and switches the picture with you." />
                                             </StackPanel>
                                             <DockPanel Margin="0,0,0,8" Visibility="{Binding HasLessons, Converter={StaticResource BoolToVisibility}}">
-                                                <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Content="Prepare…" Command="{Binding EditCommand}" ToolTip="Add and change lessons" />
-                                                <ComboBox ItemsSource="{Binding Lessons}" SelectedItem="{Binding Selected}" DisplayMemberPath="Name" AutomationProperties.Name="Lesson" />
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Content="Prepare…" Command="{Binding EditCommand}" ToolTip="Add and change sessions" />
+                                                <ComboBox ItemsSource="{Binding Lessons}" SelectedItem="{Binding Selected}" DisplayMemberPath="Name" AutomationProperties.Name="Session" />
                                             </DockPanel>
                                             <TextBlock Text="{Binding ScheduleText}" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,0,10"
                                                        Visibility="{Binding ScheduleText, Converter={StaticResource NullToCollapsed}}" />
                                             <WrapPanel Margin="0,0,0,10">
-                                                <Button Style="{StaticResource AccentToolButton}" Margin="0,0,6,6" Content="Prepare a lesson" Command="{Binding EditCommand}"
+                                                <Button Style="{StaticResource AccentToolButton}" Margin="0,0,6,6" Content="Prepare a session" Command="{Binding EditCommand}"
                                                         Visibility="{Binding HasLessons, Converter={StaticResource InverseBoolToVisibility}}" />
                                                 <Button Command="{Binding StartCommand}" Margin="0,0,6,6">
                                                     <Button.Style>
                                                         <Style TargetType="Button" BasedOn="{StaticResource AccentToolButton}">
-                                                            <Setter Property="Content" Value="Start lesson" />
+                                                            <Setter Property="Content" Value="Start session" />
                                                             <Style.Triggers>
                                                                 <DataTrigger Binding="{Binding HasLessons}" Value="False">
                                                                     <Setter Property="Content" Value="Only keep the time" />
@@ -791,13 +791,13 @@
                                                         Visibility="{Binding HasPlan, Converter={StaticResource BoolToVisibility}}" />
                                                 <Button Style="{StaticResource ToolButton}" Margin="0,0,6,6" Content="Back" Command="{Binding PreviousCommand}" ToolTip="The part before"
                                                         Visibility="{Binding HasPlan, Converter={StaticResource BoolToVisibility}}" />
-                                                <Button Style="{StaticResource ToolButton}" Margin="0,0,6,6" Content="End lesson" Command="{Binding EndCommand}" />
+                                                <Button Style="{StaticResource ToolButton}" Margin="0,0,6,6" Content="End session" Command="{Binding EndCommand}" />
                                             </WrapPanel>
                                             <DockPanel Margin="0,4,0,10">
                                                 <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Content="Mark" Command="{Binding MarkCommand}" ToolTip="Note this moment. It becomes a chapter of the recording." />
                                                 <Grid>
                                                     <TextBox Text="{Binding MarkText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Name of the mark" x:Name="MarkBox" />
-                                                    <TextBlock Text="Mark this moment, for example Homework" Foreground="{DynamicResource MutedBrush}" IsHitTestVisible="False" Margin="12,0,0,0" VerticalAlignment="Center"
+                                                    <TextBlock Text="Mark this moment, for example Questions" Foreground="{DynamicResource MutedBrush}" IsHitTestVisible="False" Margin="12,0,0,0" VerticalAlignment="Center"
                                                                TextTrimming="CharacterEllipsis">
                                                         <TextBlock.Style>
                                                             <Style TargetType="TextBlock">
@@ -883,7 +883,7 @@
                                             <DockPanel>
                                                 <TextBlock DockPanel.Dock="Right" Text="{Binding TimerTime}" FontFamily="{StaticResource DisplayFont}" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource LiveBrush}"
                                                            Typography.NumeralAlignment="Tabular" Margin="0,-4,0,0" />
-                                                <TextBlock Text="Exercise timer" Style="{StaticResource PartTitle}" />
+                                                <TextBlock Text="Timer" Style="{StaticResource PartTitle}" />
                                             </DockPanel>
                                             <WrapPanel>
                                                 <ItemsControl ItemsSource="{Binding Lengths}" ItemsPanel="{StaticResource InARow}" ItemTemplate="{StaticResource Choice}" Focusable="False" />

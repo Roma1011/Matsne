@@ -78,14 +78,14 @@ public sealed class LessonEditorViewModel : ObservableObject
 
     /// <summary>The question whether to delete is open. It is in the window itself: a message box would not be hidden from captures.</summary>
     public bool AsksDelete { get => _asksDelete; private set { if (Set(ref _asksDelete, value)) OnPropertyChanged(nameof(DeleteQuestion)); } }
-    public string DeleteQuestion => $"Delete the lesson “{Selected?.Name}”? This cannot be undone.";
+    public string DeleteQuestion => $"Delete the session “{Selected?.Name}”? This cannot be undone.";
 
     public bool IsPasting { get => _isPasting; private set => Set(ref _isPasting, value); }
     public string PasteText { get => _pasteText; set => Set(ref _pasteText, value); }
 
     private void New()
     {
-        var plan = new LessonPlan { Name = $"Lesson {Lessons.Count + 1}", Parts = [new LessonPart { Title = "Introduction", Minutes = 5 }] };
+        var plan = new LessonPlan { Name = $"Session {Lessons.Count + 1}", Parts = [new LessonPart { Title = "Introduction", Minutes = 5 }] };
         Insert(plan, _config.Lessons.Count);
     }
 
@@ -141,7 +141,7 @@ public sealed class LessonEditorViewModel : ObservableObject
     internal void Save()
     {
         try { _main.Studio.SaveConfig(); }
-        catch (System.IO.IOException e) { _main.Log("The lesson could not be saved: " + e.Message, LogLevel.Error); }
+        catch (System.IO.IOException e) { _main.Log("The session could not be saved: " + e.Message, LogLevel.Error); }
     }
 
     /// <summary>The window closes: the Lesson tab takes over the changes.</summary>
