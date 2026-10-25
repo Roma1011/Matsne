@@ -150,10 +150,12 @@ public sealed class SceneDefinition
 
     /// <summary>Items narrower than this are insets (such as the slide thumbnail of Live Coding), not full windows.</summary>
     private const double InsetMaxWidth = 640;
+    private const double CanvasHeight = 1080;
 
     /// <summary>
     /// Where an item is drawn in OBS: its box, except that a camera corner moves down below a visible inset it would
-    /// otherwise cover (the slide thumbnail of the "Code + slides" layout), unless the user put it there by hand.
+    /// otherwise cover (the slide thumbnail of the "Code + slides" layout), unless the user put it there by hand or it is
+    /// too tall to fit below.
     /// </summary>
     public Box PlacementOf(SceneItemDefinition item)
     {
@@ -165,7 +167,8 @@ public sealed class SceneDefinition
             if (other.Box.W >= InsetMaxWidth) continue; // full windows lie under the corner by design
             var overlaps = box.X < other.Box.X + other.Box.W && other.Box.X < box.X + box.W &&
                            box.Y < other.Box.Y + other.Box.H && other.Box.Y < box.Y + box.H;
-            if (overlaps) box = box with { Y = other.Box.Y + other.Box.H + 16 };
+            var below = other.Box.Y + other.Box.H + 16;
+            if (overlaps && below + box.H <= CanvasHeight) box = box with { Y = below };
         }
         return box;
     }

@@ -39,7 +39,7 @@ public sealed class StageCompositor
     private readonly Canvas _board = new() { Visibility = Visibility.Collapsed };
     /// <summary>Camera corners: they keep their place and size while the scene is enlarged.</summary>
     private readonly Canvas _corners = new() { IsHitTestVisible = false };
-    private readonly TranslateTransform _cornersMove = new();
+    private readonly MatrixTransform _cornersMove = new();
     private readonly ScaleTransform _worldScale = new();
     private readonly TranslateTransform _worldMove = new();
     private readonly ZoomCamera _zoom = new();
@@ -157,14 +157,21 @@ public sealed class StageCompositor
     public void ShowLink(string? link, string title)
     {
         var camera = _studio.CameraCorner;
-        _cards.ShowLink(link, title, onTheLeft: camera is not null && camera.X > _stage.Width / 2 && camera.Y > _stage.Height / 2);
+        _cards.ShowLink(link, title, onTheLeft: camera is not null && camera.X + camera.W / 2 > _stage.Width / 2 && camera.Y + camera.H / 2 > _stage.Height / 2);
     }
 
     /// <summary>
-    /// Shows the camera this far from its place while it is dragged. Its place is saved only when it is put down, so
-    /// nothing is laid out again meanwhile and the camera's picture keeps running.
+    /// Shows the camera at another place, or in another size, while the mouse holds it. Its place is saved only when the
+    /// mouse lets go, so nothing is laid out again meanwhile and the camera's picture keeps running.
     /// </summary>
-    public void ShiftCamera(double x, double y) => (_cornersMove.X, _cornersMove.Y) = (x, y);
+    public void ShowCameraAt(Box from, Box to)
+    {
+        var (x, y) = (to.W / from.W, to.H / from.H);
+        _cornersMove.Matrix = new Matrix(x, 0, 0, y, to.X - from.X * x, to.Y - from.Y * y);
+    }
+
+    /// <summary>Shows the camera at its saved place again.</summary>
+    public void ShowCameraInPlace() => _cornersMove.Matrix = Matrix.Identity;
 
     /// <summary>A picked name in the middle of the picture, or null for none.</summary>
     public void ShowName(string? name, string title) => _cards.ShowName(name, title);
@@ -415,7 +422,8 @@ public sealed class StageCompositor
             ItemView? view = source!.Kind switch
             {
                 SourceKind.Color => new ColorView(box, source.Color),
-                SourceKind.Camera => new CameraView(source.Id, box, source.Mirror, item.CameraCorner ? config.CameraShape : CameraShape.Rounded),
+                SourceKind.Camera => new CameraView(source.Id, box, source.Mirror, item.CameraCorner ? config.CameraShape : CameraShape.Rounded,
+                    fullFrame: item.CameraCorner ? box.W >= config.Canvas.Width && box.H >= config.Canvas.Height : box.W >= 1280),
                 SourceKind.Window when source.Adapter == SourceAdapter.ScreenOverlay =>
                     item.OverlayOf is not null && StudioDefaults.IsBuiltInInk(source) && windows.TryGetValue(item.OverlayOf, out var target)
                         ? new InkView(target, _ink)
@@ -611,12 +619,12 @@ public sealed class StageCompositor
         private readonly Image _image = new() { Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         private readonly FrameBitmap _frame = new();
 
-        public CameraView(string sourceId, Box box, bool mirror, CameraShape shape)
+        /// <param name="fullFrame">The camera is the picture itself, not a card on it: no rounded corners.</param>
+        public CameraView(string sourceId, Box box, bool mirror, CameraShape shape, bool fullFrame)
         {
             _sourceId = sourceId;
             _image.RenderTransformOrigin = new Point(0.5, 0.5);
             if (mirror) _image.RenderTransform = new ScaleTransform(-1, 1);
-            var fullFrame = box.W >= 1280;
             var radius = fullFrame || shape == CameraShape.Square ? 0 : Math.Round(Math.Min(box.W, box.H) * 0.06);
             var circle = Math.Min(box.W, box.H) / 2;
             _border = new Border

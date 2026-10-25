@@ -99,6 +99,106 @@ public static class PanelTests
     });
 
     [Test]
+    public static void ThePulledEdgeOfTheCameraMovesAndTheOppositeOneStays()
+    {
+        foreach (var aspect in new[] { 16.0 / 9, 1 })
+        foreach (var gripX in new[] { -1, 0, 1 })
+        foreach (var gripY in new[] { -1, 0, 1 })
+        foreach (var pull in new[] { -3000.0, -60, -7, 7, 60, 3000 })
+        {
+            if (gripX == 0 && gripY == 0) continue;
+            var from = new TeachingStudio.Core.Obs.Box(700, 400, Math.Round(270 * aspect), 270);
+            var to = CameraCornerViewModel.Stretch(from, gripX, gripY, gripX * pull, gripY * pull, aspect, 1920, 1080);
+            var what = $"{gripX},{gripY} pulled {pull}: {to}";
+            Check.That(to.X >= 0 && to.Y >= 0 && to.X + to.W <= 1920 && to.Y + to.H <= 1080, "outside, " + what);
+            Check.That(Math.Abs(to.W - to.H * aspect) <= 1.5, "other proportions, " + what);
+            Check.That(to.H >= CameraCornerViewModel.MinHeight - 1, "too small, " + what);
+            Check.That(pull > 0 ? to.W > from.W : to.W < from.W, "not larger or smaller, " + what);
+            if (gripX > 0) Check.Equal(from.X, to.X, "left edge, " + what);
+            if (gripX < 0) Check.That(Math.Abs(from.X + from.W - to.X - to.W) <= 1, "right edge, " + what);
+            if (gripY > 0) Check.Equal(from.Y, to.Y, "top edge, " + what);
+            if (gripY < 0) Check.That(Math.Abs(from.Y + from.H - to.Y - to.H) <= 1, "bottom edge, " + what);
+        }
+        // An edge follows the mouse exactly.
+        Check.Equal(new(700, 400 - 45, 640, 360), CameraCornerViewModel.Stretch(new(700, 400, 480, 270), 1, 0, 160, 500, 16.0 / 9, 1920, 1080));
+        // All of the picture, from its corner, and back.
+        var all = CameraCornerViewModel.Stretch(new(0, 0, 480, 270), 1, 1, 5000, 5000, 16.0 / 9, 1920, 1080);
+        Check.Equal(new(0, 0, 1920, 1080), all);
+        Check.That(CameraCornerViewModel.Stretch(all, -1, -1, 900, 500, 16.0 / 9, 1920, 1080) is { W: < 1100, X: > 800 }, "a full camera can't be made smaller");
+    }
+
+    [Test]
+    public static void TheCameraGrowsAndShrinksByItsEdges() => InPanel(async (main, folder) =>
+    {
+        var config = main.Studio.Config;
+        var camera = config.FindSource(StudioDefaults.Camera)!;
+        (camera.Kind, camera.Color) = (SourceKind.Color, "#FF0000");
+        var surface = new System.Windows.Controls.Border();
+        surface.Measure(new Size(960, 540)); // half the size of the picture
+        surface.Arrange(new Rect(0, 0, 960, 540));
+        var drag = new CameraDrag(surface, () => main.Corner);
+        main.Studio.LiveScene!.CameraOn = true;
+        main.Studio.SaveConfig();
+        await Task.Delay(800);
+        var start = main.Corner.Shown!; // 1608,90 with 304 × 171: on the surface 804,45 to 956,130.5
+        async Task<bool> RedAt(double x, double y)
+        {
+            var picture = await SnapshotAsync(main, folder);
+            var at = ((int)y * picture.PixelWidth + (int)x) * 4;
+            var bytes = Bytes(picture);
+            return bytes[at + 2] > 200 && bytes[at + 1] < 60 && bytes[at] < 60;
+        }
+        void Points(double x, double y, System.Windows.Input.Cursor? cursor, string what)
+        {
+            drag.Hover(new Point(x, y));
+            Check.That(ReferenceEquals(cursor, surface.Cursor), $"{what}: the pointer is {surface.Cursor}");
+        }
+        Points(880, 88, System.Windows.Input.Cursors.SizeAll, "the middle");
+        Points(801, 88, System.Windows.Input.Cursors.SizeWE, "just beside the left edge");
+        Points(953, 88, System.Windows.Input.Cursors.SizeWE, "the right edge");
+        Points(880, 47, System.Windows.Input.Cursors.SizeNS, "the top edge");
+        Points(880, 129, System.Windows.Input.Cursors.SizeNS, "the bottom edge");
+        Points(805, 46, System.Windows.Input.Cursors.SizeNWSE, "the top left corner");
+        Points(805, 129, System.Windows.Input.Cursors.SizeNESW, "the bottom left corner");
+        Points(790, 88, null, "beside the camera");
+
+        // From the corner of the picture inwards: it stays in its corner, and is larger.
+        Check.That(!await RedAt(1300, 300), "the camera is large already");
+        Check.That(drag.Take(new Point(804, 130)), "the corner can't be taken");
+        drag.MoveTo(new Point(804 - 200, 130 + 112.5));
+        Check.That(await RedAt(1300, 300) && await RedAt(1850, 120), "viewers don't see the camera grow");
+        Check.Equal(start, main.Studio.CameraCorner, "nothing is saved before the mouse lets go");
+        await drag.PutDownAsync();
+        await Task.Delay(50); // a new layout is drawn with the next frame
+        var large = main.Corner.Shown!;
+        Check.Equal(new(1208, 90, 704, 396), large);
+        Check.That(await RedAt(1300, 300) && await RedAt(1850, 120), "the camera did not stay large");
+        Check.That(config.Scenes.SelectMany(s => s.Items).Where(i => i.CameraCorner).All(i => i.Box == large), "the scenes have different sizes");
+        Check.Sequence([false, true, false, false], main.Corner.Corners.Select(c => c.IsActive));
+        Check.That(main.Corner.SizeChoices.All(c => !c.IsActive), "none of the three sizes is the one made by hand");
+
+        // Another corner keeps the size; another shape too, and one of the three sizes replaces it.
+        main.Corner.Corners[2].SelectCommand.Execute(null);
+        Check.Equal(new(8, 1080 - 40 - 396, 704, 396), main.Corner.Shown);
+        main.Corner.Shapes[(int)CameraShape.Circle].SelectCommand.Execute(null);
+        var circle = main.Corner.Shown!;
+        Check.Equal((475.0, 475.0), (circle.W, circle.H));
+        var middle = new Point((circle.X + circle.W / 2) / 2, (circle.Y + circle.H / 2) / 2);
+        var rim = circle.W / 4 * Math.Sqrt(0.5);
+        Points(middle.X + rim, middle.Y - rim, System.Windows.Input.Cursors.SizeNESW, "the rim of the circle");
+        Points(middle.X, middle.Y - circle.W / 4, System.Windows.Input.Cursors.SizeNS, "the top of the circle");
+        Points(middle.X, middle.Y, System.Windows.Input.Cursors.SizeAll, "the middle of the circle");
+        Check.That(drag.Take(new Point(middle.X + rim, middle.Y - rim)), "the rim can't be taken");
+        drag.MoveTo(new Point(middle.X + rim - 50, middle.Y - rim + 50));
+        await drag.PutDownAsync();
+        Check.Equal(new(circle.X, circle.Y + 100, 375, 375), main.Corner.Shown);
+        main.Corner.SizeChoices[0].SelectCommand.Execute(null);
+        Check.Sequence([true, false, false], main.Corner.SizeChoices.Select(c => c.IsActive));
+        Check.Equal(CameraCornerViewModel.BoxOf(2, 0, CameraShape.Circle, 1920, 1080), main.Corner.Shown);
+        Check.Equal(main.Corner.Shown, new StudioConfigStore(folder).LoadOrCreate().FindScene(main.Studio.LiveScene!.Key)!.Items.First(i => i.CameraCorner).Box, "after a restart");
+    });
+
+    [Test]
     public static void ACameraPutDownByHandStaysOverASmallPicture()
     {
         var scene = new SceneDefinition { CameraOn = true };
@@ -108,6 +208,8 @@ public static class PanelTests
         Check.Equal(80 + 225 + 16.0, scene.PlacementOf(corner).Y, "the camera makes room for the slides");
         corner.PlacedByHand = true;
         Check.Equal(corner.Box, scene.PlacementOf(corner));
+        (corner.PlacedByHand, corner.Box) = (false, new(320, 90, 1600, 900));
+        Check.Equal(corner.Box, scene.PlacementOf(corner), "a large camera has no room below the slides, and must not leave the picture");
     }
 
     [Test]

@@ -329,9 +329,27 @@
                                 </TextBlock.Style>
                             </TextBlock>
                             <Image Source="{Binding Preview}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="What viewers see" />
-                            <!-- Around the camera while the mouse is on it: it can be dragged. Only here, viewers don't see it. -->
+                            <!-- Around the camera while the mouse is on it: it can be dragged, and its edges pulled. Only here, viewers don't see it. -->
                             <Border x:Name="CameraFrame" HorizontalAlignment="Left" VerticalAlignment="Top" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2" CornerRadius="4"
-                                    Visibility="Collapsed" IsHitTestVisible="False" />
+                                    Visibility="Collapsed" IsHitTestVisible="False">
+                                <Grid Margin="-5">
+                                    <Grid.Resources>
+                                        <Style TargetType="Rectangle">
+                                            <Setter Property="Width" Value="8" />
+                                            <Setter Property="Height" Value="8" />
+                                            <Setter Property="RadiusX" Value="2" />
+                                            <Setter Property="RadiusY" Value="2" />
+                                            <Setter Property="Fill" Value="White" />
+                                            <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
+                                            <Setter Property="StrokeThickness" Value="1.5" />
+                                        </Style>
+                                    </Grid.Resources>
+                                    <Rectangle HorizontalAlignment="Left" VerticalAlignment="Top" />
+                                    <Rectangle HorizontalAlignment="Right" VerticalAlignment="Top" />
+                                    <Rectangle HorizontalAlignment="Left" VerticalAlignment="Bottom" />
+                                    <Rectangle HorizontalAlignment="Right" VerticalAlignment="Bottom" />
+                                </Grid>
+                            </Border>
                         </Grid>
                     </views:AspectBox>
 
@@ -346,7 +364,7 @@
                                 </StackPanel>
                             </Button>
                             <Button Style="{StaticResource QuietButton}" Command="{Binding Corner.ToggleOpenCommand}" AutomationProperties.Name="Camera corner: place, size and shape"
-                                    ToolTip="Place, size and shape of the camera. You can also drag it in the picture with the mouse.">
+                                    ToolTip="Place, size and shape of the camera. You can also drag it in the picture with the mouse, and pull its edges.">
                                 <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="11" />
                             </Button>
                             <Button Style="{StaticResource ToolButton}" Command="{Binding SnapshotCommand}" ToolTip="{Binding SnapshotToolTip}" AutomationProperties.Name="Snapshot">
@@ -415,7 +433,7 @@
                             <Border Style="{StaticResource Separator}" />
                             <ItemsControl ItemsSource="{Binding Shapes}" ItemsPanel="{StaticResource InARow}" ItemTemplate="{StaticResource Choice}" Focusable="False"
                                           Visibility="{Binding DataContext.UsesObs, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource InverseBoolToVisibility}}" />
-                            <TextBlock Text="Or drag the camera in the picture." Foreground="{DynamicResource MutedBrush}" FontSize="12" VerticalAlignment="Center" Margin="4,0,0,6" />
+                            <TextBlock Text="Or drag the camera or its edges." Foreground="{DynamicResource MutedBrush}" FontSize="12" VerticalAlignment="Center" Margin="4,0,0,6" />
                         </WrapPanel>
                     </Border>
 

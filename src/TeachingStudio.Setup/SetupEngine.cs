@@ -25,7 +25,7 @@ public static class Product
     [
         "A new name and a new logo: Teaching Studio is now ShowBright.",
         "Words for every audience: the students' view is now the audience view, and a lesson is a session.",
-        "Drag the camera with the mouse to any place in the picture.",
+        "Drag the camera with the mouse to any place, and pull its edges to make it larger or smaller.",
         "Sessions with a plan: parts with their minutes, what viewers see, and your notes.",
         "A timer, a message, a link with its QR code and a picked name over the viewers' picture.",
         "Snapshots, chapters for recordings, and a summary page for the viewers.",

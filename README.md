@@ -240,6 +240,9 @@ Database and off in Live Coding.
 - **Drag the camera anywhere:** take it with the mouse in the large picture of the panel, or in the audience view itself,
   and put it down where you want it. Viewers see it move along (with the OBS engine it moves when you let go). The place is
   remembered and is the same in all scenes; a new size or shape keeps it.
+- **Make it larger or smaller:** bring the mouse to an edge or a corner of the camera until the pointer turns into an arrow
+  with two heads, and pull. The camera keeps its proportions, and the opposite side stays where it is. It can be as large as
+  the whole picture. A click on one of the four corners keeps your size; *Small*, *Medium* and *Large* replace it.
 - No new **Set up studio** is needed: the first time you switch a scene's camera on, ShowBright adds the
   corner to that scene (with the OBS engine, in OBS, after backing up OBS's settings once).
 
