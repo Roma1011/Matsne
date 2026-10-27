@@ -79,7 +79,7 @@ public sealed class ReadyCheckViewModel : ObservableObject
 
     private static (IReadOnlyList<MicrophoneInfo>?, string?) ListMicrophones()
     {
-        try { return (LectureRecorder.ListMicrophones(), null); }
+        try { return (Engine.Microphone.List(), null); }
         catch (Exception e) { return (null, e.Message); }
     }
 

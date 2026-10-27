@@ -4,9 +4,6 @@ using TeachingStudio.Engine.Interop;
 
 namespace TeachingStudio.Engine;
 
-/// <summary>A microphone Windows knows.</summary>
-public sealed record MicrophoneInfo(string Name, string Id, bool IsDefault);
-
 /// <summary>
 /// Records one window to an MP4 file: H.264 video at a fixed size and frame rate, and the microphone as AAC.
 /// ShowBright records the audience view, so the file holds exactly what viewers saw: never the desktop,
@@ -18,8 +15,7 @@ public sealed record MicrophoneInfo(string Name, string Id, bool IsDefault);
 /// </summary>
 public sealed unsafe class LectureRecorder : IDisposable
 {
-    public const int SampleRate = 48000;
-    private const int Channels = 2;
+    private const int SampleRate = Microphone.Rate, Channels = Microphone.Channels;
 
     private readonly IntPtr _window;
     private readonly string? _microphone;
@@ -106,87 +102,11 @@ public sealed unsafe class LectureRecorder : IDisposable
         if (_thread.IsAlive) _thread.Join(10000);
     }
 
-    // ------------------------------------------------------------------ microphones
-
-    /// <summary>The microphones that are connected now, the default one first.</summary>
-    public static IReadOnlyList<MicrophoneInfo> ListMicrophones()
-    {
-        var list = new List<MicrophoneInfo>();
-        Com.Check(MF.MFStartup(MF.Version, 0), "Starting Media Foundation");
-        try
-        {
-            var defaultId = DefaultMicrophoneId();
-            ForEachMicrophone((_, name, id) =>
-            {
-                list.Add(new MicrophoneInfo(name, id, id == defaultId));
-                return false;
-            });
-        }
-        finally
-        {
-            MF.MFShutdown();
-        }
-        return [.. list.OrderByDescending(m => m.IsDefault)];
-    }
-
-    private static void ForEachMicrophone(Func<IntPtr, string, string, bool> visit)
-    {
-        var attributes = MF.CreateAttributes(1);
-        IntPtr devices = 0;
-        uint count = 0;
-        try
-        {
-            MF.SetGuid(attributes, MF.SourceType, MF.SourceTypeAudioCapture);
-            Com.Check(MF.MFEnumDeviceSources(attributes, out devices, out count), "Listing microphones");
-            var stop = false;
-            for (var i = 0; i < count; i++)
-            {
-                var activate = Marshal.ReadIntPtr(devices, i * IntPtr.Size);
-                if (!stop) stop = visit(activate, MF.GetString(activate, MF.FriendlyName) ?? "Microphone", MF.GetString(activate, MF.AudioEndpointId) ?? $"#{i}");
-                Marshal.Release(activate);
-            }
-        }
-        finally
-        {
-            if (devices != 0) Marshal.FreeCoTaskMem(devices);
-            Marshal.Release(attributes);
-        }
-    }
-
-    /// <summary>The id of Windows' default recording device (Settings → Sound → Input), or null.</summary>
-    private static string? DefaultMicrophoneId()
-    {
-        var clsid = new Guid("BCDE0395-E52F-467C-8E3D-C4579291692E");
-        var iid = new Guid("A95664D2-9614-4F35-A746-DE8DB63617E6");
-        if (CoCreateInstance(ref clsid, 0, 0x17, ref iid, out var enumerator) < 0) return null;
-        IntPtr device = 0;
-        try
-        {
-            // eCapture, eConsole: the device Windows calls "the default device".
-            if (((delegate* unmanaged[Stdcall]<IntPtr, int, int, IntPtr*, int>)Com.Vtbl(enumerator)[4])(enumerator, 1, 0, &device) < 0) return null;
-            char* id;
-            if (((delegate* unmanaged[Stdcall]<IntPtr, char**, int>)Com.Vtbl(device)[5])(device, &id) < 0) return null;
-            try
-            {
-                return new string(id);
-            }
-            finally
-            {
-                Marshal.FreeCoTaskMem((IntPtr)id);
-            }
-        }
-        finally
-        {
-            Com.Release(ref device);
-            Com.Release(ref enumerator);
-        }
-    }
-
     // ------------------------------------------------------------------ recording
 
     private void Run()
     {
-        IntPtr reader = 0, microphone = 0;
+        Microphone? microphone = null;
         WindowCapture? capture = null;
         Thread? audio = null;
         timeBeginPeriod(1);
@@ -196,22 +116,21 @@ public sealed unsafe class LectureRecorder : IDisposable
             Com.Check(MF.MFStartup(MF.Version, 0), "Starting Media Foundation");
             try
             {
-                AudioFormat? format = null;
                 if (_microphone is not null)
                 {
                     try
                     {
-                        (reader, microphone, format, var name) = OpenMicrophone(_microphone);
-                        MicrophoneName = name;
+                        microphone = new Microphone(_microphone);
+                        MicrophoneName = microphone.Name;
                     }
                     catch (Exception e)
                     {
-                        AudioError = ExplainMicrophone(e);
+                        AudioError = Microphone.Explain(e);
                     }
                 }
 
                 Directory.CreateDirectory(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Path))!);
-                OpenWriter(withAudio: format is not null);
+                OpenWriter(withAudio: microphone is not null);
 
                 capture = new WindowCapture(_window, showCursor: false) { Active = true };
                 capture.Start();
@@ -219,10 +138,9 @@ public sealed unsafe class LectureRecorder : IDisposable
                 _clock.Start();
                 IsRecording = true;
                 _started.TrySetResult();
-                if (format is { } f)
+                if (microphone is { } open)
                 {
-                    var r = reader;
-                    audio = new Thread(() => RecordAudio(r, f)) { IsBackground = true, Name = "Recorder sound" };
+                    audio = new Thread(() => RecordAudio(open)) { IsBackground = true, Name = "Recorder sound" };
                     audio.SetApartmentState(ApartmentState.MTA);
                     audio.Start();
                 }
@@ -245,9 +163,7 @@ public sealed unsafe class LectureRecorder : IDisposable
                     }
                 }
                 _clock.Stop();
-                Com.Release(ref reader);
-                if (microphone != 0) ((delegate* unmanaged[Stdcall]<IntPtr, int>)Com.Vtbl(microphone)[34])(microphone); // ShutdownObject
-                Com.Release(ref microphone);
+                microphone?.Dispose();
                 MF.MFShutdown();
             }
         }
@@ -288,25 +204,11 @@ public sealed unsafe class LectureRecorder : IDisposable
         var input = MF.CreateMediaType();
         try
         {
-            MF.SetGuid(output, MF.MajorType, MF.Video);
-            MF.SetGuid(output, MF.Subtype, MF.H264);
-            MF.SetUInt32(output, MF.AvgBitrate, (uint)VideoBitrate);
-            MF.SetUInt32(output, MF.InterlaceMode, 2); // progressive
-            MF.SetPair(output, MF.FrameSize, (uint)Width, (uint)Height);
-            MF.SetPair(output, MF.FrameRate, (uint)FramesPerSecond, 1);
-            MF.SetPair(output, MF.PixelAspectRatio, 1, 1);
-            MF.SetUInt32(output, MF.Mpeg2Profile, 100); // High
+            MF.SetH264(output, (uint)Width, (uint)Height, (uint)FramesPerSecond, (uint)VideoBitrate);
             uint video;
             Com.Check(addStream(_writer, output, &video), "Adding the video to the recording");
 
-            MF.SetGuid(input, MF.MajorType, MF.Video);
-            MF.SetGuid(input, MF.Subtype, MF.Rgb32);
-            MF.SetUInt32(input, MF.InterlaceMode, 2);
-            MF.SetPair(input, MF.FrameSize, (uint)Width, (uint)Height);
-            MF.SetPair(input, MF.FrameRate, (uint)FramesPerSecond, 1);
-            MF.SetPair(input, MF.PixelAspectRatio, 1, 1);
-            MF.SetUInt32(input, MF.DefaultStride, (uint)(Width * 4)); // rows top-down
-            MF.SetUInt32(input, MF.AllSamplesIndependent, 1);
+            MF.SetNv12(input, (uint)Width, (uint)Height, (uint)FramesPerSecond);
             Com.Check(setInput(_writer, video, input, 0), "Preparing the H.264 encoder");
             if (video != 0) throw new InvalidOperationException("The recording's video stream is not the first.");
         }
@@ -322,15 +224,10 @@ public sealed unsafe class LectureRecorder : IDisposable
             input = MF.CreateMediaType();
             try
             {
-                MF.SetGuid(output, MF.MajorType, MF.Audio);
-                MF.SetGuid(output, MF.Subtype, MF.Aac);
-                MF.SetUInt32(output, MF.AudioBitsPerSample, 16);
-                MF.SetUInt32(output, MF.AudioSamplesPerSecond, SampleRate);
-                MF.SetUInt32(output, MF.AudioChannels, Channels);
-                MF.SetUInt32(output, MF.AudioAvgBytesPerSecond, 24000); // 192 kbit/s
+                MF.SetAac(output, SampleRate, Channels, 192_000);
                 uint stream;
                 Com.Check(addStream(_writer, output, &stream), "Adding the sound to the recording");
-                SetPcm(input);
+                MF.SetPcm(input, SampleRate, Channels);
                 Com.Check(setInput(_writer, stream, input, 0), "Preparing the AAC encoder");
                 _audioStream = stream;
             }
@@ -342,17 +239,6 @@ public sealed unsafe class LectureRecorder : IDisposable
         }
 
         Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, int>)Com.Vtbl(_writer)[5])(_writer), "Starting the recording");
-    }
-
-    private static void SetPcm(IntPtr type)
-    {
-        MF.SetGuid(type, MF.MajorType, MF.Audio);
-        MF.SetGuid(type, MF.Subtype, MF.Pcm);
-        MF.SetUInt32(type, MF.AudioBitsPerSample, 16);
-        MF.SetUInt32(type, MF.AudioSamplesPerSecond, SampleRate);
-        MF.SetUInt32(type, MF.AudioChannels, Channels);
-        MF.SetUInt32(type, MF.AudioBlockAlignment, Channels * 2);
-        MF.SetUInt32(type, MF.AudioAvgBytesPerSecond, SampleRate * Channels * 2);
     }
 
     private void Write(uint stream, IntPtr sample)
@@ -370,6 +256,8 @@ public sealed unsafe class LectureRecorder : IDisposable
     {
         var period = 10_000_000L / FramesPerSecond;
         var frame = new byte[Width * Height * 4];
+        var converted = new byte[Nv12.Size(Width, Height)];
+        Nv12.FromRgb(frame, Width, Height, converted); // black
         long seen = 0, index = 0;
         var gotPicture = false;
         while (!_stop)
@@ -392,10 +280,14 @@ public sealed unsafe class LectureRecorder : IDisposable
                     : error + " Recording stopped; the file is saved.";
                 break;
             }
-            if (capture.Frames.TryRead(ref seen, (pixels, w, h) => Fit(pixels, w, h, frame))) gotPicture = true;
+            if (capture.Frames.TryRead(ref seen, (pixels, w, h) => PictureFit.Fit(pixels, w, h, frame, Width, Height)))
+            {
+                gotPicture = true;
+                Nv12.FromRgb(frame, Width, Height, converted);
+            }
 
             // Until the first picture arrives, the video starts black.
-            var sample = MF.CreateSample(frame, index * period, period);
+            var sample = MF.CreateSample(converted, index * period, period);
             try
             {
                 Write(0, sample);
@@ -417,270 +309,63 @@ public sealed unsafe class LectureRecorder : IDisposable
         }
     }
 
-    /// <summary>Puts a picture into the video frame: 1:1 when the sizes match, otherwise fitted in with black bars.</summary>
-    private void Fit(byte[] pixels, int width, int height, byte[] frame)
-    {
-        if (width == Width && height == Height)
-        {
-            Buffer.BlockCopy(pixels, 0, frame, 0, Math.Min(pixels.Length, frame.Length));
-            return;
-        }
-        Array.Clear(frame);
-        if (width <= 0 || height <= 0) return;
-        var scale = Math.Min((double)Width / width, (double)Height / height);
-        var w = Math.Max(1, (int)Math.Round(width * scale));
-        var h = Math.Max(1, (int)Math.Round(height * scale));
-        var left = (Width - w) / 2;
-        var top = (Height - h) / 2;
-        fixed (byte* sourceBytes = pixels, targetBytes = frame)
-        {
-            var source = (uint*)sourceBytes;
-            var target = (uint*)targetBytes;
-            var columns = new int[w];
-            for (var x = 0; x < w; x++) columns[x] = Math.Min(width - 1, (int)(x / scale));
-            for (var y = 0; y < h; y++)
-            {
-                var sourceRow = source + (long)Math.Min(height - 1, (int)(y / scale)) * width;
-                var targetRow = target + (long)(top + y) * Width + left;
-                for (var x = 0; x < w; x++) targetRow[x] = sourceRow[columns[x]];
-            }
-        }
-    }
-
     // ------------------------------------------------------------------ sound
 
-    private sealed record AudioFormat(bool IsFloat, int Bits, int Channels, int Rate);
-
-    private static (IntPtr Reader, IntPtr Activate, AudioFormat Format, string Name) OpenMicrophone(string wanted)
-    {
-        IntPtr activate = 0, source = 0, reader = 0, attributes = 0;
-        var defaultId = wanted.Length == 0 ? DefaultMicrophoneId() : null;
-        string? name = null;
-        ForEachMicrophone((a, n, id) =>
-        {
-            var match = wanted.Length == 0
-                ? defaultId is null || id == defaultId
-                : id == wanted || n.Contains(wanted, StringComparison.OrdinalIgnoreCase);
-            if (!match) return false;
-            activate = a;
-            Marshal.AddRef(a);
-            name = n;
-            return true;
-        });
-        if (activate == 0)
-            throw new InvalidOperationException(wanted.Length == 0 ? "No microphone is connected." : $"The microphone “{wanted}” is not connected.");
-        try
-        {
-            var iid = MF.IID_IMFMediaSource;
-            Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, Guid*, IntPtr*, int>)Com.Vtbl(activate)[33])(activate, &iid, &source), "Opening the microphone");
-            attributes = MF.CreateAttributes(1);
-            Com.Check(MF.MFCreateSourceReaderFromMediaSource(source, attributes, out reader), "Opening the microphone");
-            var vtbl = Com.Vtbl(reader);
-            var setSelection = (delegate* unmanaged[Stdcall]<IntPtr, uint, int, int>)vtbl[4];
-            setSelection(reader, MF.AllStreams, 0);
-            setSelection(reader, MF.FirstAudioStream, 1);
-
-            // 16-bit stereo at 48 kHz if Windows converts it for us; otherwise the microphone's own format, converted here.
-            var pcm = MF.CreateMediaType();
-            try
-            {
-                SetPcm(pcm);
-                ((delegate* unmanaged[Stdcall]<IntPtr, uint, IntPtr, IntPtr, int>)vtbl[7])(reader, MF.FirstAudioStream, 0, pcm);
-            }
-            finally
-            {
-                Marshal.Release(pcm);
-            }
-            IntPtr type;
-            Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, uint, IntPtr*, int>)vtbl[6])(reader, MF.FirstAudioStream, &type), "Reading the microphone's format");
-            AudioFormat format;
-            try
-            {
-                var subtype = MF.GetGuid(type, MF.Subtype);
-                format = new AudioFormat(subtype == MF.Float, (int)MF.GetUInt32(type, MF.AudioBitsPerSample, 16),
-                    (int)MF.GetUInt32(type, MF.AudioChannels, 1), (int)MF.GetUInt32(type, MF.AudioSamplesPerSecond, SampleRate));
-                if (subtype != MF.Float && subtype != MF.Pcm || format.Bits is not (16 or 24 or 32) || format.Channels < 1 || format.Rate < 8000)
-                    throw new InvalidOperationException("The microphone's sound format is not supported.");
-            }
-            finally
-            {
-                Marshal.Release(type);
-            }
-            Marshal.Release(source);
-            Marshal.Release(attributes);
-            return (reader, activate, format, name ?? "Microphone");
-        }
-        catch
-        {
-            Com.Release(ref reader);
-            Com.Release(ref attributes);
-            Com.Release(ref source);
-            ((delegate* unmanaged[Stdcall]<IntPtr, int>)Com.Vtbl(activate)[34])(activate);
-            Marshal.Release(activate);
-            throw;
-        }
-    }
-
-    private void RecordAudio(IntPtr reader, AudioFormat format)
+    private void RecordAudio(Microphone microphone)
     {
         try
         {
             WinRT.InitializeThread();
-            var readSample = (delegate* unmanaged[Stdcall]<IntPtr, uint, uint, uint*, uint*, long*, IntPtr*, int>)Com.Vtbl(reader)[9];
-            var resampler = new Resampler(format.Rate, SampleRate);
             long firstTime = -1, offset = 0;
-            var stereo = new List<float>();
             var pcm = Array.Empty<byte>();
             while (!_stop)
             {
-                uint actual, flags;
-                long time;
-                IntPtr sample;
-                Com.Check(readSample(reader, MF.FirstAudioStream, 0, &actual, &flags, &time, &sample), "Reading the microphone");
-                if ((flags & 0x1) != 0) throw new InvalidOperationException("The microphone reported an error.");
-                if ((flags & 0x2) != 0) throw new InvalidOperationException("The microphone stopped.");
-                if (sample == 0) continue;
+                var output = microphone.Read(out var time);
+                if (output is null) continue;
+                if (firstTime < 0)
+                {
+                    // The microphone's clock starts with the first sound; place it where it arrived in the video.
+                    firstTime = time;
+                    offset = _clock.Elapsed.Ticks;
+                }
+                if (output.Count == 0) continue;
+
+                var frames = output.Count / 2;
+                if (pcm.Length < output.Count * 2) pcm = new byte[output.Count * 2];
+                var peak = 0f;
+                fixed (byte* bytes = pcm)
+                {
+                    var shorts = (short*)bytes;
+                    for (var i = 0; i < output.Count; i++)
+                    {
+                        var v = Math.Clamp(output[i], -1f, 1f);
+                        peak = Math.Max(peak, Math.Abs(v));
+                        shorts[i] = (short)(v * 32767);
+                    }
+                }
+                _level = peak;
+
+                var start = Math.Max(time - firstTime + offset, Interlocked.Read(ref _lastAudioEnd));
+                var duration = frames * 10_000_000L / SampleRate;
+                var written = MF.CreateSample(pcm.AsSpan(0, output.Count * 2), start, duration);
                 try
                 {
-                    if (firstTime < 0)
-                    {
-                        // The microphone's clock starts with the first sound; place it where it arrived in the video.
-                        firstTime = time;
-                        offset = _clock.Elapsed.Ticks;
-                    }
-                    stereo.Clear();
-                    ReadStereo(sample, format, stereo);
-                    var output = resampler.Process(stereo);
-                    if (output.Count == 0) continue;
-
-                    var frames = output.Count / 2;
-                    if (pcm.Length < output.Count * 2) pcm = new byte[output.Count * 2];
-                    var peak = 0f;
-                    fixed (byte* bytes = pcm)
-                    {
-                        var shorts = (short*)bytes;
-                        for (var i = 0; i < output.Count; i++)
-                        {
-                            var v = Math.Clamp(output[i], -1f, 1f);
-                            peak = Math.Max(peak, Math.Abs(v));
-                            shorts[i] = (short)(v * 32767);
-                        }
-                    }
-                    _level = peak;
-
-                    var start = Math.Max(time - firstTime + offset, Interlocked.Read(ref _lastAudioEnd));
-                    var duration = frames * 10_000_000L / SampleRate;
-                    var written = MF.CreateSample(pcm.AsSpan(0, output.Count * 2), start, duration);
-                    try
-                    {
-                        Write(_audioStream, written);
-                    }
-                    finally
-                    {
-                        Marshal.Release(written);
-                    }
-                    Interlocked.Exchange(ref _lastAudioEnd, start + duration);
+                    Write(_audioStream, written);
                 }
                 finally
                 {
-                    Marshal.Release(sample);
+                    Marshal.Release(written);
                 }
+                Interlocked.Exchange(ref _lastAudioEnd, start + duration);
             }
         }
         catch (Exception e)
         {
-            AudioError = ExplainMicrophone(e) + " The video goes on without sound.";
+            AudioError = Microphone.Explain(e) + " The video goes on without sound.";
             _level = 0;
         }
     }
 
-    /// <summary>Appends the sample's sound as interleaved stereo floats.</summary>
-    private static void ReadStereo(IntPtr sample, AudioFormat format, List<float> stereo)
-    {
-        IntPtr buffer;
-        Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr*, int>)Com.Vtbl(sample)[41])(sample, &buffer), "Reading the microphone");
-        try
-        {
-            byte* data;
-            uint max, length;
-            Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, byte**, uint*, uint*, int>)Com.Vtbl(buffer)[3])(buffer, &data, &max, &length), "Reading the microphone");
-            try
-            {
-                var bytesPerSample = format.Bits / 8;
-                var frameBytes = bytesPerSample * format.Channels;
-                var frames = (int)(length / frameBytes);
-                for (var i = 0; i < frames; i++)
-                {
-                    var at = data + (long)i * frameBytes;
-                    var left = Value(at, format);
-                    var right = format.Channels > 1 ? Value(at + bytesPerSample, format) : left;
-                    stereo.Add(left);
-                    stereo.Add(right);
-                }
-            }
-            finally
-            {
-                ((delegate* unmanaged[Stdcall]<IntPtr, int>)Com.Vtbl(buffer)[4])(buffer);
-            }
-        }
-        finally
-        {
-            Marshal.Release(buffer);
-        }
-    }
-
-    private static float Value(byte* at, AudioFormat format) => format switch
-    {
-        { IsFloat: true } => *(float*)at,
-        { Bits: 16 } => *(short*)at / 32768f,
-        { Bits: 24 } => ((at[0] << 8) | (at[1] << 16) | (at[2] << 24)) / 2147483648f,
-        _ => *(int*)at / 2147483648f,
-    };
-
-    private static string ExplainMicrophone(Exception e) => (uint)e.HResult switch
-    {
-        0x80070005 => "Windows doesn't let desktop apps use the microphone: Settings → Privacy & security → Microphone → Let desktop apps access your microphone.",
-        _ => e is InvalidOperationException ? e.Message : "Microphone: " + e.Message,
-    };
-
-    /// <summary>Linear resampling of interleaved stereo, continuous from one piece to the next.</summary>
-    private sealed class Resampler(int from, int to)
-    {
-        private readonly double _step = (double)from / to;
-        private readonly List<float> _output = [];
-        private float _lastLeft, _lastRight;
-        private double _position; // in input frames, 0 = the last frame of the piece before
-
-        public List<float> Process(List<float> input)
-        {
-            _output.Clear();
-            if (from == to)
-            {
-                _output.AddRange(input);
-                return _output;
-            }
-            var frames = input.Count / 2;
-            float Left(int i) => i == 0 ? _lastLeft : input[(i - 1) * 2];
-            float Right(int i) => i == 0 ? _lastRight : input[(i - 1) * 2 + 1];
-            while (_position < frames)
-            {
-                var i = (int)_position;
-                var t = (float)(_position - i);
-                _output.Add(Left(i) + (Left(i + 1) - Left(i)) * t);
-                _output.Add(Right(i) + (Right(i + 1) - Right(i)) * t);
-                _position += _step;
-            }
-            _position -= frames;
-            if (frames > 0)
-            {
-                _lastLeft = input[(frames - 1) * 2];
-                _lastRight = input[(frames - 1) * 2 + 1];
-            }
-            return _output;
-        }
-    }
-
-    [DllImport("ole32.dll")] private static extern int CoCreateInstance(ref Guid clsid, IntPtr outer, uint context, ref Guid iid, out IntPtr result);
     [DllImport("winmm.dll")] private static extern uint timeBeginPeriod(uint period);
     [DllImport("winmm.dll")] private static extern uint timeEndPeriod(uint period);
 }

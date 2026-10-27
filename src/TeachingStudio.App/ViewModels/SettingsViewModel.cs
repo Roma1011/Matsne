@@ -47,7 +47,7 @@ public sealed class SettingsViewModel : ObservableObject
         Microphones.Add(new MicrophoneChoice("", "Windows' default microphone"));
         try
         {
-            foreach (var mic in TeachingStudio.Engine.LectureRecorder.ListMicrophones())
+            foreach (var mic in TeachingStudio.Engine.Microphone.List())
                 Microphones.Add(new MicrophoneChoice(mic.Id, mic.Name + (mic.IsDefault ? " (default now)" : "")));
         }
         catch (Exception e)

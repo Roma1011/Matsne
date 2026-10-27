@@ -4,7 +4,8 @@ using TeachingStudio.Engine.Interop;
 namespace TeachingStudio.Engine;
 
 /// <summary>
-/// The Media Foundation calls the recorder needs: media types, samples and the sink writer that makes MP4 files.
+/// The Media Foundation calls the recorder and the live stream need: media types, samples and the sink writer that
+/// encodes them, into an MP4 file or back to us.
 /// Called through the vtable like the rest of the engine (IMFAttributes methods are slots 3-32).
 /// </summary>
 internal static unsafe class MF
@@ -18,7 +19,6 @@ internal static unsafe class MF
     public static readonly Guid Video = new("73646976-0000-0010-8000-00aa00389b71");
     public static readonly Guid Audio = new("73647561-0000-0010-8000-00aa00389b71");
     public static readonly Guid H264 = new("34363248-0000-0010-8000-00aa00389b71");
-    public static readonly Guid Rgb32 = new("00000016-0000-0010-8000-00aa00389b71");
     public static readonly Guid Pcm = new("00000001-0000-0010-8000-00aa00389b71");
     public static readonly Guid Float = new("00000003-0000-0010-8000-00aa00389b71");
     public static readonly Guid Aac = new("00001610-0000-0010-8000-00aa00389b71");
@@ -40,6 +40,28 @@ internal static unsafe class MF
     public static readonly Guid EnableHardwareTransforms = new("a634a91c-822b-41b9-a494-4de4643612b0");
     public static readonly Guid ContainerType = new("150ff23f-4abc-478b-ac4f-e1916fba1cca");
     public static readonly Guid ContainerMpeg4 = new("dc6cd05d-b9d0-40ef-bd35-fa622c1ab28a");
+
+    // Encoding for a live stream: the encoder's options, and a sink that hands every encoded piece to a callback.
+    public static readonly Guid DisableThrottling = new("08b845d8-2b74-4afe-9d53-be16d2d5ae4f");
+    public static readonly Guid GrabberIgnoresClock = new("0efda2c0-2b69-4e2e-ab8d-46dcbff7d25d");
+    public static readonly Guid MaxKeyframeSpacing = new("c16eb52b-73a1-476f-8d62-839d6a020652");
+    public static readonly Guid SequenceHeader = new("3c036de7-3ad0-4c9e-9216-ee6d6ac21cb3");
+    public static readonly Guid RateControlMode = new("1c0608e9-370c-4710-8a58-cb6181c42423");
+    public static readonly Guid MeanBitrate = new("f7222374-2144-4815-b550-a37f8e12ee52");
+    public static readonly Guid GopSize = new("95f31b26-95a4-41aa-9303-246a7fc6eef1");
+    public static readonly Guid BPictureCount = new("8d390aac-dc5c-4200-b57f-814d04babab2");
+    public static readonly Guid LowLatency = new("9c27891a-ed7a-40e1-88e8-b22727a024ee");
+    public static readonly Guid ForceKeyFrame = new("398c1b98-8353-475a-9ef2-8f265d260345");
+    public static readonly Guid HardwareUrl = new("2fb866ac-b078-4942-ab6c-003d05cda674");
+    public static readonly Guid IID_IMFTransform = new("bf94c121-5b05-4e6f-8000-ba598961414d");
+    public static readonly Guid IID_IMFMediaSink = new("6ef2a660-47c0-4666-b13d-cbb717f2fa2c");
+    public static readonly Guid IID_ICodecAPI = new("901db4c7-31ce-41a2-85dc-8fa0bf41b8da");
+
+    public static readonly Guid Nv12 = new("3231564e-0000-0010-8000-00aa00389b71");
+    public static readonly Guid YuvMatrix = new("3e23d450-2c75-4d25-a00e-b91670d12327");
+    public static readonly Guid VideoPrimaries = new("dbfbe4d7-0740-4ee0-8192-850ab0e21935");
+    public static readonly Guid TransferFunction = new("5fb0fce9-be5c-4935-a811-ec838f8eed93");
+    public static readonly Guid NominalRange = new("c21b8ee5-b956-4071-8daf-325edf5cab11");
 
     public static readonly Guid SourceType = new("c60ac5fe-252a-478f-a0ef-bc8fa5f7cad3");
     public static readonly Guid SourceTypeAudioCapture = new("14dd9a1c-7cff-41be-b1b9-ba1ac6ecb571");
@@ -80,6 +102,66 @@ internal static unsafe class MF
     {
         Guid value;
         return ((delegate* unmanaged[Stdcall]<IntPtr, Guid*, Guid*, int>)Com.Vtbl(attributes)[10])(attributes, &key, &value) >= 0 ? value : Guid.Empty;
+    }
+
+    /// <summary>16-bit stereo PCM, the sound every encoder here is fed with.</summary>
+    public static void SetPcm(IntPtr type, uint rate, uint channels)
+    {
+        SetGuid(type, MajorType, Audio);
+        SetGuid(type, Subtype, Pcm);
+        SetUInt32(type, AudioBitsPerSample, 16);
+        SetUInt32(type, AudioSamplesPerSecond, rate);
+        SetUInt32(type, AudioChannels, channels);
+        SetUInt32(type, AudioBlockAlignment, channels * 2);
+        SetUInt32(type, AudioAvgBytesPerSecond, rate * channels * 2);
+    }
+
+    /// <summary>Pictures as <see cref="Engine.Nv12"/> makes them.</summary>
+    public static void SetNv12(IntPtr type, uint width, uint height, uint framesPerSecond)
+    {
+        SetGuid(type, MajorType, Video);
+        SetGuid(type, Subtype, Nv12);
+        SetUInt32(type, InterlaceMode, 2);
+        SetPair(type, FrameSize, width, height);
+        SetPair(type, FrameRate, framesPerSecond, 1);
+        SetPair(type, PixelAspectRatio, 1, 1);
+        SetUInt32(type, DefaultStride, width);
+        SetUInt32(type, AllSamplesIndependent, 1);
+        SetColours(type);
+    }
+
+    /// <summary>The colours of HD video (BT.709, 16 to 235), said in the video itself so every player shows them right.</summary>
+    private static void SetColours(IntPtr type)
+    {
+        SetUInt32(type, YuvMatrix, 1);
+        SetUInt32(type, VideoPrimaries, 2);
+        SetUInt32(type, TransferFunction, 5);
+        SetUInt32(type, NominalRange, 2);
+    }
+
+    /// <summary>H.264 video in the High profile.</summary>
+    public static void SetH264(IntPtr type, uint width, uint height, uint framesPerSecond, uint bitrate)
+    {
+        SetGuid(type, MajorType, Video);
+        SetGuid(type, Subtype, H264);
+        SetUInt32(type, AvgBitrate, bitrate);
+        SetUInt32(type, InterlaceMode, 2);
+        SetPair(type, FrameSize, width, height);
+        SetPair(type, FrameRate, framesPerSecond, 1);
+        SetPair(type, PixelAspectRatio, 1, 1);
+        SetUInt32(type, Mpeg2Profile, 100);
+        SetColours(type);
+    }
+
+    /// <summary>AAC sound.</summary>
+    public static void SetAac(IntPtr type, uint rate, uint channels, uint bitrate)
+    {
+        SetGuid(type, MajorType, Audio);
+        SetGuid(type, Subtype, Aac);
+        SetUInt32(type, AudioBitsPerSample, 16);
+        SetUInt32(type, AudioSamplesPerSecond, rate);
+        SetUInt32(type, AudioChannels, channels);
+        SetUInt32(type, AudioAvgBytesPerSecond, bitrate / 8);
     }
 
     public static string? GetString(IntPtr attributes, Guid key)
@@ -143,4 +225,6 @@ internal static unsafe class MF
     [DllImport("mfreadwrite.dll")] public static extern int MFCreateSourceReaderFromMediaSource(IntPtr source, IntPtr attributes, out IntPtr reader);
     [DllImport("mfreadwrite.dll", CharSet = CharSet.Unicode)]
     public static extern int MFCreateSinkWriterFromURL(string url, IntPtr byteStream, IntPtr attributes, out IntPtr writer);
+    [DllImport("mfreadwrite.dll")] public static extern int MFCreateSinkWriterFromMediaSink(IntPtr sink, IntPtr attributes, out IntPtr writer);
+    [DllImport("mf.dll")] public static extern int MFCreateSampleGrabberSinkActivate(IntPtr type, IntPtr callback, out IntPtr activate);
 }
