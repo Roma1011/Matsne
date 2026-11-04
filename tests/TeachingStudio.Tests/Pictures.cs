@@ -98,6 +98,42 @@ internal static class Pictures
                 await Draw(ready, $"ready-{name}");
                 ready.Close();
 
+                var live = new GoLiveWindow(main.Live) { ShowActivated = false };
+                live.Show();
+                await Draw(live, $"live-off-{name}");
+                foreach (var service in main.Live.Services) service.IsOn = true;
+                main.Live.Services[0].TypedKey = "live_123456789_example";
+                main.Live.KeepTypedKeys();
+                main.Live.Services[1].TypedKey = "live_123456789_example";
+                main.Live.KeepTypedKeys();
+                await Draw(live, $"live-key-{name}");
+                main.Live.Services[1].TypedKey = "abcd-efgh-ijkl-mnop-qrst";
+                main.Live.KeepTypedKeys();
+                await Draw(live, $"live-ready-{name}");
+                if (only is null || only.StartsWith("live")) await DrawLive();
+                live.Close();
+
+                // While live: to a service on this computer, and one that does not take the key.
+                async Task DrawLive()
+                {
+                    await using var server = new LiveServer();
+                    await using var refuses = new LiveServer { Behaves = LiveServer.Manner.SaysNo };
+                    using var moving = new MovingWindow();
+                    var streaming = new LiveViewModel(main, () => Task.FromResult(moving.Handle));
+                    (streaming.Services[0].Address, streaming.Services[1].Address) = (server.Address, refuses.Address);
+                    live.DataContext = streaming;
+                    await streaming.StartAsync();
+                    await Task.Delay(300);
+                    await Draw(live, $"live-connecting-{name}");
+                    await Task.Delay(4000);
+                    await Draw(live, $"live-on-{name}");
+                    server.BreakConnections();
+                    await Task.Delay(700);
+                    await Draw(live, $"live-lost-{name}");
+                    await streaming.StopAsync();
+                    await Draw(live, $"live-refused-{name}");
+                }
+
                 var guide = new SetupGuideWindow(new SetupGuideViewModel(main)) { ShowActivated = false };
                 guide.Show();
                 await Draw(guide, $"guide-{name}");

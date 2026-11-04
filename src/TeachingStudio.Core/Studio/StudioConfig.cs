@@ -198,6 +198,17 @@ public sealed class InkSettings
     public bool Fade { get; set; }
 }
 
+/// <summary>Going live. The stream keys are not here: see <see cref="SecretStore"/>.</summary>
+public sealed class LiveSettings
+{
+    public bool Twitch { get; set; }
+    public bool YouTube { get; set; }
+    /// <summary>Viewers hear the microphone, the one chosen for recordings.</summary>
+    public bool Microphone { get; set; } = true;
+    /// <summary>Viewers hear what the computer plays: also calls and notifications, so only when it is wanted.</summary>
+    public bool ComputerSound { get; set; }
+}
+
 /// <summary>Recording the audience view to an MP4 file (built-in engine).</summary>
 public sealed class RecordingSettings
 {
@@ -358,6 +369,7 @@ public sealed class StudioConfig
     /// <summary>Global hotkey that swaps the panel for the compact bar and back.</summary>
     public string CompactHotkey { get; set; } = StudioDefaults.CompactHotkey;
     public RecordingSettings Recording { get; set; } = new();
+    public LiveSettings Live { get; set; } = new();
     public PanelSettings Panel { get; set; } = new();
     public CardSettings Cards { get; set; } = new();
     /// <summary>The lessons prepared beforehand.</summary>

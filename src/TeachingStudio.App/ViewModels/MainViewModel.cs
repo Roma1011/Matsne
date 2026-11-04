@@ -107,6 +107,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         Tools.CoverChanged += UpdateLiveScene;
         Recording = new RecordingViewModel(this, StudentViewForRecordingAsync);
         Recording.StateChanged += KeepScreenOn;
+        Live = new LiveViewModel(this, StudentViewForRecordingAsync);
+        Live.StateChanged += KeepScreenOn;
         Lesson = new LessonViewModel(this, Journal);
         Cards = new CardsViewModel(this, _compositor, Journal);
         Corner = new CameraCornerViewModel(this);
@@ -149,6 +151,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     /// <summary>The Record button: the audience view to an MP4 file.</summary>
     public RecordingViewModel Recording { get; }
+    public LiveViewModel Live { get; }
 
     /// <summary>What happened in the lesson: for the chapters of a recording and the summary page.</summary>
     public LessonJournal Journal { get; } = new();
@@ -177,7 +180,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     /// <summary>One line under the large picture: the problem, or what is left to do before viewers see it.</summary>
     public string LiveHint => LiveProblem ?? (UsesObs || IsStudentViewOpen
         ? "Viewers see this picture and nothing else."
-        : "Not shared yet. Open the audience view, then share that window in Meet.");
+        : "Not shared yet. Open the audience view and share that window in Meet, or go live.");
     /// <summary>The live scene has a camera corner, and it is on.</summary>
     public bool LiveCameraOn => _studio.LiveScene is { HasCameraSwitch: true, CameraOn: true } && !Tools.IsBreak;
     public bool LiveHasCamera => _studio.LiveScene is { HasCameraSwitch: true };
@@ -323,8 +326,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             if (IsConnected) await _studio.DisconnectAsync();
             return;
         }
+        await Live.StopAsync();
         await Recording.StopAsync();
-        _output?.Close();
+        CloseStudentView();
         Cards.HideAll();
         _thumbnailTimer.Stop();
         _thumbnails.Clear();
@@ -336,6 +340,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        await Live.StopAsync();
         // The file is complete only when it is closed properly.
         await Recording.StopAsync();
         _connectTimer.Stop();
@@ -411,10 +416,10 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     }
 
     /// <summary>
-    /// The screen neither turns off nor locks while viewers watch or a recording runs: Windows would stop drawing, and
+    /// The screen neither turns off nor locks while viewers watch or a recording or a stream runs: Windows would stop drawing, and
     /// they would see a frozen picture.
     /// </summary>
-    private void KeepScreenOn() => KeepAwake.Set(IsStudentViewOpen || Recording.IsRecording);
+    private void KeepScreenOn() => KeepAwake.Set(IsStudentViewOpen || Recording.IsRecording || Live.IsRunning);
 
     // ------------------------------------------------------------------ small pictures of the scenes
 
@@ -959,6 +964,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
                 _warnedMinimized = false;
                 UpdateBuiltInStatus();
             };
+            output.Closing += (_, e) => e.Cancel = !_closingStudentView && !MayEndLive("Closing the audience view ends your live stream.");
             output.PutBehind += () => Log("Audience view put behind your other windows instead of minimized: Meet keeps showing it live. Its taskbar button brings it back.");
             output.Closed += (_, _) =>
             {
@@ -980,8 +986,24 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         if (_output is not { IsLoaded: true }) await OpenStudentViewAsync();
         return _output?.Handle is { } handle && handle != IntPtr.Zero
             ? handle
-            : throw new InvalidOperationException("The audience view could not be opened, so there is nothing to record.");
+            : throw new InvalidOperationException("The audience view could not be opened, so there is nothing to show.");
     }
+
+    private bool _closingStudentView;
+
+    private void CloseStudentView()
+    {
+        _closingStudentView = true;
+        try { _output?.Close(); }
+        finally { _closingStudentView = false; }
+    }
+
+    /// <summary>Asks before a stream that viewers are watching would end by accident. True: go on.</summary>
+    public bool MayEndLive(string why) => !Live.IsLive || AskToEndLive(why);
+
+    /// <summary>The question; tests answer it themselves.</summary>
+    internal Func<string, bool> AskToEndLive { get; set; } = why =>
+        MessageBox.Show(why + "\n\nEnd the stream?", "You are live", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
 
     /// <summary>Moves an open audience window (audience view or OBS projector) to the chosen screen again.</summary>
     public async Task PlaceOpenOutputAsync()

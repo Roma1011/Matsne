@@ -44,6 +44,8 @@ internal sealed class PaletteItems(MainViewModel main)
         Add("Save a summary for viewers", "Session", "\uE8A5", lesson.SummaryCommand, "", "page html export");
         Add("Prepare sessions", "Session", "\uE70F", lesson.EditCommand, "", "plan edit new lesson");
 
+        if (main.Live.IsRunning) Add("End the live stream", "Tool", "\uE93E", main.Live.StopCommand, "", "stop twitch youtube broadcast");
+        Add(main.Live.IsRunning ? "Live stream" : "Go live on Twitch or YouTube", "Open", "\uE93E", main.Live.OpenCommand, "", "stream key broadcast youtube twitch online");
         Add("Open audience view", "Open", "\uE7F4", main.OpenProjectorCommand, "", "output window meet share");
         Add("Check before the session", "Open", "\uE9D5", main.ReadyCheckCommand, "", "ready test microphone");
         Add("Compact bar", "Open", "\uE73F", main.CompactCommand, main.CompactHotkey, "small dock mini");

@@ -8,6 +8,7 @@ single window, a whiteboard or a break with a countdown.
 - **Sessions with a plan**: parts with their minutes, the picture that belongs to each, and notes only you see.
 - **Cards over the picture**: a timer, a message, a link with its QR code, a name picked at random.
 - **A pen for every window**, zoom, spotlight, pressed keys, and a whiteboard with pages.
+- **Live on Twitch and YouTube** with one button: paste the stream key once, and nothing else has to be set up.
 - **Recording** of exactly what viewers see, with chapters, snapshots, and a summary page to send afterwards.
 
 ShowBright builds the picture itself, with its **built-in engine**; nothing else has to be installed. It can also
@@ -30,23 +31,24 @@ With the OBS engine, OBS builds the same scenes, ShowBright switches them over o
 
 1. [One-time setup](#one-time-setup)
 2. [Before you go live](#before-you-go-live)
-3. [Scenes](#scenes)
-4. [Hotkeys](#hotkeys)
-5. [Sharp, readable text](#sharp-readable-text)
-6. [Sessions](#sessions)
-7. [On screen](#on-screen)
-8. [The panel](#the-panel)
-9. [Tools](#tools)
-10. [Drawing](#drawing)
-11. [Privacy guarantees](#privacy-guarantees)
-12. [Why a shared window, not a virtual camera](#why-a-shared-window-not-a-virtual-camera)
-13. [Camera and other notes](#camera-and-other-notes)
-14. [Backups and rollback](#backups-and-rollback)
-15. [Command line](#command-line)
-16. [Files and folders](#files-and-folders)
-17. [Troubleshooting](#troubleshooting)
-18. [Building from source](#building-from-source)
-19. [Built-in engine and OBS](#built-in-engine-and-obs)
+3. [Twitch and YouTube](#twitch-and-youtube)
+4. [Scenes](#scenes)
+5. [Hotkeys](#hotkeys)
+6. [Sharp, readable text](#sharp-readable-text)
+7. [Sessions](#sessions)
+8. [On screen](#on-screen)
+9. [The panel](#the-panel)
+10. [Tools](#tools)
+11. [Drawing](#drawing)
+12. [Privacy guarantees](#privacy-guarantees)
+13. [Why a shared window, not a virtual camera](#why-a-shared-window-not-a-virtual-camera)
+14. [Camera and other notes](#camera-and-other-notes)
+15. [Backups and rollback](#backups-and-rollback)
+16. [Command line](#command-line)
+17. [Files and folders](#files-and-folders)
+18. [Troubleshooting](#troubleshooting)
+19. [Building from source](#building-from-source)
+20. [Built-in engine and OBS](#built-in-engine-and-obs)
 
 ---
 
@@ -197,6 +199,37 @@ each source per scene, and remove it (after a confirmation).
    picture in the panel always shows exactly what viewers see.
 
 To end the session, stop presenting in Meet first, then close the output window.
+
+---
+
+## Twitch and YouTube
+
+ShowBright sends the stream itself. No other program is needed.
+
+**The first time**
+
+1. Click **Go live** (top right) and tick **Twitch**, **YouTube** or both.
+2. Click **Get the key**. The page with your stream key opens in your browser. Copy the key and paste it into ShowBright.
+3. Click **Go live**.
+
+**Every other time**: click **Go live**, then **Go live** in the window. The key is saved.
+
+- Viewers there see the **audience view** and nothing else, 1920×1080 at 30 frames per second, a few seconds later than you.
+  If the audience view is closed, it opens. Scenes, pen, cards, whiteboard and break work as always.
+- **Viewers hear** your microphone. Tick **What this computer plays** for music, videos and games too; calls and the sounds
+  of notifications are then heard as well, so it is off at first. Turning Windows' volume down
+  usually makes it quieter for viewers too. Both can be switched while you are live.
+- The title, the category, the chat and who may watch are set on the service's own page: **Open Twitch**, **Open YouTube**.
+  For a first try on YouTube, set the visibility to *Private* there.
+- YouTube asks new channels to confirm a phone number, and may need up to 24 hours before the very first live stream.
+- When the internet is slow, the picture gets less detail instead of stopping, and gets better again by itself. When the
+  connection is lost, ShowBright connects again on its own. The window always says how it goes.
+- While you are live, the button in the panel is red and shows the time. Click it, then **End stream**. ShowBright asks
+  before closing the audience view or the panel would end the stream.
+- You can record at the same time.
+- The microphone is the one chosen in **Settings**, *Recording*.
+- Without a video encoder on the graphics card (rare), the stream is 1280×720, so that the processor is not overloaded.
+- Not included: alerts for new followers and subscribers, and more than 30 frames per second.
 
 ---
 
@@ -589,12 +622,14 @@ What to keep in mind:
 | Drawing layer | Only the ink lying over a window that is on air is shown, never the rest of the screen. The built-in engine draws exactly that part into the audience view; with OBS, the layer is parked off-canvas where no window is captured. The drawing tools belong to the control panel and are never captured. |
 | Pressed keys | Off until you switch **Keys** on. Plain typing is dropped before anything sees it; only combinations and F-keys pressed in a window viewers see are shown. Nothing is stored or sent. |
 | Your plan, notes, marks and the list of names | They are only in the panel, which is hidden from every capture. A picked name is shown because you click for it. |
+| Going live | Only the audience view is sent, never a display or another window, and only to the services you ticked, encrypted on the way. Nothing is sent before you press **Go live** or after **End stream**. The computer's sound is off until you tick it. |
 | Files you send afterwards | The summary holds only what viewers saw. A problem report leaves out sessions, names, messages and passwords. |
 | Mouse, zoom, whiteboard, break | Drawn only into the audience view. The whiteboard's window is hidden from every capture like the control panel; viewers get only the board. |
 | Another window instead of the shared one | Free share shows one window, held by its own identity, not by its name. Nothing takes its place when it closes. |
 | Recursive "hall of mirrors" | OBS, its projector, the audience view and video-call windows (Meet, Zoom, Teams) can't be chosen as sources. A browser window that was chosen for another page is dropped as soon as it shows the call. |
 | Wrong window after an app restart | Rules match the executable, the window class and optionally the title. "Exact title only" never switches to an unrelated window. |
 | Passwords | The built-in engine needs none. The OBS engine's password is not hard-coded and not in `studio.json`: it is read from OBS's own settings or stored DPAPI-encrypted, and authentication stays on. |
+| Stream keys | Encrypted for your Windows account (DPAPI). They are never shown, and are not in `studio.json`, the log or a problem report. They are sent only to Twitch or YouTube, over an encrypted connection. |
 
 ---
 
@@ -722,6 +757,7 @@ document it) and `--data <folder>` (it keeps its settings there and leaves your 
 | Log of the last two weeks | `%APPDATA%\ShowBright\logs` |
 | Recordings, snapshots, summaries | `Videos\ShowBright`, or the folder chosen in Settings |
 | Encrypted password (optional) | `%APPDATA%\ShowBright\obs-websocket.secret` |
+| Encrypted stream keys | `%APPDATA%\ShowBright\stream-twitch.secret`, `stream-youtube.secret` |
 | Demo browser profile | `%LOCALAPPDATA%\TeachingStudio\DemoBrowserProfile` |
 | OBS backups | `%APPDATA%\obs-studio-backups\` |
 | Build output | `%LOCALAPPDATA%\TeachingStudio\build` (kept out of OneDrive) |
@@ -737,6 +773,9 @@ document it) and `--data <folder>` (it keeps its settings there and leaves your 
 | *Port mismatch* | Settings → Port must match OBS (Tools → WebSocket Server Settings). |
 | Scene tiles are greyed out | OBS engine: OBS isn't connected, or it's on another scene collection. Click **Set up studio**. |
 | Meet shows a frozen picture | With the OBS engine: the projector is minimized. Restore it; covering it with other windows is fine. With the built-in engine: the slides' or editor's own window is minimized (the audience view itself stays live since 1.2.5). |
+| *… did not accept the stream key* | Click **Get the key**, copy the key with the button beside it on the page, and paste it again. A key that was reset on the page no longer works. |
+| Live in ShowBright, but nothing on YouTube | Click **Open YouTube** and look at the stream there: its visibility may be *Private*, or YouTube has not yet allowed live streams for the channel. |
+| *The internet is slow just now* | Uploading matters, not downloading: Full HD needs about 8 Mbit/s for each service. A cable is steadier than Wi-Fi. |
 | Free share: the window isn't in the list | It must be open; a program only in the notification area has no window. OBS, ShowBright and video calls are left out on purpose. |
 | Something else is wrong | **Settings**, *About*, **Save problem report** makes one ZIP file with the log and your settings, without sessions, names or passwords. The log can hold titles of windows: look through it before you send it. |
 | A source says *Minimized* | A window updates only while it is on a screen. Restore it; it may stay behind other windows. |
@@ -783,7 +822,7 @@ The solution has six projects:
 - **TeachingStudio.Setup**: the installer wizard (WPF). It installs per user, backs up before updating, never
   closes a running ShowBright, registers in Installed apps and uninstalls only what it installed.
 - **TeachingStudio.Engine**: the built-in engine's capture: windows (Windows Graphics Capture) and cameras
-  (Media Foundation), through COM directly, with no NuGet packages.
+  (Media Foundation), recording, and the live stream (H.264 and AAC over RTMPS), through COM directly, with no NuGet packages.
 - **TeachingStudio.Tests**: the tests, and the pictures of the windows.
 
 ---
@@ -801,7 +840,7 @@ the camera corner and the pen are the same with both, and switching takes effect
 | Tools, cards, snapshots, live pictures on the tiles | yes | no |
 | Background blur | NVIDIA RTX, with NVIDIA's Video Effects runtime | the same, as an OBS filter |
 | Recording | yes, with chapters | in OBS itself |
-| Streaming | no | yes, with OBS |
+| Twitch and YouTube | yes, **Go live** in the panel | in OBS itself |
 | Command line | `windows` and `password` only | every command |
 
 Upgrading from 1.1 switches to the built-in engine (the old `studio.json` is kept as `studio.json.v7.bak`). OBS's

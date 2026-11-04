@@ -116,6 +116,9 @@
                         <Button Style="{StaticResource BarButton}" Command="{Binding SnapshotCommand}" ToolTip="Snapshot" AutomationProperties.Name="Snapshot">
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE722;" FontSize="15" />
                         </Button>
+                        <Button Style="{StaticResource BarButton}" Tag="{Binding Live.IsRunning}" Command="{Binding Live.OpenCommand}" ToolTip="{Binding Live.ActionText}" AutomationProperties.Name="{Binding Live.ActionText}">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE93E;" FontSize="15" />
+                        </Button>
                         <Button Style="{StaticResource BarButton}" Command="{Binding Recording.ToggleCommand}" ToolTip="{Binding Recording.ActionText}" AutomationProperties.Name="{Binding Recording.ActionText}">
                             <Grid Width="13" Height="13">
                                 <Ellipse Fill="{DynamicResource RecordBrush}" Visibility="{Binding Recording.IsRecording, Converter={StaticResource InverseBoolToVisibility}}" />

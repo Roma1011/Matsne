@@ -448,7 +448,7 @@ public static class PanelTests
     }
 
     /// <summary>Runs a started panel with settings of its own, without any window, on this thread.</summary>
-    private static void InPanel(Func<MainViewModel, string, Task> test)
+    internal static void InPanel(Func<MainViewModel, string, Task> test)
     {
         if (Application.Current is null)
         {

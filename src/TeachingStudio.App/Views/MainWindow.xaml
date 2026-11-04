@@ -211,7 +211,26 @@
                     <Button Style="{StaticResource QuietButton}" Command="{Binding OpenSettingsCommand}" ToolTip="Settings" AutomationProperties.Name="Settings">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" FontSize="15" />
                     </Button>
-                    <Button Command="{Binding Recording.ToggleCommand}" ToolTip="{Binding Recording.ToolTip}" Margin="12,0,0,0"
+                    <!-- Twitch and YouTube: opens a small window; while live, how long it runs. -->
+                    <Button Command="{Binding Live.OpenCommand}" ToolTip="{Binding Live.ActionText}" Margin="12,0,0,0" AutomationProperties.Name="{Binding Live.ActionText}"
+                            Visibility="{Binding UsesObs, Converter={StaticResource InverseBoolToVisibility}}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource ToolButton}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Live.IsRunning}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource RecordBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource RecordBrush}" />
+                                        <Setter Property="Foreground" Value="White" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE93E;" FontSize="15" />
+                            <TextBlock Text="{Binding Live.ButtonText}" Margin="8,0,0,0" FontWeight="SemiBold" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                        </StackPanel>
+                    </Button>
+                    <Button Command="{Binding Recording.ToggleCommand}" ToolTip="{Binding Recording.ToolTip}"
                             Visibility="{Binding UsesObs, Converter={StaticResource InverseBoolToVisibility}}">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource ToolButton}">

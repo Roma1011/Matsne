@@ -154,12 +154,12 @@
                         <TextBlock Text="{Binding RecordFolderHint}" Style="{StaticResource Hint}" />
                         <TextBlock Style="{StaticResource Hint}" Text="Snapshots and summary pages go to the same folder." />
                         <TextBlock Text="Sound" Style="{StaticResource Group}" />
-                        <CheckBox Content="Record the microphone" IsChecked="{Binding RecordMicrophone, Mode=TwoWay}" x:Name="WithMicrophone" />
+                        <CheckBox Content="Record the microphone" IsChecked="{Binding RecordMicrophone, Mode=TwoWay}" />
                         <ComboBox ItemsSource="{Binding Microphones}" SelectedItem="{Binding SelectedMicrophone}" DisplayMemberPath="Name" Margin="28,8,0,0" Width="420" HorizontalAlignment="Left"
-                                  IsEnabled="{Binding IsChecked, ElementName=WithMicrophone}" AutomationProperties.Name="Microphone" />
+                                  AutomationProperties.Name="Microphone" />
                         <TextBlock Text="{Binding MicrophoneProblem}" Foreground="{DynamicResource WarnBrush}" TextWrapping="Wrap" Margin="28,4,0,0"
                                    Visibility="{Binding MicrophoneProblem, Converter={StaticResource NullToCollapsed}}" />
-                        <TextBlock Style="{StaticResource CheckHint}" Margin="28,6,0,0" Text="Meet can use the same microphone at the same time." />
+                        <TextBlock Style="{StaticResource CheckHint}" Margin="28,6,0,0" Text="Live streams use this microphone too. Meet can use it at the same time." />
                         <TextBlock Text="Chapters" Style="{StaticResource Group}" />
                         <CheckBox Content="Save the chapters beside each recording" IsChecked="{Binding SaveChapters}" />
                         <TextBlock Style="{StaticResource CheckHint}" Text="A small text file with the times of the parts, scenes and marks. Paste it into the description on YouTube and the video gets chapters." />

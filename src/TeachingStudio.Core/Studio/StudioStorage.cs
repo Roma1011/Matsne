@@ -97,20 +97,29 @@ public sealed class StudioConfigStore
 }
 
 /// <summary>
-/// Stores the OBS WebSocket password encrypted with Windows DPAPI (current user only).
-/// The password is never written to studio.json or hard-coded.
+/// Stores the OBS WebSocket password and the stream keys encrypted with Windows DPAPI (current user only).
+/// They are never written to studio.json, the log or the problem report.
 /// </summary>
 public sealed class SecretStore(string folder)
 {
     private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("TeachingStudio.ObsWebSocket.v1");
     private string PasswordPath => Path.Combine(folder, "obs-websocket.secret");
 
-    public string? LoadPassword()
+    public string? LoadPassword() => Load(PasswordPath);
+    public void SavePassword(string? password) => Save(PasswordPath, password);
+
+    /// <summary>The stream key of "Twitch" or "YouTube"; null when none is saved.</summary>
+    public string? LoadStreamKey(string service) => Load(StreamKeyPath(service));
+    public void SaveStreamKey(string service, string? key) => Save(StreamKeyPath(service), key);
+
+    private string StreamKeyPath(string service) => Path.Combine(folder, $"stream-{service.ToLowerInvariant()}.secret");
+
+    private static string? Load(string path)
     {
-        if (!File.Exists(PasswordPath)) return null;
+        if (!File.Exists(path)) return null;
         try
         {
-            return Encoding.UTF8.GetString(Unprotect(File.ReadAllBytes(PasswordPath)));
+            return Encoding.UTF8.GetString(Unprotect(File.ReadAllBytes(path)));
         }
         catch
         {
@@ -118,14 +127,14 @@ public sealed class SecretStore(string folder)
         }
     }
 
-    public void SavePassword(string? password)
+    private static void Save(string path, string? secret)
     {
-        if (string.IsNullOrEmpty(password))
+        if (string.IsNullOrEmpty(secret))
         {
-            if (File.Exists(PasswordPath)) File.Delete(PasswordPath);
+            if (File.Exists(path)) File.Delete(path);
             return;
         }
-        File.WriteAllBytes(PasswordPath, Protect(Encoding.UTF8.GetBytes(password)));
+        File.WriteAllBytes(path, Protect(Encoding.UTF8.GetBytes(secret)));
     }
 
     /// <summary>Password from the secret store, or from OBS's own WebSocket settings of this Windows user.</summary>

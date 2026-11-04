@@ -146,6 +146,7 @@ public sealed class SettingsViewModel : ObservableObject
     public string Copyright => AppInfo.Copyright;
     public IReadOnlyList<string> News { get; } =
     [
+        "Go live on Twitch and YouTube from ShowBright itself: paste your stream key once, then press Go live.",
         "A new name and a new logo: Teaching Studio is now ShowBright.",
         "Words for every audience: the students' view is now the audience view, and a lesson is a session.",
         "Drag the camera with the mouse to any place, and pull its edges to make it larger or smaller.",

@@ -18,6 +18,7 @@ public partial class MainWindow : Window
     private SplitPickerWindow? _splitPicker;
     private LessonWindow? _lessons;
     private ReadyCheckWindow? _ready;
+    private GoLiveWindow? _goLive;
     private CompactWindow? _compact;
     private IInputElement? _beforeSearch;
 
@@ -37,6 +38,7 @@ public partial class MainWindow : Window
             vm.SplitChooseRequested += () => ShowSplitPicker(vm);
             vm.Lesson.EditRequested += () => ShowLessons(vm);
             vm.ReadyCheckRequested += () => ShowReadyCheck(vm);
+            vm.Live.OpenRequested += () => ShowGoLive(vm);
             vm.CompactRequested += () => ToggleCompact(vm);
             vm.ShowTabRequested += ShowTab;
         };
@@ -183,6 +185,7 @@ public partial class MainWindow : Window
 
     private void ShowSetupGuide(MainViewModel vm) => _guide = Open(_guide, () => new SetupGuideWindow(new SetupGuideViewModel(vm)));
     private void ShowLessons(MainViewModel vm) => _lessons = Open(_lessons, () => new LessonWindow(new LessonEditorViewModel(vm)));
+    private void ShowGoLive(MainViewModel vm) => _goLive = Open(_goLive, () => new GoLiveWindow(vm.Live));
     private void ShowReadyCheck(MainViewModel vm) => _ready = Open(_ready, () => new ReadyCheckWindow(new ReadyCheckViewModel(vm)));
 
     private void ShowSharePicker(MainViewModel vm)
@@ -240,24 +243,26 @@ public partial class MainWindow : Window
 
     // ------------------------------------------------------------------ closing
 
-    private bool _savingRecording, _recordingSaved;
+    private bool _finishing, _finished;
 
     protected override async void OnClosing(CancelEventArgs e)
     {
-        // An MP4 file is complete only when it is closed properly: save the recording first, then close.
-        if (DataContext is MainViewModel { Recording.IsRecording: true } vm && !_recordingSaved)
+        // An MP4 file is complete only when it is closed properly, and a service is told that the stream is over: first
+        // that, then close.
+        if (DataContext is MainViewModel vm && (vm.Recording.IsRecording || vm.Live.IsRunning) && !_finished)
         {
             e.Cancel = true;
-            if (_savingRecording) return;
-            _savingRecording = true;
+            if (_finishing || !vm.MayEndLive("Closing ShowBright ends your live stream.")) return;
+            _finishing = true;
             try
             {
+                await vm.Live.StopAsync();
                 await vm.Recording.StopAsync();
             }
             finally
             {
-                _recordingSaved = true;
-                _savingRecording = false;
+                _finished = true;
+                _finishing = false;
             }
             Close();
             return;
@@ -265,7 +270,7 @@ public partial class MainWindow : Window
         if (DataContext is MainViewModel main && IsVisible) WindowPlaces.Remember(this, main.Studio.Config.Panel.Window);
         CloseCompact();
         SavePlaces();
-        foreach (var window in new Window?[] { _sources, _settings, _guide, _sharePicker, _splitPicker, _lessons, _ready }) window?.Close();
+        foreach (var window in new Window?[] { _sources, _settings, _guide, _sharePicker, _splitPicker, _lessons, _ready, _goLive }) window?.Close();
         base.OnClosing(e);
     }
 }
