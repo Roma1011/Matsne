@@ -6,7 +6,7 @@ using TeachingStudio.Core.Windowing;
 namespace TeachingStudio.Core.Studio;
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
-public enum SourceKind { Window, Camera, Color }
+public enum SourceKind { Window, Camera, Color, Picture }
 
 /// <summary>What OBS does when the exact window title is not found (values match OBS's window_capture "priority").</summary>
 [JsonConverter(typeof(JsonStringEnumConverter))]
@@ -99,6 +99,34 @@ public sealed class SourceDefinition
 
     // Color
     public string Color { get; set; } = "#0B1020";
+
+    // Picture
+    /// <summary>A copy of the chosen picture in ShowBright's own folder, so the scene stays when the original is moved.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? PictureFile { get; set; }
+
+    /// <summary>
+    /// Shows one window chosen by the user. When it closes, only a window opened later takes its place, never one that
+    /// was open beside it: that one may be nobody else's business.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool OneWindow { get; set; }
+
+    /// <summary>The title its window had last: tells two windows of one program apart after a restart.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LastTitle { get; set; }
+}
+
+/// <summary>What the user chose to show with a scene. Scenes that came ready-made with versions before 2.5 have no type.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum SceneType { Window, Slides, Browser, Split, Camera, Picture }
+
+/// <summary>The scenes a studio had before version 2.5, off the panel but not lost.</summary>
+public sealed class EarlierPanel
+{
+    /// <summary>The order in which everything was on the panel, also what is no scene.</summary>
+    public List<string> Tiles { get; set; } = [];
+    public List<SceneDefinition> Scenes { get; set; } = [];
 }
 
 /// <summary>A source placed inside a scene.</summary>
@@ -129,6 +157,8 @@ public sealed class SceneItemDefinition
 public sealed class SceneDefinition
 {
     public string Key { get; set; } = "";
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SceneType? Type { get; set; }
     public string ObsName { get; set; } = "";
     public string DisplayName { get; set; } = "";
     public string Description { get; set; } = "";
@@ -383,6 +413,32 @@ public sealed class StudioConfig
     public DemoBrowserSettings DemoBrowser { get; set; } = new();
     public List<SourceDefinition> Sources { get; set; } = [];
     public List<SceneDefinition> Scenes { get; set; } = [];
+    /// <summary>
+    /// What the user put on the panel, in order: keys of scenes (Free share's is <see cref="StudioDefaults.ShareScene"/>),
+    /// <see cref="LessonPlan.Whiteboard"/> and <see cref="LessonPlan.Break"/>. Empty in a new studio.
+    /// </summary>
+    public List<string> Tiles { get; set; } = [];
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public EarlierPanel? Earlier { get; set; }
+
+    /// <summary>
+    /// <see cref="Tiles"/> without what is gone, and with every scene: one that got into the file some other way must not
+    /// be out of reach. Free share, the whiteboard and the break work without a tile too.
+    /// </summary>
+    public IReadOnlyList<string> PanelKeys() =>
+        [.. Tiles.Where(k => k is LessonPlan.Whiteboard or LessonPlan.Break || Scenes.Any(s => s.Key == k))
+            .Concat(Scenes.Select(s => s.Key).Where(k => k != StudioDefaults.ShareScene)).Distinct()];
+
+    /// <summary>The scenes on the panel, in its order, without Free share.</summary>
+    public IEnumerable<SceneDefinition> PanelScenes() =>
+        PanelKeys().Where(k => k != StudioDefaults.ShareScene).Select(k => Scenes.FirstOrDefault(s => s.Key == k)).OfType<SceneDefinition>();
+
+    /// <summary>The sources that some scene shows. The others are neither looked for nor captured.</summary>
+    public IEnumerable<SourceDefinition> UsedSources()
+    {
+        var used = Scenes.SelectMany(s => s.Items).Select(i => i.SourceId).ToHashSet();
+        return Sources.Where(s => used.Contains(s.Id));
+    }
 
     /// <summary>The words ShowBright itself shows viewers.</summary>
     [JsonIgnore]

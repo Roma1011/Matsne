@@ -51,8 +51,10 @@ public enum SharedWindowState
 /// </summary>
 public sealed class WindowEnumerator
 {
-    private const string FrameHost = "ApplicationFrameHost.exe";
+    internal const string FrameHost = "ApplicationFrameHost.exe";
     internal const string AppFrameClass = "ApplicationFrameWindow";
+    /// <summary>The kind of window that every Windows app (Calculator, Settings) has around it.</summary>
+    public static string AppFrameClassName => AppFrameClass;
 
     /// <summary>Never shown to viewers, not even when the teacher picks a window by hand.</summary>
     private static readonly HashSet<string> NeverShared = new(StringComparer.OrdinalIgnoreCase)

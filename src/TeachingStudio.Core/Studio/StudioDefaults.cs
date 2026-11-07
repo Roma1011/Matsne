@@ -5,8 +5,8 @@ using TeachingStudio.Core.Windowing;
 namespace TeachingStudio.Core.Studio;
 
 /// <summary>
-/// The default studio: six teaching scenes and Free share on a 1920x1080 canvas, built from a small set of shared sources.
-/// All coordinates are canvas pixels.
+/// What a studio starts with, how its scenes are laid out, and how older ones are brought up to date. A new studio has no
+/// scenes on its panel: the user adds what they want to show. All coordinates are canvas pixels.
 /// </summary>
 public static class StudioDefaults
 {
@@ -39,9 +39,10 @@ public static class StudioDefaults
     /// version 10 follows the panel, which no longer switches Live Coding's layout; version 11 added the teaching
     /// tools (zoom, spotlight, whiteboard, break) and their hotkeys; version 12 added Free share; version 13 added the
     /// windows chosen for the two halves of Split Screen; version 14 added lessons, the cards over the picture, the
-    /// compact bar and the hotkeys of these; version 15 follows the program's new name, ShowBright.
+    /// compact bar and the hotkeys of these; version 15 follows the program's new name, ShowBright; version 16 begins with
+    /// an empty panel, filled by the user, and takes the ready-made scenes off (<see cref="StudioConfig.Earlier"/>).
     /// </summary>
-    public const int CurrentVersion = 15;
+    public const int CurrentVersion = 16;
 
     /// <summary>Switches the camera corner of the live scene. Ctrl+Alt keeps F8 free for every other app.</summary>
     public const string CameraHotkey = "Ctrl+Alt+F8";
@@ -135,9 +136,27 @@ public static class StudioDefaults
 
     private static readonly string[] CodeEditors = ["rider64.exe", "Code.exe", "VSCodium.exe", "devenv.exe"];
 
+    /// <summary>
+    /// A new studio: nothing on the panel. It has what everything else needs: the camera, the pen, the backdrop and Free
+    /// share, which is there without a tile too.
+    /// </summary>
     public static StudioConfig Create()
     {
+        var config = CreateReady();
+        config.Tiles.Clear();
+        config.Scenes.RemoveAll(s => s.Key != ShareScene);
+        config.Sources.RemoveAll(s => s.Id is not (Background or Share or Camera or Annotations));
+        return config;
+    }
+
+    /// <summary>
+    /// The studio that came ready-made until version 2.4: slides, code, database, browser, split screen and one program.
+    /// Its sources are also the ones that the slides and the clean browser are added with.
+    /// </summary>
+    public static StudioConfig CreateReady()
+    {
         var config = CreateBase();
+        config.Tiles = [.. config.Scenes.Select(s => s.Key), LessonPlan.Whiteboard, LessonPlan.Break];
         foreach (var scene in config.Scenes)
         {
             AddAnnotationItems(scene);
@@ -200,7 +219,7 @@ public static class StudioDefaults
             },
             new SourceDefinition
             {
-                Id = Browser, ObsName = "Demo Browser", Fallback = WindowFallback.ExactTitleOnly,
+                Id = Browser, ObsName = "Clean browser", Fallback = WindowFallback.ExactTitleOnly,
                 Description = "A browser of its own with an empty profile. Your own tabs are never shown.",
                 Match = new WindowMatchRule
                 {
@@ -256,6 +275,103 @@ public static class StudioDefaults
             ShareSceneDefinition(),
         ],
     };
+
+    /// <summary>The sources that come with the program; those that the user added are not among them.</summary>
+    public static bool IsReadyMade(string sourceId) =>
+        sourceId is Background or Slides or Code or Database or Browser or App or Share or SplitLeft or SplitRight or Camera or Annotations;
+
+    // ------------------------------------------------------------------ scenes the user adds
+
+    /// <summary>The hotkeys new scenes get, as long as they are free.</summary>
+    public static readonly IReadOnlyList<string> SceneHotkeys = ["Ctrl+Alt+F1", "Ctrl+Alt+F2", "Ctrl+Alt+F3", "Ctrl+Alt+F4", "Ctrl+Alt+F5", "Ctrl+Alt+F7"];
+
+    /// <summary>The first hotkey for scenes that nothing has yet, or none.</summary>
+    public static string FreeSceneHotkey(StudioConfig config)
+    {
+        var taken = AllHotkeys(config).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return SceneHotkeys.FirstOrDefault(h => !taken.Contains(h)) ?? "";
+    }
+
+    /// <summary>What a hotkey does already, in words; null when it is free.</summary>
+    public static string? UseOf(StudioConfig c, string hotkey, SceneDefinition? except = null)
+    {
+        if (string.IsNullOrWhiteSpace(hotkey)) return null;
+        if (c.Scenes.FirstOrDefault(s => s != except && s.Hotkey.Equals(hotkey, StringComparison.OrdinalIgnoreCase)) is { } scene) return scene.DisplayName;
+        return AllHotkeys(c).Contains(hotkey, StringComparer.OrdinalIgnoreCase) && except?.Hotkey.Equals(hotkey, StringComparison.OrdinalIgnoreCase) != true
+            ? "a tool" : null;
+    }
+
+    private static IEnumerable<string> AllHotkeys(StudioConfig c) => c.Scenes.Select(s => s.Hotkey).Concat(
+        [c.CameraHotkey, c.DrawHotkey, c.ClearInkHotkey, c.ZoomHotkey, c.SpotlightHotkey, c.WhiteboardHotkey, c.BreakHotkey,
+            c.RecordHotkey, c.SnapshotHotkey, c.NextPartHotkey, c.TimerHotkey, c.CompactHotkey]).Where(h => !string.IsNullOrWhiteSpace(h));
+
+    /// <summary>
+    /// What a scene is made of: the backdrop, one source over the whole picture or two beside each other, the pen's ink
+    /// over the windows, and the camera corner where the other scenes have theirs (unless the scene shows the camera anyway).
+    /// </summary>
+    public static List<SceneItemDefinition> Layout(StudioConfig config, IReadOnlyList<string> sourceIds)
+    {
+        var (width, height) = ((double)config.Canvas.Width / sourceIds.Count, (double)config.Canvas.Height);
+        var items = new List<SceneItemDefinition> { new() { SourceId = Background, Box = new Box(0, 0, config.Canvas.Width, height) } };
+        for (var i = 0; i < sourceIds.Count; i++)
+        {
+            var box = new Box(i * width, 0, width, height);
+            items.Add(new SceneItemDefinition { SourceId = sourceIds[i], Box = box });
+            if (config.FindSource(sourceIds[i])?.Kind == SourceKind.Window)
+                items.Add(new SceneItemDefinition { SourceId = Annotations, OverlayOf = sourceIds[i], Box = box });
+        }
+        if (config.FindSource(Camera) is { Kind: SourceKind.Camera } && !sourceIds.Contains(Camera))
+        {
+            var corner = config.Scenes.SelectMany(s => s.Items).FirstOrDefault(i => i.CameraCorner);
+            items.Add(new SceneItemDefinition { SourceId = Camera, Box = corner?.Box ?? CameraCornerBox, CameraCorner = true });
+        }
+        return items;
+    }
+
+    /// <summary>
+    /// Puts the scenes that version 16 took off the panel back on it, after what is there now. A hotkey that something
+    /// else has by now stays there.
+    /// </summary>
+    public static void BringBackEarlier(StudioConfig config)
+    {
+        if (config.Earlier is not { } earlier) return;
+        config.Earlier = null;
+        foreach (var scene in earlier.Scenes.Where(s => config.Scenes.All(now => now.Key != s.Key && now.ObsName != s.ObsName)))
+        {
+            if (AllHotkeys(config).Contains(scene.Hotkey, StringComparer.OrdinalIgnoreCase)) scene.Hotkey = "";
+            var corner = config.Scenes.SelectMany(s => s.Items).FirstOrDefault(i => i.CameraCorner)?.Box;
+            foreach (var item in scene.Items.Where(i => i.CameraCorner)) item.Box = corner ?? item.Box;
+            config.Scenes.Add(scene);
+        }
+        config.Tiles = [.. config.PanelKeys().Where(k => !earlier.Scenes.Any(s => s.Key == k)).Concat(earlier.Tiles).Distinct()];
+    }
+
+    /// <summary>
+    /// The panel shows only what the user put there. Ready-made scenes nobody asked for go off it: they stay in the file
+    /// and come back with one click. What the user made their own stays: a scene of a prepared session, with another name
+    /// or a source of their own, or the one program they chose. With OBS all of them stay, because OBS has them too.
+    /// </summary>
+    private static void EmptyPanel(StudioConfig config)
+    {
+        List<string> before = [.. config.Scenes.Select(s => s.Key)];
+        if (config.Engine == OutputEngine.Obs)
+        {
+            config.Tiles = before;
+            return;
+        }
+        before.AddRange([LessonPlan.Whiteboard, LessonPlan.Break]);
+        var ready = CreateReady();
+        var planned = config.Lessons.SelectMany(l => l.Parts).Select(p => p.Show).OfType<string>().ToHashSet();
+        var gone = config.Scenes.Where(s => s.Key != ShareScene && !IsTheirs(s)).ToList();
+        config.Earlier = new EarlierPanel { Tiles = before, Scenes = gone };
+        config.Scenes.RemoveAll(gone.Contains);
+        if (config.FindScene(config.LiveScene ?? "") is null) config.LiveScene = null;
+        config.Tiles = [.. before.Where(k => k is ShareScene or LessonPlan.Whiteboard or LessonPlan.Break ? planned.Contains(k) : config.FindScene(k) is not null)];
+
+        bool IsTheirs(SceneDefinition scene) =>
+            planned.Contains(scene.Key) || ready.FindScene(scene.Key) is not { } same || same.DisplayName != scene.DisplayName ||
+            scene.Items.Any(i => !IsReadyMade(i.SourceId) || (i.SourceId == App && config.FindSource(App) is { Match.IsEmpty: false }));
+    }
 
     /// <summary>A source that shows exactly one window chosen with a click, and nothing once it closes.</summary>
     public static bool IsPinned(string sourceId) => sourceId is Share or SplitLeft or SplitRight;
@@ -459,10 +575,11 @@ public static class StudioDefaults
                 pen.Match.Executables.Any(e => e.Equals(OldInkExecutable, StringComparison.OrdinalIgnoreCase)))
                 pen.Match = InkWindowMatch();
             // The descriptions of the sources that come with the studio are the program's own words; nobody can edit them.
-            var fresh = Create();
+            var fresh = CreateReady();
             foreach (var source in config.Sources)
                 if (fresh.FindSource(source.Id) is { } same && same.Kind == source.Kind) source.Description = same.Description;
         }
+        if (config.Version < 16) EmptyPanel(config);
         config.Version = CurrentVersion;
         return true;
     }

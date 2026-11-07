@@ -94,6 +94,8 @@ public sealed class StudioLog
             if (JsonNode.Parse(json) is not JsonObject settings) return "";
             foreach (var name in new[] { nameof(StudioConfig.Lessons), nameof(StudioConfig.Cards) })
                 if (settings.Remove(name)) settings[name] = "(left out)";
+            // The titles of windows can be the names of documents and chats.
+            foreach (var source in settings[nameof(StudioConfig.Sources)] as JsonArray ?? []) (source as JsonObject)?.Remove(nameof(SourceDefinition.LastTitle));
             return settings.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
         }
         catch (JsonException e)

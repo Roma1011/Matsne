@@ -21,7 +21,7 @@ public sealed record SourceStatus(string SourceId, string Name, SourceKind Kind,
 /// either by ShowBright's own engine (<see cref="Live"/>, drawn by the control panel's audience view) or by
 /// OBS, which this class connects to and controls over its WebSocket.
 /// </summary>
-public sealed class StudioController : IAsyncDisposable
+public sealed partial class StudioController : IAsyncDisposable
 {
     private sealed class Binding
     {
@@ -31,6 +31,8 @@ public sealed class StudioController : IAsyncDisposable
         public Crop? AppliedCrop;
         /// <summary>Window found in the last sync pass (null when missing).</summary>
         public WindowInfo? Window;
+        /// <summary>Windows of the same program that were open when the chosen one closed: they never take its place by themselves.</summary>
+        public HashSet<IntPtr> NotThese = [];
     }
 
     private readonly record struct OverlayPlacement(double X, double Y, double Scale, Crop Crop);
@@ -117,13 +119,14 @@ public sealed class StudioController : IAsyncDisposable
     /// <summary>studio.json changed (scenes, boxes, camera switches, sources): the audience view is laid out again.</summary>
     public event Action? LayoutChanged;
 
-    /// <summary>Starts the built-in engine with the scene that was on air last time (or the first scene).</summary>
+    /// <summary>Starts the built-in engine with the scene that was on air last time; with none, nothing is live.</summary>
     public void StartBuiltIn()
     {
         ResetTracking();
         ResetLayouts();
         ForgetSplitWindows(all: false);
-        var scene = Config.FindScene(Config.LiveScene ?? "") ?? Config.Scenes.FirstOrDefault();
+        RemoveUnusedPictures();
+        var scene = Config.FindScene(Config.LiveScene ?? "");
         CurrentProgramScene = scene?.ObsName ?? "";
         UpdateOnAir();
         StudioStateChanged?.Invoke();
@@ -359,9 +362,23 @@ public sealed class StudioController : IAsyncDisposable
     public async Task PutOnAirAsync(SceneDefinition scene)
     {
         // Where Stop goes back to when Free share ends.
-        if (scene.Key == StudioDefaults.ShareScene && LiveScene is { } before && before.Key != scene.Key) _sceneBeforeShare = before.Key;
+        if (scene.Key == StudioDefaults.ShareScene && LiveScene?.Key != scene.Key) _sceneBeforeShare = LiveScene?.Key;
         if (UsesObs) await Api.SetCurrentProgramSceneAsync(scene.ObsName);
         else PutOnAirLocally(scene);
+    }
+
+    /// <summary>No scene is live any more: viewers see an empty picture. Built-in engine only; OBS always has one.</summary>
+    public void TakeOffAir()
+    {
+        if (UsesObs) return;
+        CurrentProgramScene = "";
+        if (Config.LiveScene is not null)
+        {
+            Config.LiveScene = null;
+            Store.Save(Config);
+        }
+        UpdateOnAir();
+        ProgramSceneChanged?.Invoke(CurrentProgramScene);
     }
 
     public async Task SetVariantAsync(string sceneKey, string variant)
@@ -395,8 +412,8 @@ public sealed class StudioController : IAsyncDisposable
         if (corner is null)
         {
             return scene.Items.Any(i => Config.FindSource(i.SourceId)?.Kind == SourceKind.Camera)
-                ? $"{scene.ObsName} always shows the camera; its switch is the scene itself."
-                : throw new InvalidOperationException($"{scene.ObsName} has no camera corner.");
+                ? $"{scene.DisplayName} always shows the camera; its switch is the scene itself."
+                : throw new InvalidOperationException($"{scene.DisplayName} has no camera corner.");
         }
         var camera = Config.FindSource(corner.SourceId) ?? throw new InvalidOperationException("The camera source is missing.");
         if (!UsesObs)
@@ -442,9 +459,9 @@ public sealed class StudioController : IAsyncDisposable
 
     private string CameraSwitchReport(SceneDefinition scene, SourceDefinition camera, bool on)
     {
-        if (!on) return $"{scene.ObsName}: camera off.";
-        if (!camera.Enabled) return $"{scene.ObsName}: camera corner on, but {camera.ObsName} is disabled in Sources, so nothing shows.";
-        return $"{scene.ObsName}: camera on{(camera.Mirror ? ", mirrored" : "")}" +
+        if (!on) return $"{scene.DisplayName}: camera off.";
+        if (!camera.Enabled) return $"{scene.DisplayName}: camera corner on, but {camera.ObsName} is disabled in Sources, so nothing shows.";
+        return $"{scene.DisplayName}: camera on{(camera.Mirror ? ", mirrored" : "")}" +
                (CurrentProgramScene == scene.ObsName ? " (live now; the camera needs a second to start)." : ".");
     }
 
@@ -477,13 +494,13 @@ public sealed class StudioController : IAsyncDisposable
         var statuses = new List<SourceStatus>();
         if (!IsConnected)
         {
-            statuses.AddRange(Config.Sources.ToList().Select(s => Status(s, SourceState.Inactive, "Not connected to OBS")));
+            statuses.AddRange(Config.UsedSources().Select(s => Status(s, SourceState.Inactive, "Not connected to OBS")));
             return Publish(statuses);
         }
 
         if (!IsStudioCollectionActive)
         {
-            statuses.AddRange(Config.Sources.ToList().Select(s => Status(s, SourceState.Inactive,
+            statuses.AddRange(Config.UsedSources().Select(s => Status(s, SourceState.Inactive,
                 $"OBS is on scene collection \"{CurrentSceneCollection}\". Click Set up studio.")));
             return Publish(statuses);
         }
@@ -497,7 +514,7 @@ public sealed class StudioController : IAsyncDisposable
         var inputs = (await Api.GetInputListAsync()).Select(i => i.Name).ToHashSet(StringComparer.Ordinal);
         var snapshot = Windows.GetWindows();
 
-        foreach (var source in Config.Sources.ToList())
+        foreach (var source in Config.UsedSources().ToList())
         {
             if (!inputs.Contains(source.ObsName))
             {
@@ -642,7 +659,8 @@ public sealed class StudioController : IAsyncDisposable
     {
         var statuses = new List<SourceStatus>();
         var snapshot = Windows.GetWindows();
-        foreach (var source in Config.Sources.ToList())
+        var used = Config.UsedSources().ToList();
+        foreach (var source in used)
         {
             if (!source.Enabled)
             {
@@ -656,6 +674,7 @@ public sealed class StudioController : IAsyncDisposable
                 {
                     SourceKind.Window => SyncBuiltInWindow(source, snapshot),
                     SourceKind.Camera => BuiltInCameraStatus(source),
+                    SourceKind.Picture when !File.Exists(source.PictureFile) => Status(source, SourceState.Missing, "The picture file is gone. Choose the picture again."),
                     _ => Status(source, SourceState.Live, "Ready"),
                 });
             }
@@ -664,7 +683,7 @@ public sealed class StudioController : IAsyncDisposable
                 statuses.Add(Status(source, SourceState.Error, ex.Message));
             }
         }
-        Live.Retain(Config.Sources.Where(s => s.Enabled).Select(s => s.Id));
+        Live.Retain(used.Where(s => s.Enabled).Select(s => s.Id));
         UpdateOnAir();
         return statuses;
     }
@@ -723,6 +742,7 @@ public sealed class StudioController : IAsyncDisposable
     private WindowInfo? FindWindow(SourceDefinition source, IReadOnlyList<WindowInfo> snapshot, IntPtr bound) =>
         source.Id == StudioDefaults.Share ? FindShared()
         : StudioDefaults.IsSplitWindow(source.Id) ? FindSplitWindow(source.Id)
+        : source.OneWindow ? FindOneWindow(source, bound)
         : source.Match.FindBest(snapshot, bound, Windows);
 
     // ------------------------------------------------------------------ Free share
@@ -950,8 +970,9 @@ public sealed class StudioController : IAsyncDisposable
         SceneDefinition? back = null;
         if (LiveScene?.Key == StudioDefaults.ShareScene)
         {
-            back = Config.FindScene(_sceneBeforeShare ?? "") ?? Config.Scenes.FirstOrDefault(s => s.Key != StudioDefaults.ShareScene);
+            back = Config.FindScene(_sceneBeforeShare ?? "") ?? (UsesObs ? Config.PanelScenes().FirstOrDefault() : null);
             if (back is not null) await PutOnAirAsync(back);
+            else TakeOffAir();
         }
         (_shared, SharedState) = (null, null);
         await SyncAsync();
@@ -960,9 +981,10 @@ public sealed class StudioController : IAsyncDisposable
 
     private string MissingWindowText(SourceDefinition source, IReadOnlyList<WindowInfo> snapshot) =>
         source.Match.IsHeldBackByCall(snapshot, Windows)
-            ? "Not shown: that window is the video call now. Open the page in another window, or click Launch next to Demo Browser."
+            ? "Not shown: that window is the video call now. Open the page in another window, or use the clean browser."
             : source.Adapter == SourceAdapter.PowerPointSlideShow ? "The slide show is not running. Start it in PowerPoint with F5."
             : source.Match.CommandLineContains is { Length: > 0 } ? "Not open. Launch starts it with a clean profile of its own."
+            : source.OneWindow ? $"The window of {source.Match.Programs()} that was chosen is not open."
             : $"Not open. Shows {source.Match.Programs()}.";
 
     /// <summary>What is cut off a window: the source's own crop, plus PowerPoint's black bars around the slide.</summary>
@@ -1058,6 +1080,7 @@ public sealed class StudioController : IAsyncDisposable
         if (source.Id == StudioDefaults.Share) throw new InvalidOperationException("Choose this window with Free share on the main window.");
         if (StudioDefaults.IsSplitWindow(source.Id)) throw new InvalidOperationException("Choose this window by clicking Split Screen on the main window.");
         source.Match = WindowMatchRule.FromWindow(window, matchTitle);
+        if (source.OneWindow) source.LastTitle = window.Title;
         SaveConfig();
         _bindings[source.Id] = new Binding { Initialized = true, Handle = window.Handle };
         if (IsConnected && IsStudioCollectionActive)
@@ -1168,7 +1191,7 @@ public sealed class StudioController : IAsyncDisposable
     public async Task RemoveSourceAsync(string sourceId)
     {
         var source = Config.FindSource(sourceId) ?? throw new InvalidOperationException("Unknown source.");
-        var builtIn = StudioDefaults.Create().Sources.Any(s => s.Id == sourceId);
+        var builtIn = StudioDefaults.IsReadyMade(sourceId);
 
         if (IsConnected && IsStudioCollectionActive)
         {
@@ -1573,7 +1596,7 @@ public sealed class StudioController : IAsyncDisposable
         start.ArgumentList.Add("--window-size=1920,1080");
         start.ArgumentList.Add(settings.AppMode ? $"--app={settings.StartUrl}" : settings.StartUrl);
         Process.Start(start);
-        return $"Demo browser started with its own clean profile ({Path.GetFileName(browser)}).";
+        return $"The clean browser started with its own profile ({Path.GetFileName(browser)}).";
     }
 
     public async ValueTask DisposeAsync()

@@ -118,67 +118,19 @@ public sealed class StudioProvisioner(ObsApi api, StudioConfig config, WindowEnu
             await api.SetCurrentSceneCollectionAsync(config.SceneCollectionName);
         }
 
-        // 3. Scenes.
+        // 3. Scenes, with their sources and the placement of each.
         var existingScenes = (await api.GetSceneListAsync()).Scenes.ToHashSet(StringComparer.Ordinal);
         foreach (var scene in config.Scenes.Where(s => !existingScenes.Contains(s.ObsName)))
         {
             await api.CreateSceneAsync(scene.ObsName);
             Report($"Scene created: {scene.ObsName}");
         }
-
-        // 4. Sources and their placement in every scene.
         var inputs = (await api.GetInputListAsync()).Select(i => i.Name).ToHashSet(StringComparer.Ordinal);
         var snapshot = windows.GetWindows();
         foreach (var scene in config.Scenes)
         {
             ct.ThrowIfCancellationRequested();
-            var obsItems = await api.GetSceneItemListAsync(scene.ObsName);
-            // Items OBS already has are reused even when studio.json lost their ids, instead of being added twice.
-            var relinked = SceneItemLinker.Link(config, scene, obsItems);
-            if (relinked > 0) Report($"{scene.ObsName}: reusing {relinked} items OBS already has");
-
-            for (var index = 0; index < scene.Items.Count; index++)
-            {
-                var item = scene.Items[index];
-                var source = config.FindSource(item.SourceId)
-                             ?? throw new InvalidOperationException($"Scene {scene.ObsName} uses unknown source '{item.SourceId}'.");
-                var visible = scene.IsItemVisible(item) && source.Enabled;
-
-                var existing = obsItems.FirstOrDefault(i => i.Id == item.ObsItemId && i.SourceName == source.ObsName);
-                int itemId;
-                if (existing is not null)
-                {
-                    itemId = existing.Id;
-                }
-                else if (!inputs.Contains(source.ObsName))
-                {
-                    itemId = await api.CreateInputAsync(scene.ObsName, source.ObsName, InputKind(source),
-                        InitialSettings(source, snapshot), visible);
-                    inputs.Add(source.ObsName);
-                    Report($"Source created: {source.ObsName}");
-                    if (source.Kind == SourceKind.Camera) await ConfigureCameraAsync(source, Report);
-                }
-                else
-                {
-                    itemId = await api.CreateSceneItemAsync(scene.ObsName, source.ObsName, visible);
-                }
-
-                item.ObsItemId = itemId;
-                if (item.OverlayOf is null)
-                    await api.SetSceneItemBoxAsync(scene.ObsName, itemId, scene.PlacementOf(item), source.Mirror);
-                else // Parked off-canvas; the controller places it over its window on the next sync.
-                    await api.SetSceneItemPlacementAsync(scene.ObsName, itemId, -20000, -20000, 1, default);
-                await api.SetSceneItemEnabledAsync(scene.ObsName, itemId, visible);
-                await api.SetSceneItemLockedAsync(scene.ObsName, itemId, true);
-            }
-
-            // Stack order: first item in the definition is at the bottom.
-            for (var index = 0; index < scene.Items.Count; index++)
-            {
-                if (scene.Items[index].ObsItemId is { } id)
-                    await api.SetSceneItemIndexAsync(scene.ObsName, id, index);
-            }
-            Report($"Layout applied: {scene.ObsName}");
+            await ApplySceneAsync(scene, inputs, snapshot, Report);
         }
 
         // Camera background blur, as last chosen in ShowBright.
@@ -193,7 +145,7 @@ public sealed class StudioProvisioner(ObsApi api, StudioConfig config, WindowEnu
             Report($"{camera.ObsName}: background blur on");
         }
 
-        // 5. Remove the empty placeholder scene OBS adds to new collections.
+        // 4. Remove the empty placeholder scene OBS adds to new collections.
         var sceneList = await api.GetSceneListAsync();
         foreach (var name in sceneList.Scenes.Where(n => config.Scenes.All(s => s.ObsName != n)))
         {
@@ -205,9 +157,69 @@ public sealed class StudioProvisioner(ObsApi api, StudioConfig config, WindowEnu
         }
 
         try { await api.SetStudioModeEnabledAsync(false); } catch (ObsRequestException) { }
-        await api.SetCurrentProgramSceneAsync(config.Scenes[0].ObsName);
+        if ((config.PanelScenes().FirstOrDefault() ?? config.Scenes.FirstOrDefault()) is { } first) await api.SetCurrentProgramSceneAsync(first.ObsName);
         Report("ShowBright is ready.");
         return backup;
+    }
+
+    /// <summary>Makes one scene in OBS, or brings it up to date after the user changed what it shows.</summary>
+    public async Task ApplySceneAsync(SceneDefinition scene, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (!(await api.GetSceneListAsync()).Scenes.Contains(scene.ObsName)) await api.CreateSceneAsync(scene.ObsName);
+        var inputs = (await api.GetInputListAsync()).Select(i => i.Name).ToHashSet(StringComparer.Ordinal);
+        await ApplySceneAsync(scene, inputs, windows.GetWindows(), _ => { });
+    }
+
+    /// <summary>Creates what a scene lacks in OBS and puts every item in its place. <paramref name="inputs"/> gets the new ones.</summary>
+    private async Task ApplySceneAsync(SceneDefinition scene, HashSet<string> inputs, IReadOnlyList<WindowInfo> snapshot, Action<string> report)
+    {
+        var obsItems = await api.GetSceneItemListAsync(scene.ObsName);
+        // Items OBS already has are reused even when studio.json lost their ids, instead of being added twice.
+        var relinked = SceneItemLinker.Link(config, scene, obsItems);
+        if (relinked > 0) report($"{scene.ObsName}: reusing {relinked} items OBS already has");
+
+        foreach (var item in scene.Items)
+        {
+            var source = config.FindSource(item.SourceId)
+                         ?? throw new InvalidOperationException($"Scene {scene.ObsName} uses unknown source '{item.SourceId}'.");
+            var visible = scene.IsItemVisible(item) && source.Enabled;
+
+            var existing = obsItems.FirstOrDefault(i => i.Id == item.ObsItemId && i.SourceName == source.ObsName);
+            int itemId;
+            if (existing is not null)
+            {
+                itemId = existing.Id;
+            }
+            else if (!inputs.Contains(source.ObsName))
+            {
+                itemId = await api.CreateInputAsync(scene.ObsName, source.ObsName, InputKind(source),
+                    InitialSettings(source, snapshot), visible);
+                inputs.Add(source.ObsName);
+                report($"Source created: {source.ObsName}");
+                if (source.Kind == SourceKind.Camera) await ConfigureCameraAsync(source, report);
+            }
+            else
+            {
+                itemId = await api.CreateSceneItemAsync(scene.ObsName, source.ObsName, visible);
+            }
+
+            item.ObsItemId = itemId;
+            if (item.OverlayOf is null)
+                await api.SetSceneItemBoxAsync(scene.ObsName, itemId, scene.PlacementOf(item), source.Mirror);
+            else // Parked off-canvas; the controller places it over its window on the next sync.
+                await api.SetSceneItemPlacementAsync(scene.ObsName, itemId, -20000, -20000, 1, default);
+            await api.SetSceneItemEnabledAsync(scene.ObsName, itemId, visible);
+            await api.SetSceneItemLockedAsync(scene.ObsName, itemId, true);
+        }
+
+        // Stack order: first item in the definition is at the bottom.
+        for (var index = 0; index < scene.Items.Count; index++)
+        {
+            if (scene.Items[index].ObsItemId is { } id)
+                await api.SetSceneItemIndexAsync(scene.ObsName, id, index);
+        }
+        report($"Layout applied: {scene.ObsName}");
     }
 
     public static string InputKind(SourceDefinition source) => source.Kind switch
@@ -215,6 +227,7 @@ public sealed class StudioProvisioner(ObsApi api, StudioConfig config, WindowEnu
         SourceKind.Window => "window_capture",
         SourceKind.Camera => "dshow_input",
         SourceKind.Color => "color_source_v3",
+        SourceKind.Picture => "image_source",
         _ => throw new ArgumentOutOfRangeException(nameof(source)),
     };
 
@@ -246,6 +259,8 @@ public sealed class StudioProvisioner(ObsApi api, StudioConfig config, WindowEnu
                     ["width"] = config.Canvas.Width,
                     ["height"] = config.Canvas.Height,
                 };
+            case SourceKind.Picture:
+                return new Dictionary<string, object> { ["file"] = source.PictureFile ?? "" };
             default:
                 return [];
         }
