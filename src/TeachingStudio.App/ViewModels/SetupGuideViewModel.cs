@@ -695,7 +695,8 @@ public sealed class CameraStepViewModel : GuideStepViewModel
         }
         if (Studio.CurrentProgramScene != scene.ObsName)
         {
-            _restoreScene ??= Studio.CurrentProgramScene;
+            // Empty when nothing was live: then nothing is live again afterwards.
+            _restoreScene ??= Studio.CurrentProgramScene ?? "";
             await Studio.PutOnAirAsync(scene);
         }
         _shownScene = scene.ObsName;
@@ -708,11 +709,12 @@ public sealed class CameraStepViewModel : GuideStepViewModel
         // The built-in engine's picture is shown live; OBS's comes as a screenshot every half second.
         if (!Main.UsesObs) Preview = Main.Compositor.Preview;
         var shows = Main.UsesObs ? "OBS shows" : "Viewers see";
-        PreviewCaption = string.IsNullOrEmpty(_restoreScene) || _restoreScene == scene.ObsName
+        PreviewCaption = _restoreScene is "" ? "This is your camera. It goes off again when you leave this step."
+            : _restoreScene is null || _restoreScene == scene.ObsName
             ? _cameraSwitchedOn is null
                 ? $"Live: {scene.DisplayName}."
                 : $"{shows} the camera at the top right of {scene.DisplayName} while this step is open. It goes off again when you leave this step."
-            : $"{shows} {scene.DisplayName} while this step is open, so the camera is on. {_restoreScene} comes back when you leave this step.";
+            : $"{shows} {scene.DisplayName} while this step is open, so the camera is on. {Studio.Config.FindScene(_restoreScene)?.DisplayName ?? _restoreScene} comes back when you leave this step.";
     }
 
     private async Task RestoreSceneAsync()
@@ -726,9 +728,11 @@ public sealed class CameraStepViewModel : GuideStepViewModel
             if (Studio.IsReady && Studio.Config.FindScene(key) is { CameraOn: true }) await Studio.SetSceneCameraAsync(key, false);
             Main.RefreshSceneCameras();
         }
-        if (string.IsNullOrEmpty(restore) || shown is null || restore == shown || !Studio.IsReady) return;
+        if (restore is null || shown is null || restore == shown || !Studio.IsReady) return;
         // Only if the camera scene is still on air: a scene the user switched to meanwhile stays.
-        if (Studio.CurrentProgramScene == shown && Studio.Config.FindScene(restore) is { } scene) await Studio.PutOnAirAsync(scene);
+        if (Studio.CurrentProgramScene != shown) return;
+        if (Studio.Config.FindScene(restore) is { } scene) await Studio.PutOnAirAsync(scene);
+        else Studio.TakeOffAir();
     }
 
     private async Task SelectAsync(CameraOptionViewModel option)
@@ -792,7 +796,7 @@ public sealed class ReadyStepViewModel(SetupGuideViewModel guide) : GuideStepVie
     {
         var config = Studio.Config;
         Hotkeys.Clear();
-        foreach (var scene in config.Scenes.Where(s => !string.IsNullOrWhiteSpace(s.Hotkey)))
+        foreach (var scene in config.PanelScenes().Where(s => !string.IsNullOrWhiteSpace(s.Hotkey)))
             Hotkeys.Add(new HotkeyLine(scene.Hotkey, scene.DisplayName));
         if (!string.IsNullOrWhiteSpace(config.CameraHotkey)) Hotkeys.Add(new HotkeyLine(config.CameraHotkey, "Camera corner on or off"));
         if (!string.IsNullOrWhiteSpace(config.DrawHotkey)) Hotkeys.Add(new HotkeyLine(config.DrawHotkey, "Pen on or off (Esc: off)"));
@@ -813,7 +817,9 @@ public sealed class ReadyStepViewModel(SetupGuideViewModel guide) : GuideStepVie
         if (!Main.UsesObs)
         {
             ObsRow.Update("Ready", "Built-in: ShowBright builds the audience view itself. OBS is not needed.");
-            StudioRow.Update("Ready", $"{config.Scenes.Count(s => s.Key != StudioDefaults.ShareScene)} scenes, switched with the hotkeys below, and Free share for any other window.");
+            StudioRow.Update("Ready", config.PanelKeys().Count == 0
+                ? "The panel is empty. Click Add a scene there and choose what you want to show."
+                : "Your scenes are on the panel. A click there, or a hotkey below, shows one.");
         }
         else
         {

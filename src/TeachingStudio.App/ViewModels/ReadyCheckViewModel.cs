@@ -128,9 +128,13 @@ public sealed class ReadyCheckViewModel : ObservableObject
     private ReadyItem LiveScene()
     {
         if (_main.Tools.CoverName is { } cover) return new ReadyItem("Info", "On air", $"Viewers see the {cover.ToLowerInvariant()} instead of a scene.");
+        if (_main.IsNothingLive)
+            return _main.HasNoTiles
+                ? new ReadyItem("Warning", "On air", "The panel is empty, so viewers see an empty picture.", "Add a scene", _main.AddSceneCommand)
+                : new ReadyItem("Warning", "On air", "Nothing is live yet: viewers see an empty picture. Click a scene on the panel.");
         return _main.LiveProblem is { } problem
             ? new ReadyItem("Warning", "On air", $"{_main.LiveName}. {problem}")
-            : new ReadyItem("Good", "On air", $"{_main.LiveName}, with its windows open.");
+            : new ReadyItem("Good", "On air", $"{_main.LiveName}, with everything it shows.");
     }
 
     private ReadyItem Call()
@@ -149,7 +153,7 @@ public sealed class ReadyCheckViewModel : ObservableObject
         if (status is { State: SourceState.Error or SourceState.Unassigned or SourceState.Missing })
             return new ReadyItem("Warning", "Camera", status.Detail, "Choose camera", _main.OpenSetupGuideCommand);
         if (on && status is { State: SourceState.Warning }) return new ReadyItem("Warning", "Camera", status.Detail, "Choose camera", _main.OpenSetupGuideCommand);
-        return new ReadyItem(on ? "Good" : "Info", "Camera", on ? "Viewers see you in this scene." : "Off in this scene. The camera light is on only while viewers see you.");
+        return new ReadyItem(on ? "Good" : "Info", "Camera", on ? "Viewers see you in this scene." : (_main.IsNothingLive ? "Off." : "Off in this scene.") + " The camera light is on only while viewers see you.");
     }
 
     private ReadyItem Microphone()

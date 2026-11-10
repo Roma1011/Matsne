@@ -410,7 +410,7 @@ public sealed class StageCompositor
 
         var signature = new StringBuilder(FormattableString.Invariant($"{config.Canvas.Width}x{config.Canvas.Height}|{scene?.Key}|{config.CameraShape}"));
         foreach (var (item, source, box) in items)
-            signature.Append(FormattableString.Invariant($"|{source!.Id}:{source.Kind}:{source.Adapter}:{item.OverlayOf}:{box.X},{box.Y},{box.W},{box.H}:{source.Mirror}:{source.Color}:{item.CameraCorner}"));
+            signature.Append(FormattableString.Invariant($"|{source!.Id}:{source.Kind}:{source.Adapter}:{item.OverlayOf}:{box.X},{box.Y},{box.W},{box.H}:{source.Mirror}:{source.Color}:{source.PictureFile}:{item.CameraCorner}"));
         if (signature.ToString() == _signature) return;
         _signature = signature.ToString();
 
@@ -423,7 +423,8 @@ public sealed class StageCompositor
             {
                 SourceKind.Color => new ColorView(box, source.Color),
                 SourceKind.Camera => new CameraView(source.Id, box, source.Mirror, item.CameraCorner ? config.CameraShape : CameraShape.Rounded,
-                    fullFrame: item.CameraCorner ? box.W >= config.Canvas.Width && box.H >= config.Canvas.Height : box.W >= 1280),
+                    fullFrame: item.CameraCorner ? box.W >= config.Canvas.Width && box.H >= config.Canvas.Height : box.H >= config.Canvas.Height),
+                SourceKind.Picture => new PictureView(box, source.PictureFile),
                 SourceKind.Window when source.Adapter == SourceAdapter.ScreenOverlay =>
                     item.OverlayOf is not null && StudioDefaults.IsBuiltInInk(source) && windows.TryGetValue(item.OverlayOf, out var target)
                         ? new InkView(target, _ink)
@@ -524,6 +525,20 @@ public sealed class StageCompositor
             try { return (Color)ColorConverter.ConvertFromString(text); }
             catch (FormatException) { return null; }
         }
+    }
+
+    /// <summary>A picture from a file, whole and centred; empty when the file is gone.</summary>
+    private sealed class PictureView : ItemView
+    {
+        public PictureView(Box box, string? file)
+        {
+            var image = new Image { Width = box.W, Height = box.H, Stretch = Stretch.Uniform, Source = PictureFiles.Of(file) };
+            Canvas.SetLeft(image, box.X);
+            Canvas.SetTop(image, box.Y);
+            Element = image;
+        }
+
+        public override UIElement Element { get; }
     }
 
     /// <summary>A window, scaled to fit its box and centred in it; 1:1 when the picture has the box's size.</summary>

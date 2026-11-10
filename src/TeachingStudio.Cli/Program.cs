@@ -234,11 +234,11 @@ static void PrintHelp() => Console.WriteLine("""
       status                 Connection, video settings, scenes and source status
       setup                  Create/repair ShowBright's profile and scene collection (backs up first)
       sync [--watch]         Bind window sources to their current windows and apply crops
-      scene <key|name>       Switch program scene (presentation, coding, database, browser, split, camera, fullscreen)
+      scene <key|name>       Show a scene of the panel, by its name
       layout coding "<name>" Live Coding layout: "Code only" or "Code + slides"
       fit <source> [scene]   Resize a source window so it is captured 1:1 (slides, code, database, browser, app)
       projector [snap]       Open the 1920x1080 audience window (or re-size an open one)
-      browser                Start the dedicated demo browser (clean profile)
+      browser                Start the clean browser (its own empty profile)
       camera ["<name>"]      List cameras (* = in use), or switch to the one whose name contains <name>
       scene-camera [<scene|live> on|off|toggle]
                              Camera in the corner of a scene: list the switches, or turn one on or off

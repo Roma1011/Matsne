@@ -19,7 +19,7 @@ public static class SettingsTests
     public static void ANewStudioIsCompleteAndSurvivesARestart()
     {
         var store = new StudioConfigStore(Folder());
-        var first = store.LoadOrCreate();
+        var first = StudioDefaults.CreateReady();
         first.Lessons.Add(new LessonPlan { Name = "SQL", Parts = [new LessonPart { Title = "ჯოინები", Minutes = 20, Show = "coding", Notes = "n" }] });
         first.Cards.Names = ["ნინო"];
         first.Panel.Theme = PanelTheme.Light;
@@ -38,7 +38,7 @@ public static class SettingsTests
     public static void ThePenOfTeachingStudioIsThePenOfShowBright()
     {
         var store = new StudioConfigStore(Folder());
-        var old = StudioDefaults.Create();
+        var old = StudioDefaults.CreateReady();
         old.Version = 14;
         old.ProfileName = old.SceneCollectionName = "Teaching Studio";
         old.FindSource(StudioDefaults.Annotations)!.Match = new WindowMatchRule
@@ -92,7 +92,7 @@ public static class SettingsTests
     [Test]
     public static void DefaultHotkeysAreAllDifferent()
     {
-        var c = StudioDefaults.Create();
+        var c = StudioDefaults.CreateReady();
         var keys = c.Scenes.Select(s => s.Hotkey).Concat([c.CameraHotkey, c.DrawHotkey, c.ClearInkHotkey, c.ZoomHotkey, c.SpotlightHotkey,
             c.WhiteboardHotkey, c.BreakHotkey, c.RecordHotkey, c.SnapshotHotkey, c.NextPartHotkey, c.TimerHotkey, c.CompactHotkey]).Where(k => k.Length > 0).ToList();
         Check.Equal(keys.Count, keys.Distinct(StringComparer.OrdinalIgnoreCase).Count());
@@ -102,7 +102,7 @@ public static class SettingsTests
     public static void AStudioOfVersion13KeepsWhatItsTeacherChanged()
     {
         var store = new StudioConfigStore(Folder());
-        var old = StudioDefaults.Create();
+        var old = StudioDefaults.CreateReady();
         old.Version = 13;
         old.Tools.StudentLanguage = "";
         old.Tools.BreakTitle = "შესვენება";
@@ -110,13 +110,14 @@ public static class SettingsTests
         old.FindSource(StudioDefaults.Code)!.Description = "words of an earlier version";
         old.FindSource(StudioDefaults.Code)!.ObsName = "My editor";
         old.Sources.Add(new SourceDefinition { Id = "own", ObsName = "Postman", Description = "added by the teacher" });
+        old.Scenes[0].DisplayName = "Slides of today"; // so it stays on the panel
         old.Scenes[0].Hotkey = StudioDefaults.TimerHotkey; // given to a scene before the timer existed
         File.WriteAllText(store.ConfigPath, JsonSerializer.Serialize(old));
         var now = store.LoadOrCreate();
         Check.Equal(StudioDefaults.CurrentVersion, now.Version);
         Check.Equal("ka", now.Tools.StudentLanguage);
         Check.Equal("ყავა!", now.Tools.BreakNote);
-        Check.Equal(StudioDefaults.Create().FindSource(StudioDefaults.Code)!.Description, now.FindSource(StudioDefaults.Code)!.Description);
+        Check.Equal(StudioDefaults.CreateReady().FindSource(StudioDefaults.Code)!.Description, now.FindSource(StudioDefaults.Code)!.Description);
         Check.Equal("My editor", now.FindSource(StudioDefaults.Code)!.ObsName);
         Check.Equal("added by the teacher", now.FindSource("own")!.Description);
         Check.Equal(StudioDefaults.TimerHotkey, now.Scenes[0].Hotkey);
@@ -151,7 +152,7 @@ public static class SettingsTests
     [Test]
     public static void MissingWindowsAreNamedAsPeopleKnowThem()
     {
-        var c = StudioDefaults.Create();
+        var c = StudioDefaults.CreateReady();
         Check.Equal("Rider, Visual Studio Code, VSCodium or Visual Studio", c.FindSource(StudioDefaults.Code)!.Match.Programs());
         Check.Equal("SQL Server Management Studio or Azure Data Studio", c.FindSource(StudioDefaults.Database)!.Match.Programs());
     }

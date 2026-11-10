@@ -72,8 +72,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     {
         _studio = studio;
         _file = file;
+        StartBrowser = _studio.LaunchDemoBrowser;
 
-        SwitchSceneCommand = new AsyncCommand(p => SwitchSceneAsync((string)p!), OnError, _ => CanControlScenes);
+        SwitchSceneCommand = new AsyncCommand(p => ShowOrAskAsync((string)p!), OnError, _ => CanControlScenes);
         ChooseSplitCommand = new RelayCommand(() => SplitChooseRequested?.Invoke(), () => CanControlScenes);
         SetupStudioCommand = new AsyncCommand(SetupStudioAsync, OnError, () => UsesObs && IsConnected && !_busy);
         OpenProjectorCommand = new AsyncCommand(OpenProjectorAsync, OnError, () => IsStudioReady);
@@ -84,6 +85,10 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         ConnectCommand = new AsyncCommand(() => TryConnectAsync(userInitiated: true), OnError, () => UsesObs && !IsConnected);
         LaunchBrowserCommand = new RelayCommand(() => Run(() => Log(_studio.LaunchDemoBrowser(), LogLevel.Success)));
         StartObsCommand = new RelayCommand(StartObs);
+        AddSceneCommand = new RelayCommand(() => AddSceneRequested?.Invoke(null), () => !_busy);
+        BringBackCommand = new AsyncCommand(BringBackEarlierAsync, OnError);
+        UndoRemoveCommand = new AsyncCommand(UndoRemoveAsync, OnError, () => _removed is not null);
+        _undoTimer.Tick += (_, _) => ForgetRemoved();
         OpenSourcesCommand = new RelayCommand(() => OpenSourcesRequested?.Invoke());
         OpenSettingsCommand = new RelayCommand(page => OpenSettingsRequested?.Invoke(page as string));
         ReadyCheckCommand = new RelayCommand(() => ReadyCheckRequested?.Invoke());
@@ -137,8 +142,15 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     // ------------------------------------------------------------------ bindable state
 
     public StudioController Studio => _studio;
-    /// <summary>The scene tiles. Free share is a scene too, but has a button of its own (<see cref="Share"/>).</summary>
+    /// <summary>The scenes on the panel, in its order. Free share is a scene too, but not among them (<see cref="Share"/>).</summary>
     public ObservableCollection<SceneTileViewModel> Scenes { get; } = [];
+    /// <summary>
+    /// Everything the user put on the panel, in their order: <see cref="PanelTileViewModel"/>s, and an <see cref="AddTile"/>
+    /// at the end. Empty in a new studio.
+    /// </summary>
+    public ObservableCollection<object> Tiles { get; } = [];
+    public bool HasNoTiles => Tiles.Count == 0;
+    public bool HasEarlierScenes => _studio.Config.Earlier is not null;
     private IEnumerable<SceneTileViewModel> AllTiles => Scenes.Append(Share.Tile);
     /// <summary>The Free share button: one window, picked from all that are open.</summary>
     public FreeShareViewModel Share { get; }
@@ -178,9 +190,19 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     /// <summary>Why viewers do not see what they should, or null when all is well.</summary>
     public string? LiveProblem { get => _liveProblem; private set { if (Set(ref _liveProblem, value)) OnPropertyChanged(nameof(LiveHint)); } }
     /// <summary>One line under the large picture: the problem, or what is left to do before viewers see it.</summary>
-    public string LiveHint => LiveProblem ?? (UsesObs || IsStudentViewOpen
+    public string LiveHint => LiveProblem ?? (IsNothingLive
+        ? HasNoTiles ? "Add what you want to show, on the right." : "Click a scene on the right to show it."
+        : UsesObs || IsStudentViewOpen
         ? "Viewers see this picture and nothing else."
         : "Not shared yet. Open the audience view and share that window in Meet, or go live.");
+    /// <summary>Viewers see an empty picture, because no scene was chosen yet.</summary>
+    public bool IsNothingLive => !UsesObs && Tools.CoverName is null && _studio.LiveScene is null;
+    /// <summary>The whiteboard is on, without a tile that would close it.</summary>
+    public bool NeedsWhiteboardRow => Tools.IsWhiteboard && !IsOnPanel(LessonPlan.Whiteboard);
+    /// <summary>The same for the break.</summary>
+    public bool NeedsBreakButton => Tools.IsBreak && !IsOnPanel(LessonPlan.Break);
+    private bool IsOnPanel(string key) => _studio.Config.PanelKeys().Contains(key);
+
     /// <summary>The live scene has a camera corner, and it is on.</summary>
     public bool LiveCameraOn => _studio.LiveScene is { HasCameraSwitch: true, CameraOn: true } && !Tools.IsBreak;
     public bool LiveHasCamera => _studio.LiveScene is { HasCameraSwitch: true };
@@ -246,6 +268,12 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public ICommand ConnectCommand { get; }
     public ICommand LaunchBrowserCommand { get; }
     public ICommand StartObsCommand { get; }
+    /// <summary>Opens the choice of what to put on the panel.</summary>
+    public ICommand AddSceneCommand { get; }
+    /// <summary>Puts the ready-made scenes of earlier versions back on the panel.</summary>
+    public ICommand BringBackCommand { get; }
+    /// <summary>Puts back what was removed last.</summary>
+    public ICommand UndoRemoveCommand { get; }
     public ICommand OpenSourcesCommand { get; }
     /// <summary>Opens Settings (parameter: the page, or nothing).</summary>
     public ICommand OpenSettingsCommand { get; }
@@ -264,6 +292,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public ICommand DismissErrorCommand { get; }
     public ICommand OpenBackupsCommand { get; }
 
+    /// <summary>The window that adds a scene should open, or the one that changes this scene.</summary>
+    public event Action<SceneDefinition?>? AddSceneRequested;
     public event Action? OpenSourcesRequested;
     public event Action<string?>? OpenSettingsRequested;
     public event Action? ReadyCheckRequested;
@@ -347,6 +377,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         _syncTimer.Stop();
         _previewTimer.Stop();
         _thumbnailTimer.Stop();
+        _undoTimer.Stop();
         Cards.HideAll();
         Tools.Stop();
         Tools.Dispose();
@@ -705,7 +736,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         var live = Tools.CoverName is null && _studio.IsReady ? _studio.CurrentProgramScene : "";
         foreach (var tile in AllTiles) tile.IsLive = !string.IsNullOrEmpty(live) && tile.ObsName == live;
         Share.Refresh();
-        if (!UsesObs && _studio.Config.PreviewEnabled) PreviewCaption = "No scene is live";
+        if (!UsesObs && _studio.Config.PreviewEnabled) PreviewCaption = "Viewers see an empty picture";
+        foreach (var name in new[] { nameof(IsNothingLive), nameof(LiveHint), nameof(NeedsWhiteboardRow), nameof(NeedsBreakButton) }) OnPropertyChanged(name);
+        foreach (var tile in Tiles.OfType<PanelTileViewModel>()) tile.Refresh();
         LiveName = Tools.CoverName ?? AllTiles.FirstOrDefault(t => t.IsLive)?.DisplayName ?? "Nothing is live";
         if (Tools.CoverName is not null || AllTiles.Any(t => t.IsLive)) Journal.Add(JournalKind.Scene, LiveName, DateTime.Now);
         LiveProblem = FindLiveProblem();
@@ -739,9 +772,29 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     private void BuildSceneTiles()
     {
+        var config = _studio.Config;
         Scenes.Clear();
-        foreach (var scene in _studio.Config.Scenes.Where(s => s.Key != StudioDefaults.ShareScene)) Scenes.Add(Tile(scene));
+        foreach (var scene in config.PanelScenes()) Scenes.Add(Tile(scene));
         Share.Tile = ShareTile();
+        Tiles.Clear();
+        foreach (var key in config.PanelKeys())
+        {
+            object? content = key switch
+            {
+                StudioDefaults.ShareScene => Share,
+                // With OBS there is no whiteboard and no break; their places are kept for the built-in engine.
+                LessonPlan.Whiteboard => UsesObs ? null : new WhiteboardTile(Tools),
+                LessonPlan.Break => UsesObs ? null : new BreakTile(Tools),
+                _ => Scenes.FirstOrDefault(s => s.Key == key),
+            };
+            if (content is not null) Tiles.Add(new PanelTileViewModel(this, key, content));
+        }
+        foreach (var same in Tiles.OfType<PanelTileViewModel>().GroupBy(t => t.Icon).Where(g => g.Count() > 1))
+            foreach (var tile in same) tile.NeedsName = true;
+        if (Tiles.Count > 0) Tiles.Add(new AddTile(AddSceneCommand));
+        OnPropertyChanged(nameof(HasNoTiles));
+        OnPropertyChanged(nameof(HasEarlierScenes));
+        if (_panelVisible && !UsesObs) foreach (var tile in AllTiles) tile.Picture = _thumbnails.Of(tile.Key);
         UpdateLiveScene();
     }
 
@@ -755,6 +808,162 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         Tile(_studio.Config.FindScene(StudioDefaults.ShareScene) ?? new SceneDefinition { Key = StudioDefaults.ShareScene });
 
     // ------------------------------------------------------------------ actions
+
+    /// <summary>
+    /// A tile was clicked, or its hotkey pressed. When the window it shows is not open, viewers keep what they see, and
+    /// the user is asked for another one: an empty picture helps nobody. The clean browser is started instead.
+    /// </summary>
+    private async Task ShowOrAskAsync(string key)
+    {
+        var scene = _studio.Config.FindScene(key);
+        if (scene is not null && _studio.LacksItsWindow(scene))
+        {
+            Log($"{scene.DisplayName} has no window to show. Open the program or choose another window.", LogLevel.Warning);
+            AddSceneRequested?.Invoke(scene);
+            return;
+        }
+        if (scene?.Type is not null)
+            foreach (var window in _studio.PartsOf(scene).Select(_studio.WindowNow).OfType<WindowInfo>().Where(w => w.IsMinimized)) RestoreWindow(window.Handle);
+        await SwitchSceneAsync(key);
+        if (scene?.Type is SceneType.Browser or SceneType.Split && _studio.PartsOf(scene).Contains(StudioDefaults.Browser) &&
+            _studio.LastStatuses.Any(s => s is { SourceId: StudioDefaults.Browser, State: SourceState.Missing }))
+            Log(StartBrowser(), LogLevel.Success);
+    }
+
+    /// <summary>Brings a minimized window back, and starts the clean browser (tests leave the screen alone).</summary>
+    internal Action<IntPtr> RestoreWindow { get; set; } = handle => WindowGeometry.StartRestoring(handle);
+    internal Func<string> StartBrowser { get; set; }
+
+    // ------------------------------------------------------------------ filling the panel
+
+    private RemovedTile? _removed;
+    /// <summary>Long enough to notice that it was the wrong one.</summary>
+    private readonly DispatcherTimer _undoTimer = new() { Interval = TimeSpan.FromSeconds(20) };
+
+    /// <summary>What was removed a moment ago and can be put back; null when there is nothing.</summary>
+    public string? RemovedText => _removed is { } r ? $"{r.Name} is off the panel.{(r.WasLive ? " Nothing is live now." : "")}" : null;
+
+    /// <summary>Puts a new scene at the end of the panel. Viewers go on seeing what they see.</summary>
+    internal async Task AddSceneAsync(SceneType type, string name, IReadOnlyList<ScenePart> parts, string? picture = null)
+    {
+        ForgetRemoved();
+        var scene = await _studio.AddSceneAsync(type, name, parts, picture);
+        ErrorText = null;
+        PanelChanged();
+        Log(type switch
+        {
+            SceneType.Slides => $"{scene.DisplayName} is on the panel. Start the slide show in PowerPoint, then click it.",
+            SceneType.Browser => $"{scene.DisplayName} is on the panel. A click starts it and shows it.",
+            _ => $"{scene.DisplayName} is on the panel. Click it to show it.",
+        }, LogLevel.Success);
+    }
+
+    /// <summary>Puts Free share, the whiteboard or the break on the panel.</summary>
+    internal void AddTile(string key, string name)
+    {
+        ForgetRemoved();
+        _studio.AddTile(key);
+        PanelChanged();
+        Log($"{name} is on the panel. Click it to show it.", LogLevel.Success);
+    }
+
+    /// <param name="scene">The scene to change.</param>
+    /// <param name="name">Its name on the panel.</param>
+    /// <param name="hotkey">Its hotkey, or "".</param>
+    /// <param name="parts">What it shows from now on; null when that stays.</param>
+    /// <param name="picture">Another picture, for a picture scene.</param>
+    internal async Task ChangeSceneAsync(SceneDefinition scene, string name, string hotkey, IReadOnlyList<ScenePart>? parts, string? picture)
+    {
+        // First what can fail, so that nothing is half changed.
+        _studio.SetSceneHotkey(scene.Key, hotkey);
+        if (parts is not null || picture is not null) await _studio.ChangeSceneAsync(scene.Key, parts ?? [], picture);
+        _studio.RenameScene(scene.Key, name);
+        ErrorText = null;
+        PanelChanged();
+        Log($"{scene.DisplayName} is changed.", LogLevel.Success);
+    }
+
+    internal void EditTile(string key)
+    {
+        if (_studio.Config.FindScene(key) is { } scene) AddSceneRequested?.Invoke(scene);
+    }
+
+    internal bool CanMoveTile(string key, int by) => PlaceOf(key) is >= 0 and var at && at + by >= 0 && at + by < Tiles.OfType<PanelTileViewModel>().Count();
+
+    internal void MoveTile(string key, int by)
+    {
+        if (!CanMoveTile(key, by)) return;
+        Tiles.Move(PlaceOf(key), PlaceOf(key) + by);
+        KeepOrder();
+    }
+
+    /// <summary>While a tile is dragged, the others make room; it is saved when the mouse lets go (<see cref="KeepOrder"/>).</summary>
+    internal void DragTile(string key, string over)
+    {
+        var (from, to) = (PlaceOf(key), PlaceOf(over));
+        if (from >= 0 && to >= 0 && from != to) Tiles.Move(from, to);
+    }
+
+    /// <summary>The tiles stay in the order they are in on the panel now.</summary>
+    internal void KeepOrder()
+    {
+        _studio.SetTileOrder([.. Tiles.OfType<PanelTileViewModel>().Select(t => t.Key)]);
+        PanelChanged();
+    }
+
+    /// <summary>The drag was given up: the order is the one before.</summary>
+    internal void ForgetOrder() => BuildSceneTiles();
+
+    private int PlaceOf(string key)
+    {
+        for (var i = 0; i < Tiles.Count; i++)
+            if (Tiles[i] is PanelTileViewModel tile && tile.Key == key) return i;
+        return -1;
+    }
+
+    internal async Task RemoveTileAsync(string key)
+    {
+        ForgetRemoved();
+        _removed = await _studio.RemoveTileAsync(key);
+        if (_removed is null) return;
+        _undoTimer.Start();
+        PanelChanged();
+        OnPropertyChanged(nameof(RemovedText));
+        Log(RemovedText!);
+    }
+
+    private async Task UndoRemoveAsync()
+    {
+        if (_removed is not { } removed) return;
+        ForgetRemoved();
+        await _studio.RestoreTileAsync(removed);
+        PanelChanged();
+        Log($"{removed.Name} is back on the panel.", LogLevel.Success);
+    }
+
+    private void ForgetRemoved()
+    {
+        _undoTimer.Stop();
+        if (_removed is null) return;
+        _removed = null;
+        OnPropertyChanged(nameof(RemovedText));
+    }
+
+    internal async Task BringBackEarlierAsync()
+    {
+        ForgetRemoved();
+        await _studio.BringBackEarlierAsync();
+        PanelChanged();
+        Log("The scenes from before are back on the panel.", LogLevel.Success);
+    }
+
+    /// <summary>Another scene, name, order or hotkey: the tiles and the hotkeys follow.</summary>
+    private void PanelChanged()
+    {
+        BuildSceneTiles();
+        RegisterHotkeys();
+        CommandManager.InvalidateRequerySuggested();
+    }
 
     private async Task SwitchSceneAsync(string key)
     {

@@ -60,7 +60,7 @@ public sealed class SceneThumbnails(StudioController studio)
     {
         var text = new StringBuilder(FormattableString.Invariant($"{config.Canvas.Width}x{config.Canvas.Height}:{config.CameraShape}"));
         foreach (var (source, item, box) in Items(config, scene))
-            text.Append(FormattableString.Invariant($"|{source.Id}:{box.X},{box.Y},{box.W},{box.H}:{item.CameraCorner}:{source.Color}:{_pictures.GetValueOrDefault(source.Id)?.Version ?? 0}"));
+            text.Append(FormattableString.Invariant($"|{source.Id}:{box.X},{box.Y},{box.W},{box.H}:{item.CameraCorner}:{source.Color}:{source.PictureFile}:{_pictures.GetValueOrDefault(source.Id)?.Version ?? 0}"));
         return text.ToString();
     }
 
@@ -90,9 +90,11 @@ public sealed class SceneThumbnails(StudioController studio)
                         break;
                     case SourceKind.Window when picture is not null:
                         open = true;
-                        var scale = Math.Min(place.Width / picture.PixelWidth, place.Height / picture.PixelHeight);
-                        var size = new Size(picture.PixelWidth * scale, picture.PixelHeight * scale);
-                        draw.DrawImage(picture, new Rect(new Point(place.X + (place.Width - size.Width) / 2, place.Y + (place.Height - size.Height) / 2), size));
+                        DrawWhole(draw, place, picture);
+                        break;
+                    case SourceKind.Picture when PictureFiles.Of(source.PictureFile) is { } file:
+                        open = true;
+                        DrawWhole(draw, place, file);
                         break;
                     case SourceKind.Camera:
                         open |= !item.CameraCorner && picture is not null;
@@ -103,6 +105,13 @@ public sealed class SceneThumbnails(StudioController studio)
         }
         if (!open) return null;
         return new DrawingImage(group);
+    }
+
+    private static void DrawWhole(DrawingContext draw, Rect place, BitmapSource picture)
+    {
+        var scale = Math.Min(place.Width / picture.PixelWidth, place.Height / picture.PixelHeight);
+        var size = new Size(picture.PixelWidth * scale, picture.PixelHeight * scale);
+        draw.DrawImage(picture, new Rect(new Point(place.X + (place.Width - size.Width) / 2, place.Y + (place.Height - size.Height) / 2), size));
     }
 
     /// <summary>The camera runs only while viewers see it; elsewhere its place is marked.</summary>

@@ -2,9 +2,10 @@
 
 A control panel for presenting, teaching and streaming live, in Google Meet or any other call that can share a window. Viewers see one
 1920×1080 picture, the **audience view**, and nothing else: never your desktop, notifications, other browser tabs or
-private windows. You choose what is in it with one click or a hotkey: slides, code, a database, a browser, any other
-single window, a whiteboard or a break with a countdown.
+private windows. You choose what is in it with one click or a hotkey: any program, slides, two windows side by side, a
+clean browser, your camera, a picture, a whiteboard or a break with a countdown.
 
+- **A panel you fill yourself**: it starts empty, and holds only what you add to it.
 - **Sessions with a plan**: parts with their minutes, the picture that belongs to each, and notes only you see.
 - **Cards over the picture**: a timer, a message, a link with its QR code, a name picked at random.
 - **A pen for every window**, zoom, spotlight, pressed keys, and a whiteboard with pages.
@@ -19,8 +20,8 @@ Until version 2.0 the program was called Teaching Studio.
 ```
  PowerPoint ─┐
  Editor ─────┤  window capture   ┌────────── ShowBright ───────────┐   Audience view       ┌─── Meet ──────┐
- Database ───┼─────────────────► │ scenes, pen, cards, whiteboard, │ ─────────────────────► │ Present now,  │
- Demo browser┤  (per window)     │ camera corner, hotkeys          │   exactly 1920×1080    │ A window      │
+ Any program ┼─────────────────► │ scenes, pen, cards, whiteboard, │ ─────────────────────► │ Present now,  │
+ Browser ────┤  (per window)     │ camera corner, hotkeys          │   exactly 1920×1080    │ A window      │
  Camera ─────┘                   └─────────────────────────────────┘                        └───────────────┘
 ```
 
@@ -128,7 +129,7 @@ Windows DPAPI (`%APPDATA%\ShowBright\obs-websocket.secret`); only your Windows a
 - **Backs up** OBS's configuration to `%APPDATA%\obs-studio-backups\<date>-before-teaching-studio-setup`.
 - **Creates the "ShowBright" profile.** It sets a 1920×1080 base (canvas) and output resolution,
   30 FPS, the Lanczos downscale filter, NV12, Rec.709 and partial range (standard-quality SDR).
-- **Creates the "ShowBright" scene collection** with the six scenes, a background and the
+- **Creates the "ShowBright" scene collection** with your scenes, a background and the
   capture sources. It locks every item so it can't be dragged by accident.
 - **Leaves your existing profiles and scene collections untouched.** Switch back any time from OBS's
   **Profile** and **Scene Collection** menus.
@@ -151,32 +152,24 @@ and any black bars automatically, so viewers see only the slide.
 A full-screen slide show (**Presented by a speaker**) also works. The panel follows either kind, and
 never the editing window.
 
-### 4. Choose the windows
+### 4. Fill the panel
 
-Open the **Sources** tab of the panel and click **Manage**. Each window source has rules that follow an application, not one
-window handle, so restarting the app does not break the scene:
+Click **Add a scene** and choose what you want to show; [Scenes](#scenes) describes every kind. That is all for most people.
 
-| Source | Follows by default |
+The **Sources** tab, **Manage**, is for details: rename a source, crop it, show or hide the mouse in it, move or resize it in
+one scene, or let it follow another window. The windows there follow a program, not one moment of it, so restarting the
+program does not break a scene:
+
+| Source | Which window |
 |---|---|
-| Slides (PowerPoint) | The PowerPoint **Slide Show** window, full-screen or windowed. Never the editor. |
-| Code Editor | Rider, VS Code, VSCodium or Visual Studio: the most recently used one. |
-| Database Tool | SQL Server Management Studio or Azure Data Studio. |
-| Demo Browser | Only the browser started with **Launch** next to *Demo Browser* in the Sources list. It uses its own clean profile, so your personal browser and the Meet tab can never appear. |
-| Full Screen App | Nothing until you pick a window (Sources → choose a window, then **Follow this window**). |
-| Shared Window | Exactly the window chosen with [Free share](#free-share-any-one-window), until it closes. |
-| Split Screen, left window and right window | Exactly the window chosen for that half of [Split Screen](#split-screen-choose-both-halves), until it closes. |
+| A window you chose for a scene | Exactly that window while it is open. When it closes, no other open window takes its place; the next one you open in that program does. After a restart of ShowBright it looks for the title the window had. |
+| Slides | The PowerPoint **Slide Show** window, full-screen or windowed. Never the editor. |
+| Clean browser | Only the browser that ShowBright started. It uses its own empty profile, so your personal browser and the Meet tab can never appear. |
+| Shared window | Exactly the window chosen with [Free share](#free-share-any-one-window), until it closes. |
 | Camera | The camera chosen in **Sources → Camera → Device**. If it isn't connected when the camera is switched on, the first connected camera is used and the Camera row says so. |
 
-To point a source at a specific window: select the source, pick the window under **Window to follow**,
-and click **Follow this window**. Tick **Only while it has this exact title** to lock it to one
-document or project.
-
-The window list never offers OBS, ShowBright, the desktop, the taskbar or Google Meet. That rules
-out recursive capture. Apps from the Microsoft Store and Windows' own apps (Calculator, Photos…) are in it since version 1.4.
-
-The **Add a window** tab creates extra sources, such as a terminal or Postman, and places them in
-the scenes you choose. On the **Sources** tab you can rename, enable or disable, crop, move or resize
-each source per scene, and remove it (after a confirmation).
+The lists of windows never offer OBS, ShowBright, the desktop, the taskbar or a video call. That rules
+out recursive capture.
 
 ---
 
@@ -184,10 +177,10 @@ each source per scene, and remove it (after a confirmation).
 
 1. **Start ShowBright.** With the OBS engine, start OBS first; the panel connects by itself and
    reconnects if OBS restarts.
-2. **Start the slide show** (windowed) and open your editor, database tool and, if needed, the demo browser
-   (**Launch** next to *Demo Browser* in the Sources tab; the button is there while the browser is closed).
-3. **Click Fit** next to *Slides* and *Code Editor* in the Sources tab. The windows resize so they are
-   captured pixel for pixel.
+2. **Open what you want to show**: the slide show (windowed), your programs. The clean browser starts by itself when you
+   click its tile.
+3. **Click Fit** next to a window in the Sources tab if its text should be as sharp as possible. The window gets the size
+   at which it is captured pixel for pixel.
 4. **Click Open audience view.** Its window opens, exactly 1920×1080, in the top-right corner of the chosen screen
    (with the OBS engine: OBS's windowed projector). Other windows may cover it. Minimizing it puts it behind your
    other windows and it stays live in Meet (with the OBS engine, **do not minimize** the projector).
@@ -235,34 +228,57 @@ ShowBright sends the stream itself. No other program is needed.
 
 ## Scenes
 
-For any other program, use [Free share](#free-share-any-one-window). The whiteboard and the break are among the
-[tools](#tools). Every tile shows a small live picture of its scene.
+The right side of the panel holds what you can show. It is empty at first: you decide what is there.
 
-| # | Scene | Hotkey | Layout on the 1920×1080 canvas |
-|---|---|---|---|
-| 1 | Presentation | Ctrl+Alt+F1 | Slide edge-to-edge, aspect preserved, slide area only. |
-| 2 | Live Coding | Ctrl+Alt+F2 | Editor full frame. |
-| 3 | Database | Ctrl+Alt+F3 | SSMS / Azure Data Studio full frame. |
-| 4 | Browser Demo | Ctrl+Alt+F4 | The demo browser only (Swagger, your web app…). |
-| 5 | Split Screen | Ctrl+Alt+F5 | Two halves of 960×1080: slides left and code right, or [any two you choose](#split-screen-choose-both-halves). |
-| 6 | Full Screen Demo | Ctrl+Alt+F7 | Any one application you pick. |
+1. Click **Add a scene**.
+2. Choose a kind. PowerPoint slides, the clean browser, the camera, the whiteboard, the break and Free share are on the panel
+   at once. For a program, click its window in the list; for two side by side, click one for each half; for a picture, choose
+   the file.
+3. Give it a name if you like, and click **Add to the panel**.
 
-Ctrl+Alt+F6 is the [break screen](#break). Until version 1.2.3 it belonged to a separate Presentation + Camera scene; now Presentation
-shows your camera with its own switch, like every other scene. Updating removes that scene from your studio and
-keeps a copy of the old settings (`studio.json.v8.bak`). With the OBS engine the old scene stays in OBS, unused;
-delete it there if you like.
+Adding something never changes what viewers see. They see it when you click its tile or press its hotkey.
+
+| Kind | What viewers see | How many |
+|---|---|---|
+| A program | One window you choose, alone, also while other windows cover it. | As many as you like, also several windows of one program. |
+| PowerPoint slides | Only the running slide show. Your notes stay with you. | One |
+| Two side by side | Two halves of 960×1080: windows, slides, the clean browser or the camera. | As many as you like |
+| Clean browser | A browser without your tabs, history and sign-ins. It starts when you show it. | One |
+| Camera | You, over the whole picture. | One |
+| Picture | A picture from a file, whole and centred: a title, a schedule, a logo. ShowBright keeps a copy, so the file may move. | As many as you like |
+| Whiteboard | An empty [board](#whiteboard) to write and draw on. | One |
+| Break | A [countdown](#break) until you are back. | One |
+| Free share | Another window each time: a click opens the [list](#free-share-any-one-window). | One |
+
+**Change the panel** at any time. Point at a tile and click **…**, or right-click it:
+
+- **Change…**: another window or picture, another name, another hotkey. The camera corner of the scene stays as it was.
+- **Move back** and **Move forward**, or drag the tile with the mouse to another place. The compact bar has the same order.
+- **Remove from the panel**. **Undo** puts it back for twenty seconds, with its hotkey and everything else. The program or
+  file itself is not touched.
+
+New scenes get the free ones of Ctrl+Alt+F1 to F5 and F7 as their hotkeys.
+
+If the window of a scene is closed when you click the tile, ShowBright asks which window to show instead of giving viewers an
+empty picture. When ShowBright starts, the scene that was live last is live again; if it is gone, viewers see an empty picture
+until you choose one.
+
+**Updating from version 2.4 or earlier.** Presentation, Live Coding, Database, Browser Demo, Split Screen, Full Screen
+Demo and Free share are no longer on the panel by themselves. **Bring back the scenes from before**, on the empty panel and in the
+*Add a scene* window, puts them back as they were. Scenes you renamed, chose a window for, or use in a session stay where they
+are. A copy of the old settings is kept (`studio.json.v15.bak`). With the OBS engine all scenes stay, because OBS has them.
 
 Every scene has a dark background behind it, so an area a window doesn't fill is never transparent or
 garbage. Sources keep their aspect ratio inside their box (OBS "scale to inner bounds") and are never
 stretched. If an application is closed, its area simply shows the background. OBS never falls back to a
-different application's window. The Sources tab says what is missing.
+different application's window. The Sources tab says what is missing. Every tile shows a small picture of its scene.
 
 ### Camera in any scene
 
 Every scene has its own camera switch at the top right of its tile. Turned on, the scene
 shows your camera in a corner, above the window and the ink.
-Each scene remembers its own switch, so you can, for example, keep the camera on in Browser Demo and
-Database and off in Live Coding.
+Each scene remembers its own switch, so you can, for example, keep the camera on over the slides and
+off over your editor. A scene that already shows the camera, large or in one half, has no switch.
 
 - Click the switch on a tile, or press **Ctrl+Alt+F8** to switch the camera of the scene that is live.
 - The camera only runs while a live scene shows it, and is released otherwise (see [Camera conflicts](#camera-and-other-notes)).
@@ -306,11 +322,12 @@ Good to know:
 - It has no hotkey by default. Give it one in **Settings**, *Hotkeys* (*Free share*); it opens the list.
 - With the OBS engine, click **Set up studio** once after updating: it adds the *FREE SHARE* scene to OBS.
 
-### Split Screen: choose both halves
+### Split Screen of earlier versions
 
-Clicking the **Split Screen** tile opens a choice with two lists, **Left half** and **Right half**:
+A new scene of the kind *Two side by side* keeps its two halves. The **Split Screen** scene of version 2.4 and earlier, if you
+brought it back, asks for them each time: a click on its tile a choice with two lists, **Left half** and **Right half**:
 
-- **Studio sources** follow their program as everywhere else: the slide show, the code editor, the demo browser…
+- **Studio sources** follow their program as everywhere else: the slide show, the code editor, the clean browser…
 - **Open windows** are every window you could share with Free share, with a small picture, such as a second
   VSCodium window. Viewers see exactly that window, never another one of the same program, and nothing in that half
   once it closes.
@@ -331,7 +348,7 @@ the halves. The same window can't be on both halves. Viewers keep the scene befo
 
 | | |
 |---|---|
-| Ctrl+Alt+F1 to F5, and F7 | The six scenes |
+| Ctrl+Alt+F1 to F5, and F7 | Your scenes, in the order you added them |
 | Ctrl+Alt+F6 | Break |
 | Ctrl+Alt+F8 | Camera of the live scene |
 | Ctrl+Alt+F9 | Pen |
@@ -352,12 +369,12 @@ PowerPoint would no longer start the slide show with F5, and Rider/Visual Studio
 with F5. **F2** (rename) and **F1** (help) would also break everywhere.
 
 Hotkeys work from any application, including during a full-screen slide show. Change them in
-**Settings**, *Hotkeys*: click a box and press the combination. Settings warns you when a
+**Settings**, *Hotkeys*, or for one scene with **…**, **Change…** on its tile: click a box and press the combination. Settings warns you when a
 choice would steal a key from other apps, and the tiles show a warning if another program already owns
 a combination.
 
 Stream Deck or AutoHotkey users can call the command line instead, for example
-`ShowBright.Cli scene coding`.
+`ShowBright.Cli scene "My slides"` (OBS engine only).
 
 ---
 
@@ -371,7 +388,7 @@ Text stays crisp when OBS doesn't have to scale it. ShowBright sets this up in f
   for full-frame scenes. For the slide show, it sets the window size that makes the slide itself
   1920×1080. Each source row says *Sharp, 1:1*, or how much it is enlarged or shrunk.
 - **Pixel-perfect scene switching** (Settings, off by default). It resizes windows to the box of the
-  scene you switch to. Use it when you change often between Live Coding (code 1920×1080) and Split
+  scene you switch to. Use it when you change often between one program (1920×1080) and Split
   Screen (code 960×1080).
 - **The projector is exactly 1920×1080 client pixels**, so Meet receives the canvas 1:1. If the window
   was resized, click **Open audience view** again: it brings the open window back to that size.
@@ -429,7 +446,7 @@ The words around them (*Time left*, *Your turn*) and those of the break and the 
 ## The panel
 
 - **Search** (Ctrl+K): type what you want to do, for example *break* or *zoom 3*, and press Enter.
-- **Compact bar** (Ctrl+Alt+Shift+F8): a narrow bar that stays in front of your slides, with the picture, all scenes and the
+- **Compact bar** (Ctrl+Alt+Shift+F8): a narrow bar that stays in front of your slides, with the picture, your scenes in the order of the panel, and the
   most used tools. For presenting on one screen. It never takes the keyboard from PowerPoint, and viewers cannot see it.
 - **Snapshot** (Ctrl+Alt+Shift+F10): saves the viewers' picture as a PNG file and copies it.
 - **Colours**: dark, light, or the same as Windows (**Settings**, *General*).
@@ -518,7 +535,7 @@ overwritten.
 ## Drawing
 
 ShowBright has its own pen; no separate drawing app is needed. Its buttons are under the
-large picture. Draw on top of the slide show, the editor, SSMS or the demo browser, and viewers see the ink
+large picture. Draw on top of the slide show, the editor, another program or the browser, and viewers see the ink
 on the same spot of the slide or code.
 
 | Control | What it does |
@@ -580,14 +597,12 @@ The pen draws on a transparent window that covers the whole monitor, called
 *ShowBright Ink*. ShowBright captures it as the **Annotations** source in OBS, keeping its
 transparency, and layers it directly above every large window in every scene:
 
-- Presentation: over the slides.
-- Live Coding: over the editor.
-- Database, Browser Demo, Full Screen Demo and Free share: over that window.
-- Split Screen: separately over each half.
+- One window: over that window.
+- Two side by side: separately over each half.
 
 In each scene the layer is cropped to exactly the on-screen rectangle that the window below shows. It is
 then scaled and positioned like that window, so a circle drawn around a line of code circles the same line
-for viewers, even when the editor is shown at half size in Split Screen.
+for viewers, even when the editor is shown at half size beside another window.
 
 The panel re-measures the windows every two seconds. Moving or resizing the slide show or editor is
 fine, and the ink layer follows.
@@ -599,8 +614,8 @@ What to keep in mind:
 - **The drawing tools are never shown.** They are part of the control panel, which is hidden from every
   capture.
 - **Overlapping windows share ink.** Ink drawn where two captured windows overlap on screen (for
-  example the editor partly covering the slide show) appears on both. In Split Screen, keep the slide
-  show and the editor side by side.
+  example the editor partly covering the slide show) appears on both. When you show two
+  windows side by side, keep them apart on your screen too.
 - **The ink stays where you drew it on screen.** If you scroll the editor or move a window, clear the
   ink (Clear, or Ctrl+Alt+F10).
 - **PowerPoint's own pen** (**Ctrl+P**, and **E** to erase) also works. Its ink is part of the
@@ -617,7 +632,7 @@ What to keep in mind:
 |---|---|
 | Desktop, taskbar or other apps visible | Meet receives only the audience view (or OBS's output window). Windows are captured one by one, never a display; there is no desktop or display capture anywhere. |
 | Notifications and toasts | They are drawn on the desktop, not inside the captured windows or the output window. |
-| Personal browser tabs | The Browser Demo scene follows only the dedicated demo browser (its own profile folder). It never falls back to another window and ignores Meet tabs. |
+| Personal browser tabs | The clean browser has a profile folder of its own, and its scene follows only that one. It never falls back to another window and ignores Meet tabs. |
 | OBS panels or the control panel | OBS and ShowBright are excluded from window pickers. The control panel also hides itself from all screen capture (Settings, *General*); the audience view is the only ShowBright window Meet can share. |
 | Drawing layer | Only the ink lying over a window that is on air is shown, never the rest of the screen. The built-in engine draws exactly that part into the audience view; with OBS, the layer is parked off-canvas where no window is captured. The drawing tools belong to the control panel and are never captured. |
 | Pressed keys | Off until you switch **Keys** on. Plain typing is dropped before anything sees it; only combinations and F-keys pressed in a window viewers see are shown. Nothing is stored or sent. |
@@ -726,11 +741,11 @@ leaves everything you had as it was; `studio.json.v14.bak` for version 2.1, whic
 status                 Connection, video settings, scenes and source status
 setup                  Create/repair the ShowBright profile and scene collection (backs up first)
 sync [--watch]         Bind window sources to their current windows and apply crops
-scene <key|name>       Switch scene: presentation, coding, database, browser, split, fullscreen
+scene <key|name>       Show a scene of the panel, by its name
 layout coding "<name>" Live Coding layout: "Code only", or "Code + slides" (adds a small slide, top right)
 fit <source> [scene]   Resize a source window for 1:1 capture (slides, code, database, browser, app)
 projector [snap]       Open the 1920x1080 audience view (or re-size the open one)
-browser                Start the dedicated demo browser (clean profile)
+browser                Start the clean browser (its own empty profile)
 camera ["<name>"]      List cameras (* = in use), or switch to the one whose name contains <name>
 scene-camera [<scene|live> on|off|toggle]
                        Camera corner per scene: list the switches, or turn one on or off
@@ -755,10 +770,11 @@ document it) and `--data <folder>` (it keeps its settings there and leaves your 
 | Earlier versions | `%LOCALAPPDATA%\Programs\ShowBright.backup-<version>-<date>` (made by Setup before each update) |
 | Settings, sources, layouts | `%APPDATA%\ShowBright\studio.json` |
 | Log of the last two weeks | `%APPDATA%\ShowBright\logs` |
+| Pictures you added as scenes | `%APPDATA%\ShowBright\pictures` |
 | Recordings, snapshots, summaries | `Videos\ShowBright`, or the folder chosen in Settings |
 | Encrypted password (optional) | `%APPDATA%\ShowBright\obs-websocket.secret` |
 | Encrypted stream keys | `%APPDATA%\ShowBright\stream-twitch.secret`, `stream-youtube.secret` |
-| Demo browser profile | `%LOCALAPPDATA%\TeachingStudio\DemoBrowserProfile` |
+| Profile of the clean browser | `%LOCALAPPDATA%\TeachingStudio\DemoBrowserProfile` |
 | OBS backups | `%APPDATA%\obs-studio-backups\` |
 | Build output | `%LOCALAPPDATA%\TeachingStudio\build` (kept out of OneDrive) |
 

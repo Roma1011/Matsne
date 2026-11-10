@@ -36,6 +36,7 @@ public partial class MainWindow : Window
             vm.OpenSetupGuideRequested += () => ShowSetupGuide(vm);
             vm.Share.ChooseRequested += () => ShowSharePicker(vm);
             vm.SplitChooseRequested += () => ShowSplitPicker(vm);
+            vm.Tiles.CollectionChanged += (_, _) => FitTiles();
             vm.Lesson.EditRequested += () => ShowLessons(vm);
             vm.ReadyCheckRequested += () => ShowReadyCheck(vm);
             vm.Live.OpenRequested += () => ShowGoLive(vm);
@@ -45,7 +46,7 @@ public partial class MainWindow : Window
         // The small pictures are drawn only while somebody can see them.
         StateChanged += (_, _) => TellVisible();
         IsVisibleChanged += (_, _) => TellVisible();
-        SizeChanged += (_, _) => FitSmallPictures();
+        SizeChanged += (_, _) => FitTiles();
     }
 
     private void TellVisible()
@@ -53,9 +54,65 @@ public partial class MainWindow : Window
         if (DataContext is MainViewModel vm) vm.PanelVisible = IsVisible && WindowState != WindowState.Minimized;
     }
 
-    /// <summary>In a low window the nine small pictures give up height, so that the tabs below them stay usable.</summary>
-    private void FitSmallPictures() =>
-        Resources["SmallPictureHeight"] = ActualHeight switch { < 780 => 44.0, < 860 => 62.0, _ => 200.0 };
+    /// <summary>
+    /// In a low window the small pictures of three rows give up height, so that the tabs below them stay usable. More
+    /// tiles than that are scrolled.
+    /// </summary>
+    private void FitTiles()
+    {
+        var rows = (TileList.Items.Count + 2) / 3;
+        Resources["SmallPictureHeight"] = ActualHeight switch { < 780 when rows > 2 => 44.0, < 780 when rows == 2 => 62.0, < 860 when rows > 2 => 62.0, _ => 200.0 };
+        TilesArea.MaxHeight = Math.Max(230, ActualHeight * 0.5);
+    }
+
+    // ------------------------------------------------------------------ tiles: menu and order
+
+    private Point _tilePressed;
+    private PanelTileViewModel? _pressedTile;
+    /// <summary>A click with a shaking hand is still a click.</summary>
+    private const double DragDistance = 10;
+
+    private static PanelTileViewModel? TileOf(object sender) => (sender as FrameworkElement)?.DataContext as PanelTileViewModel;
+
+    private void OnTileDown(object sender, MouseButtonEventArgs e) => (_pressedTile, _tilePressed) = (TileOf(sender), e.GetPosition(this));
+
+    /// <summary>A tile that is pulled with the mouse takes the place of the one it is held over.</summary>
+    private void OnTileMove(object sender, MouseEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed || _pressedTile is not { } tile || !ReferenceEquals(TileOf(sender), tile)) return;
+        if ((e.GetPosition(this) - _tilePressed).Length < DragDistance || DataContext is not MainViewModel vm) return;
+        _pressedTile = null;
+        e.Handled = true;
+        if (DragDrop.DoDragDrop((DependencyObject)sender, new DataObject(typeof(PanelTileViewModel), tile), DragDropEffects.Move) == DragDropEffects.Move) vm.KeepOrder();
+        else vm.ForgetOrder();
+    }
+
+    private void OnTileDragOver(object sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        if (e.Data.GetData(typeof(PanelTileViewModel)) is not PanelTileViewModel tile || TileOf(sender) is not { } over || DataContext is not MainViewModel vm)
+        {
+            e.Effects = DragDropEffects.None;
+            return;
+        }
+        e.Effects = DragDropEffects.Move;
+        if (!ReferenceEquals(tile, over)) vm.DragTile(tile.Key, over.Key);
+    }
+
+    private void OnTileDrop(object sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        e.Effects = e.Data.GetDataPresent(typeof(PanelTileViewModel)) ? DragDropEffects.Move : DragDropEffects.None;
+    }
+
+    private void OnTileMenuOpening(object sender, ContextMenuEventArgs e) => _pressedTile = null;
+
+    private void OnTileMore(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Parent: Grid { ContextMenu: { } menu } tile }) return;
+        menu.PlacementTarget = tile;
+        menu.IsOpen = true;
+    }
 
     private void OnBodySizeChanged(object sender, SizeChangedEventArgs e) => ShareWidth();
     private void OnCornerCardShown(object sender, DependencyPropertyChangedEventArgs e) => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, ShareWidth);

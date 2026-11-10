@@ -15,6 +15,9 @@ internal sealed class PaletteItems(MainViewModel main)
 
         foreach (var tile in main.Scenes)
             items.Add(new PaletteItem(tile.DisplayName, "Show", tile.Icon, tile.SwitchCommand, tile.Key, tile.Hotkey, "scene live " + tile.Description));
+        Add("Add a scene", "Panel", "\uE710", main.AddSceneCommand, "", "new tile card window program picture camera slides");
+        foreach (var tile in main.Scenes)
+            items.Add(new PaletteItem($"Change {tile.DisplayName}", "Panel", "\uE70F", new RelayCommand(() => main.EditTile(tile.Key)), null, "", "edit rename hotkey window"));
         items.Add(new PaletteItem("Free share: choose a window", "Show", main.Share.Tile.Icon, main.Share.ChooseCommand, null, main.Share.Tile.Hotkey, "share any app program"));
         if (!main.UsesObs)
         {
@@ -52,11 +55,11 @@ internal sealed class PaletteItems(MainViewModel main)
         Add("Sources", "Open", "\uE737", main.OpenSourcesCommand, "", "windows programs manage");
         Add("Setup guide", "Open", "\uE7BE", main.OpenSetupGuideCommand, "", "camera screen help start");
         Add("Open the recordings folder", "Open", "\uE8B7", main.Recording.OpenFolderCommand, "", "files videos snapshots");
-        Add("Start the demo browser", "Open", "\uE774", main.LaunchBrowserCommand, "", "edge chrome clean");
+        Add("Start the clean browser", "Open", "\uE774", main.LaunchBrowserCommand, "", "edge chrome demo");
         foreach (var (page, words) in new[]
                  {
                      ("General", "theme light dark language privacy"), ("Viewers' picture", "break texts language quality"), ("Hotkeys", "keys shortcuts"),
-                     ("Recording", "microphone folder chapters"), ("Demo browser", "edge chrome"), ("Engine", "obs websocket"), ("About", "version log problem report news"),
+                     ("Recording", "microphone folder chapters"), ("Clean browser", "edge chrome demo"), ("Engine", "obs websocket"), ("About", "version log problem report news"),
                  })
             items.Add(new PaletteItem($"Settings: {page}", "Open", "\uE713", main.OpenSettingsCommand, page, "", words));
 

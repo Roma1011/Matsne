@@ -208,6 +208,9 @@ public static class StreamTests
                 await recorder.StopAsync();
                 Check.Equal(null, recorder.Error);
                 Check.That(recorder.FramesWritten is > 80 and < 100, "pictures written: " + recorder.FramesWritten);
+                var (pictures, length) = Mp4Index(System.IO.File.ReadAllBytes(file));
+                Check.That(pictures == recorder.FramesWritten && length is > 2.7 and < 3.5,
+                    $"{recorder.FramesWritten} pictures were written and {recorder.FramesDropped} left out, but the file has {pictures} in {length:0.00} s");
             }
             var player = new MediaPlayer();
             var opened = new TaskCompletionSource<string?>();
@@ -216,7 +219,7 @@ public static class StreamTests
             player.Open(new Uri(file));
             Check.Equal(null, await opened.Task.WaitAsync(TimeSpan.FromSeconds(10)), "Windows' player");
             Check.Equal(1280, player.NaturalVideoWidth);
-            Check.That(player.NaturalDuration.TimeSpan.TotalSeconds is > 2.7 and < 3.5, "length: " + player.NaturalDuration);
+            // Not its length: the player sometimes says 2 seconds for a file that is complete, so that is read from the file above.
             player.Close();
         }
         finally
@@ -225,6 +228,19 @@ public static class StreamTests
             System.IO.Directory.Delete(System.IO.Path.GetDirectoryName(file)!, recursive: true);
         }
     });
+
+    /// <summary>What the index of an MP4 file says: the pictures of its first track, and its length in seconds.</summary>
+    private static (uint Pictures, double Seconds) Mp4Index(byte[] file)
+    {
+        uint Number(int at) => System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(file.AsSpan(at));
+        var header = file.AsSpan().IndexOf("mvhd"u8) + 4;
+        var sizes = file.AsSpan().IndexOf("stsz"u8) + 4;
+        Check.That(header > 4 && sizes > 4, "the file has no index");
+        var length = file[header] == 0
+            ? Number(header + 16) / (double)Number(header + 12)
+            : (Number(header + 24) * 4294967296.0 + Number(header + 28)) / Number(header + 20);
+        return (Number(sizes + 8), length);
+    }
 
     [Test]
     public static void ALostConnectionComesBackByItself() => WithWindow(async window =>

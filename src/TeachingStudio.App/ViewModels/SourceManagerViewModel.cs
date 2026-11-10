@@ -52,6 +52,7 @@ public sealed class SourceManagerViewModel : ObservableObject
     public ObservableCollection<SourceEditorViewModel> Sources { get; } = [];
     public ObservableCollection<WindowCandidateViewModel> Windows { get; } = [];
     public ObservableCollection<SceneChoiceViewModel> SceneChoices { get; } = [];
+    public bool HasNoScenes => SceneChoices.Count == 0;
     public IReadOnlyList<FallbackOption> FallbackOptions { get; } =
     [
         new(WindowFallback.ExactTitleOnly, "Show nothing"),
@@ -76,7 +77,7 @@ public sealed class SourceManagerViewModel : ObservableObject
             if (!Set(ref _selectedWindow, value)) return;
             WindowHint = value is null ? null
                 : BrowserExecutables.Contains(value.Window.ExeName)
-                    ? "Browser windows show their tab strip and address bar. Prefer the Demo Browser (own clean profile, launched from the main window) so personal tabs can never appear."
+                    ? "Browser windows show their tab strip and address bar. The clean browser has a profile of its own, so your tabs can never appear there."
                     : value.Window.IsMinimized ? "This window is minimized. Restore it before you start: minimized windows cannot be shown." : null;
             if (value is not null && string.IsNullOrWhiteSpace(NewName))
                 NewName = SuggestName(value.Window);
@@ -105,15 +106,18 @@ public sealed class SourceManagerViewModel : ObservableObject
     {
         selectId ??= Selected?.Id;
         Sources.Clear();
-        foreach (var source in _studio.Config.Sources)
+        // Ready-made ones that no scene shows are only there to be used later.
+        var used = _studio.Config.UsedSources().ToHashSet();
+        foreach (var source in _studio.Config.Sources.Where(s => used.Contains(s) || !StudioDefaults.IsReadyMade(s.Id)))
             Sources.Add(new SourceEditorViewModel(source, _studio.Config, SetEnabledAsync, SetMirrorAsync, SetCameraAsync, SetBlurAsync));
         Selected = Sources.FirstOrDefault(s => s.Id == selectId) ?? Sources.FirstOrDefault(s => s.CanChooseWindow) ?? Sources.FirstOrDefault();
         _ = LoadCameraDevicesAsync();
 
         SceneChoices.Clear();
         // Free share shows one window and nothing else, so no source can be added to it.
-        foreach (var scene in _studio.Config.Scenes.Where(s => s.Key != StudioDefaults.ShareScene))
+        foreach (var scene in _studio.Config.PanelScenes())
             SceneChoices.Add(new SceneChoiceViewModel(scene.Key, scene.DisplayName) { IsChecked = scene.Key == "fullscreen" });
+        OnPropertyChanged(nameof(HasNoScenes));
     }
 
     private void RefreshWindows()
@@ -301,7 +305,7 @@ public sealed class SourceManagerViewModel : ObservableObject
     private async Task RemoveAsync()
     {
         if (Selected is null) return;
-        var builtIn = StudioDefaults.Create().Sources.Any(s => s.Id == Selected.Id);
+        var builtIn = StudioDefaults.IsReadyMade(Selected.Id);
         var fromObs = _studio.UsesObs ? " from OBS" : "";
         var question = builtIn
             ? $"Remove “{Selected.Name}”{fromObs}?\n\nIt is a built-in source, so its place in the scenes is kept and it forgets its window. " +

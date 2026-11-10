@@ -43,6 +43,24 @@ public readonly record struct HotkeyGesture(ModifierKeys Modifiers, Key Key)
         return new HotkeyGesture(modifiers, key);
     }
 
+    /// <summary>
+    /// What was pressed in a box for a hotkey: the keys as text, "" for the ones that empty it, and null while the
+    /// combination is not complete. Tab keeps moving to the next box; everything else stays with the box.
+    /// </summary>
+    public static string? Typed(KeyEventArgs e)
+    {
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (key == Key.Tab) return null;
+        e.Handled = true;
+        return key switch
+        {
+            Key.Back or Key.Delete or Key.Escape => "",
+            Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift
+                or Key.LWin or Key.RWin or Key.ImeProcessed or Key.DeadCharProcessed => null,
+            _ => new HotkeyGesture(Keyboard.Modifiers, key).ToString(),
+        };
+    }
+
     /// <summary>Plain F-keys collide with PowerPoint (F5 = start slide show) and editors (F5 = debug, F2 = rename).</summary>
     public bool CollidesWithAppShortcuts =>
         Modifiers is ModifierKeys.None or ModifierKeys.Shift && Key is >= Key.F1 and <= Key.F12;

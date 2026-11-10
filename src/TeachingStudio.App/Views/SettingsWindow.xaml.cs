@@ -44,20 +44,7 @@ public partial class SettingsWindow : Window
     private void OnHotkeyKeyDown(object sender, KeyEventArgs e)
     {
         if (sender is not TextBox { DataContext: HotkeyBindingViewModel binding }) return;
-        var key = e.Key == Key.System ? e.SystemKey : e.Key;
-        if (key == Key.Tab) return; // keep keyboard navigation
-        e.Handled = true;
-
-        if (key is Key.Back or Key.Delete or Key.Escape)
-        {
-            binding.Gesture = "";
-            return;
-        }
-        if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift
-            or Key.LWin or Key.RWin or Key.ImeProcessed or Key.DeadCharProcessed)
-            return;
-
-        binding.Gesture = new HotkeyGesture(Keyboard.Modifiers, key).ToString();
+        if (HotkeyGesture.Typed(e) is { } typed) binding.Gesture = typed;
     }
 
     private async void OnSave(object sender, RoutedEventArgs e)

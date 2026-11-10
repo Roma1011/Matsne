@@ -23,6 +23,28 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
+        <!-- The empty place after the last tile -->
+        <Style x:Key="AddTileButton" TargetType="Button" BasedOn="{StaticResource SceneTile}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid Background="Transparent">
+                            <Rectangle x:Name="Dashes" RadiusX="10" RadiusY="10" StrokeThickness="1" StrokeDashArray="5 4" Stroke="{DynamicResource LineStrongBrush}" Fill="Transparent" />
+                            <ContentPresenter Margin="8" VerticalAlignment="Center" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Dashes" Property="Fill" Value="{DynamicResource CardHoverBrush}" />
+                                <Setter TargetName="Dashes" Property="Stroke" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="TileName" TargetType="TextBlock">
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
@@ -335,12 +357,15 @@
 
                     <views:AspectBox Radius="10" AtTop="True">
                         <Grid x:Name="LargePicture" Background="{DynamicResource WellBrush}">
-                            <TextBlock Text="{Binding PreviewCaption}" Foreground="#9A97AE" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding PreviewCaption}" Foreground="#9A97AE" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" Panel.ZIndex="1" IsHitTestVisible="False">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
                                         <Setter Property="Visibility" Value="Collapsed" />
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Preview}" Value="{x:Null}">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsNothingLive}" Value="True">
                                                 <Setter Property="Visibility" Value="Visible" />
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -393,7 +418,18 @@
                                 </StackPanel>
                             </Button>
                         </StackPanel>
-                        <Ellipse Style="{StaticResource Dot}" Fill="{DynamicResource LiveBrush}" Margin="0,2,10,0" VerticalAlignment="Center" />
+                        <Ellipse Margin="0,2,10,0" VerticalAlignment="Center">
+                            <Ellipse.Style>
+                                <Style TargetType="Ellipse" BasedOn="{StaticResource Dot}">
+                                    <Setter Property="Fill" Value="{DynamicResource LiveBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsNothingLive}" Value="True">
+                                            <Setter Property="Fill" Value="{DynamicResource LineStrongBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Ellipse.Style>
+                        </Ellipse>
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="{Binding LiveName}" FontFamily="{StaticResource DisplayFont}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                             <TextBlock Text="{Binding LiveHint}" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip="{Binding LiveHint}" AutomationProperties.LiveSetting="Polite">
@@ -584,16 +620,64 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <StackPanel Margin="0,0,-8,0">
-                        <ItemsControl ItemsSource="{Binding Scenes}" Focusable="False">
+                    <!-- Nothing yet: the user decides what is here -->
+                    <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="12" Background="{DynamicResource CardBrush}" Padding="24,26" Margin="0,0,0,10"
+                            Visibility="{Binding HasNoTiles, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel HorizontalAlignment="Center" MaxWidth="380">
+                            <TextBlock Text="What do you want to show?" FontFamily="{StaticResource DisplayFont}" FontSize="19" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" />
+                            <TextBlock Style="{StaticResource Muted}" Margin="0,7,0,18" TextAlignment="Center"
+                                       Text="A program, slides, your camera, a picture. Everything you add gets a place here, and one click shows it to your viewers." />
+                            <Button Style="{StaticResource AccentToolButton}" Command="{Binding AddSceneCommand}" HorizontalAlignment="Center" Margin="0" Padding="20,9" AutomationProperties.Name="Add a scene">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" Foreground="{DynamicResource OnAccentBrush}" FontSize="13" />
+                                    <TextBlock Text="Add a scene" Margin="9,0,0,0" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource QuietButton}" Command="{Binding BringBackCommand}" HorizontalAlignment="Center" Margin="0,8,0,0" Foreground="{DynamicResource AccentTextBrush}"
+                                    Content="Bring back the scenes from before" Visibility="{Binding HasEarlierScenes, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
+                    </Border>
+
+                    <ScrollViewer x:Name="TilesArea" Margin="0,0,-8,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"
+                                  Visibility="{Binding HasNoTiles, Converter={StaticResource InverseBoolToVisibility}}">
+                        <ItemsControl x:Name="TileList" ItemsSource="{Binding Tiles}" Focusable="False">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <UniformGrid Columns="3" />
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
+                            <ItemsControl.Resources>
+                                <!-- A tile with its menu: the small button appears with the mouse or the keyboard, a right-click opens the same. -->
+                                <DataTemplate DataType="{x:Type vm:PanelTileViewModel}">
+                                    <Grid x:Name="Tile" Margin="0,0,8,8" Background="Transparent" AllowDrop="True" ContextMenuOpening="OnTileMenuOpening"
+                                          PreviewMouseLeftButtonDown="OnTileDown" PreviewMouseMove="OnTileMove" DragEnter="OnTileDragOver" DragOver="OnTileDragOver" Drop="OnTileDrop">
+                                        <Grid.ContextMenu>
+                                            <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                                <MenuItem Header="Change…" Command="{Binding EditCommand}" Visibility="{Binding CanEdit, Converter={StaticResource BoolToVisibility}}" />
+                                                <MenuItem Header="Move back" Command="{Binding EarlierCommand}" />
+                                                <MenuItem Header="Move forward" Command="{Binding LaterCommand}" />
+                                                <Separator />
+                                                <MenuItem Header="Remove from the panel" Command="{Binding RemoveCommand}" />
+                                            </ContextMenu>
+                                        </Grid.ContextMenu>
+                                        <ContentControl Content="{Binding Content}" Focusable="False" />
+                                        <Button x:Name="More" Style="{StaticResource TileSwitch}" HorizontalAlignment="Left" Margin="10,10,0,0" Opacity="0" Click="OnTileMore"
+                                                ToolTip="Change, move or remove" AutomationProperties.Name="{Binding MenuName}">
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE712;" FontSize="12" />
+                                        </Button>
+                                    </Grid>
+                                    <DataTemplate.Triggers>
+                                        <Trigger SourceName="Tile" Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="More" Property="Opacity" Value="1" />
+                                        </Trigger>
+                                        <Trigger SourceName="Tile" Property="IsKeyboardFocusWithin" Value="True">
+                                            <Setter TargetName="More" Property="Opacity" Value="1" />
+                                        </Trigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+
                                 <DataTemplate DataType="{x:Type vm:SceneTileViewModel}">
-                                    <Grid Margin="0,0,8,8">
+                                    <Grid>
                                         <Button Style="{StaticResource LiveTile}" Tag="{Binding IsLive}" Command="{Binding SwitchCommand}" CommandParameter="{Binding Key}"
                                                 ToolTip="{Binding Description}" AutomationProperties.Name="{Binding DisplayName}" AutomationProperties.HelpText="{Binding Hotkey}">
                                             <StackPanel>
@@ -620,82 +704,103 @@
                                         </Button>
                                     </Grid>
                                 </DataTemplate>
-                            </ItemsControl.ItemTemplate>
+
+                                <!-- Free share: any one open window, picked from a list -->
+                                <DataTemplate DataType="{x:Type vm:FreeShareViewModel}">
+                                    <Grid>
+                                        <Button Style="{StaticResource LiveTile}" Tag="{Binding IsLive}" Command="{Binding ChooseCommand}" AutomationProperties.Name="Free share: choose a window"
+                                                ToolTip="Opens a list of all open windows. Viewers see only the one you choose: not your desktop, not your other windows, no notifications.">
+                                            <StackPanel>
+                                                <views:AspectBox Radius="6" MaxHeight="{DynamicResource SmallPictureHeight}">
+                                                    <Grid Background="{DynamicResource WellBrush}">
+                                                        <TextBlock Style="{StaticResource TileIcon}" Text="{Binding Tile.Icon}" Visibility="{Binding Tile.HasPicture, Converter={StaticResource InverseBoolToVisibility}}" />
+                                                        <Image Source="{Binding Tile.Picture}" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality" />
+                                                    </Grid>
+                                                </views:AspectBox>
+                                                <TextBlock Text="Free share" Style="{StaticResource TileName}" />
+                                                <DockPanel Margin="4,1,4,0">
+                                                    <TextBlock Text="Live" DockPanel.Dock="Right" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource LiveBrush}"
+                                                               Visibility="{Binding IsLive, Converter={StaticResource BoolToVisibility}}" />
+                                                    <TextBlock Style="{StaticResource Icon}" DockPanel.Dock="Right" Text="&#xE7BA;" FontSize="11" Margin="0,0,5,0" Foreground="{DynamicResource WarnBrush}" ToolTip="{Binding Tile.HotkeyProblem}"
+                                                               Visibility="{Binding Tile.HotkeyProblem, Converter={StaticResource NullToCollapsed}}" />
+                                                    <TextBlock Text="{Binding Tile.Hotkey}" Style="{StaticResource TileKey}" />
+                                                </DockPanel>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource TileSwitch}" Tag="{Binding Tile.CameraOn}" Command="{Binding Tile.CameraCommand}" CommandParameter="{Binding Tile.Key}" ToolTip="{Binding Tile.CameraToolTip}"
+                                                Visibility="{Binding Tile.HasCameraSwitch, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="{Binding Tile.CameraText}">
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE714;" FontSize="12" />
+                                        </Button>
+                                    </Grid>
+                                </DataTemplate>
+
+                                <DataTemplate DataType="{x:Type vm:WhiteboardTile}">
+                                    <Button Style="{StaticResource LiveTile}" Tag="{Binding Tools.IsWhiteboard}" Command="{Binding Tools.ToggleWhiteboardCommand}" ToolTip="{Binding Tools.WhiteboardToolTip}"
+                                            AutomationProperties.Name="Whiteboard">
+                                        <StackPanel>
+                                            <views:AspectBox Radius="6" MaxHeight="{DynamicResource SmallPictureHeight}">
+                                                <Grid Background="#F4F3F8">
+                                                    <TextBlock Style="{StaticResource TileIcon}" Text="&#xEE56;" Foreground="#625F75" />
+                                                </Grid>
+                                            </views:AspectBox>
+                                            <TextBlock Text="Whiteboard" Style="{StaticResource TileName}" />
+                                            <DockPanel Margin="4,1,4,0">
+                                                <TextBlock Text="Live" DockPanel.Dock="Right" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource LiveBrush}"
+                                                           Visibility="{Binding Tools.IsWhiteboard, Converter={StaticResource BoolToVisibility}}" />
+                                                <TextBlock Text="{Binding Tools.WhiteboardHotkey}" Style="{StaticResource TileKey}" />
+                                            </DockPanel>
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+
+                                <DataTemplate DataType="{x:Type vm:BreakTile}">
+                                    <Button Style="{StaticResource LiveTile}" Tag="{Binding Tools.IsBreak}" Command="{Binding Tools.ToggleBreakCommand}" ToolTip="{Binding Tools.BreakToolTip}"
+                                            AutomationProperties.Name="{Binding Tools.BreakText}">
+                                        <StackPanel>
+                                            <views:AspectBox Radius="6" MaxHeight="{DynamicResource SmallPictureHeight}">
+                                                <Grid>
+                                                    <Grid.Background>
+                                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                            <GradientStop Color="#0D0C14" Offset="0" />
+                                                            <GradientStop Color="#331C72" Offset="1" />
+                                                        </LinearGradientBrush>
+                                                    </Grid.Background>
+                                                    <TextBlock Style="{StaticResource TileIcon}" Text="&#xEC32;" Foreground="#C9C2E4" Visibility="{Binding Tools.IsBreak, Converter={StaticResource InverseBoolToVisibility}}" />
+                                                    <TextBlock Text="{Binding Tools.BreakTime}" FontSize="22" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                                                </Grid>
+                                            </views:AspectBox>
+                                            <TextBlock Text="Break" Style="{StaticResource TileName}" />
+                                            <DockPanel Margin="4,1,4,0">
+                                                <TextBlock Text="Live" DockPanel.Dock="Right" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource LiveBrush}"
+                                                           Visibility="{Binding Tools.IsBreak, Converter={StaticResource BoolToVisibility}}" />
+                                                <TextBlock Text="{Binding Tools.BreakHotkey}" Style="{StaticResource TileKey}" />
+                                            </DockPanel>
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+
+                                <DataTemplate DataType="{x:Type vm:AddTile}">
+                                    <Button Margin="0,0,8,8" Style="{StaticResource AddTileButton}" Command="{Binding Command}" ToolTip="Choose what else you want to show" AutomationProperties.Name="Add a scene">
+                                        <StackPanel VerticalAlignment="Center" MinHeight="52">
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" FontSize="18" HorizontalAlignment="Center" Margin="0,8,0,6" Foreground="{DynamicResource MutedBrush}" />
+                                            <TextBlock Text="Add a scene" HorizontalAlignment="Center" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.Resources>
                         </ItemsControl>
+                    </ScrollViewer>
 
-                        <UniformGrid Columns="3">
-                            <!-- Free share: any one open window, picked from a list -->
-                            <Grid Margin="0,0,8,8" DataContext="{Binding Share}">
-                                <Button Style="{StaticResource LiveTile}" Tag="{Binding IsLive}" Command="{Binding ChooseCommand}" AutomationProperties.Name="Free share: choose a window"
-                                        ToolTip="Opens a list of all open windows. Viewers see only the one you choose: not your desktop, not your other windows, no notifications.">
-                                    <StackPanel>
-                                        <views:AspectBox Radius="6" MaxHeight="{DynamicResource SmallPictureHeight}">
-                                            <Grid Background="{DynamicResource WellBrush}">
-                                                <TextBlock Style="{StaticResource TileIcon}" Text="{Binding Tile.Icon}" Visibility="{Binding Tile.HasPicture, Converter={StaticResource InverseBoolToVisibility}}" />
-                                                <Image Source="{Binding Tile.Picture}" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality" />
-                                            </Grid>
-                                        </views:AspectBox>
-                                        <TextBlock Text="Free share" Style="{StaticResource TileName}" />
-                                        <DockPanel Margin="4,1,4,0">
-                                            <TextBlock Text="Live" DockPanel.Dock="Right" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource LiveBrush}"
-                                                       Visibility="{Binding IsLive, Converter={StaticResource BoolToVisibility}}" />
-                                            <TextBlock Style="{StaticResource Icon}" DockPanel.Dock="Right" Text="&#xE7BA;" FontSize="11" Margin="0,0,5,0" Foreground="{DynamicResource WarnBrush}" ToolTip="{Binding Tile.HotkeyProblem}"
-                                                       Visibility="{Binding Tile.HotkeyProblem, Converter={StaticResource NullToCollapsed}}" />
-                                            <TextBlock Text="{Binding Tile.Hotkey}" Style="{StaticResource TileKey}" />
-                                        </DockPanel>
-                                    </StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource TileSwitch}" Tag="{Binding Tile.CameraOn}" Command="{Binding Tile.CameraCommand}" CommandParameter="{Binding Tile.Key}" ToolTip="{Binding Tile.CameraToolTip}"
-                                        Visibility="{Binding Tile.HasCameraSwitch, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="{Binding Tile.CameraText}">
-                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE714;" FontSize="12" />
-                                </Button>
-                            </Grid>
-
-                            <Button Margin="0,0,8,8" Style="{StaticResource LiveTile}" Tag="{Binding Tools.IsWhiteboard}" Command="{Binding Tools.ToggleWhiteboardCommand}" ToolTip="{Binding Tools.WhiteboardToolTip}"
-                                    AutomationProperties.Name="Whiteboard" Visibility="{Binding UsesObs, Converter={StaticResource InverseBoolToVisibility}}">
-                                <StackPanel>
-                                    <views:AspectBox Radius="6" MaxHeight="{DynamicResource SmallPictureHeight}">
-                                        <Grid Background="#F4F3F8">
-                                            <TextBlock Style="{StaticResource TileIcon}" Text="&#xEE56;" Foreground="#625F75" />
-                                        </Grid>
-                                    </views:AspectBox>
-                                    <TextBlock Text="Whiteboard" Style="{StaticResource TileName}" />
-                                    <DockPanel Margin="4,1,4,0">
-                                        <TextBlock Text="Live" DockPanel.Dock="Right" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource LiveBrush}"
-                                                   Visibility="{Binding Tools.IsWhiteboard, Converter={StaticResource BoolToVisibility}}" />
-                                        <TextBlock Text="{Binding Tools.WhiteboardHotkey}" Style="{StaticResource TileKey}" />
-                                    </DockPanel>
-                                </StackPanel>
-                            </Button>
-
-                            <Button Margin="0,0,8,8" Style="{StaticResource LiveTile}" Tag="{Binding Tools.IsBreak}" Command="{Binding Tools.ToggleBreakCommand}" ToolTip="{Binding Tools.BreakToolTip}"
-                                    AutomationProperties.Name="{Binding Tools.BreakText}" Visibility="{Binding UsesObs, Converter={StaticResource InverseBoolToVisibility}}">
-                                <StackPanel>
-                                    <views:AspectBox Radius="6" MaxHeight="{DynamicResource SmallPictureHeight}">
-                                        <Grid>
-                                            <Grid.Background>
-                                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                                    <GradientStop Color="#0D0C14" Offset="0" />
-                                                    <GradientStop Color="#331C72" Offset="1" />
-                                                </LinearGradientBrush>
-                                            </Grid.Background>
-                                            <TextBlock Style="{StaticResource TileIcon}" Text="&#xEC32;" Foreground="#C9C2E4" Visibility="{Binding Tools.IsBreak, Converter={StaticResource InverseBoolToVisibility}}" />
-                                            <TextBlock Text="{Binding Tools.BreakTime}" FontSize="22" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
-                                        </Grid>
-                                    </views:AspectBox>
-                                    <TextBlock Text="Break" Style="{StaticResource TileName}" />
-                                    <DockPanel Margin="4,1,4,0">
-                                        <TextBlock Text="Live" DockPanel.Dock="Right" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource LiveBrush}"
-                                                   Visibility="{Binding Tools.IsBreak, Converter={StaticResource BoolToVisibility}}" />
-                                        <TextBlock Text="{Binding Tools.BreakHotkey}" Style="{StaticResource TileKey}" />
-                                    </DockPanel>
-                                </StackPanel>
-                            </Button>
-                        </UniformGrid>
-                    </StackPanel>
-
-                    <!-- What belongs to the live tile: the shared window, or the length of the break -->
+                    <!-- What belongs to the live tile: the shared window, or the length of the break. And what was just removed. -->
                     <StackPanel Grid.Row="1">
+                        <DockPanel Margin="2,0,0,8" Visibility="{Binding RemovedText, Converter={StaticResource NullToCollapsed}}">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Command="{Binding UndoRemoveCommand}" Content="Undo" Padding="14,3" MinHeight="28" AutomationProperties.Name="Put it back on the panel" />
+                            <TextBlock Text="{Binding RemovedText}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                        </DockPanel>
+                        <DockPanel Margin="2,0,0,8" Visibility="{Binding NeedsWhiteboardRow, Converter={StaticResource BoolToVisibility}}">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Command="{Binding Tools.ToggleWhiteboardCommand}" Content="Close whiteboard" Padding="10,3" MinHeight="28" />
+                            <TextBlock Text="Viewers see the whiteboard." FontSize="12" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" />
+                        </DockPanel>
                         <DockPanel DataContext="{Binding Share}" Margin="2,0,0,8" Visibility="{Binding CanStop, Converter={StaticResource BoolToVisibility}}">
                             <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Command="{Binding StopCommand}" Content="Stop sharing" Padding="10,3" MinHeight="28"
                                     ToolTip="Forget this window. If viewers see it, they are back at the scene before." />
@@ -714,10 +819,12 @@
                                 </TextBlock.Style>
                             </TextBlock>
                         </DockPanel>
-                        <StackPanel Orientation="Horizontal" DataContext="{Binding Tools}" Margin="2,0,0,2" Visibility="{Binding IsBreak, Converter={StaticResource BoolToVisibility}}">
+                        <DockPanel Margin="2,0,0,2" LastChildFill="False" Visibility="{Binding Tools.IsBreak, Converter={StaticResource BoolToVisibility}}">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Command="{Binding Tools.ToggleBreakCommand}" Content="End break" Padding="10,3" MinHeight="28" Margin="6,0,0,6"
+                                    Visibility="{Binding NeedsBreakButton, Converter={StaticResource BoolToVisibility}}" />
                             <TextBlock Text="Length of the break" Foreground="{DynamicResource MutedBrush}" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,6" />
-                            <ItemsControl ItemsSource="{Binding Breaks}" ItemsPanel="{StaticResource InARow}" ItemTemplate="{StaticResource Choice}" Focusable="False" />
-                        </StackPanel>
+                            <ItemsControl ItemsSource="{Binding Tools.Breaks}" ItemsPanel="{StaticResource InARow}" ItemTemplate="{StaticResource Choice}" Focusable="False" />
+                        </DockPanel>
                     </StackPanel>
 
                     <Border Grid.Row="2" Style="{StaticResource Card}" Padding="0">

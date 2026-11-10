@@ -23,6 +23,7 @@ public static class Product
     /// <summary>What this version brings, shown when Setup updates an older version.</summary>
     public static readonly string[] WhatsNew =
     [
+        "An empty panel that you fill yourself: add a program, slides, two windows side by side, your camera, a picture and more.",
         "Go live on Twitch and YouTube from ShowBright itself: paste your stream key once, then press Go live.",
         "A new name and a new logo: Teaching Studio is now ShowBright.",
         "Words for every audience: the students' view is now the audience view, and a lesson is a session.",

@@ -51,7 +51,18 @@
                                    Visibility="{Binding Cards.IsTimerOn, Converter={StaticResource BoolToVisibility}}" />
                         <TextBlock Text="{Binding Lesson.ShortText}" MaxWidth="260" TextTrimming="CharacterEllipsis" Typography.NumeralAlignment="Tabular" ToolTip="{Binding Lesson.ScheduleText}" />
                     </StackPanel>
-                    <Ellipse Style="{StaticResource Dot}" Fill="{DynamicResource LiveBrush}" />
+                    <Ellipse>
+                            <Ellipse.Style>
+                                <Style TargetType="Ellipse" BasedOn="{StaticResource Dot}">
+                                    <Setter Property="Fill" Value="{DynamicResource LiveBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsNothingLive}" Value="True">
+                                            <Setter Property="Fill" Value="{DynamicResource LineStrongBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Ellipse.Style>
+                        </Ellipse>
                     <TextBlock Text="{Binding LiveName}" FontWeight="SemiBold" Margin="8,0,10,0" />
                     <TextBlock Text="{Binding LiveHint}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding LiveHint}">
                         <TextBlock.Style>
@@ -67,32 +78,45 @@
                     </TextBlock>
                 </DockPanel>
                 <StackPanel x:Name="Buttons" Orientation="Horizontal" HorizontalAlignment="Left">
-                    <ItemsControl ItemsSource="{Binding Scenes}" Focusable="False">
+                    <!-- The tiles of the panel, in its order -->
+                    <ItemsControl ItemsSource="{Binding Tiles}" Focusable="False">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <StackPanel Orientation="Horizontal" />
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="{x:Type vm:SceneTileViewModel}">
-                                <Button Style="{StaticResource SceneButton}" Tag="{Binding IsLive}" Command="{Binding SwitchCommand}" CommandParameter="{Binding Key}" ToolTip="{Binding DisplayName}"
-                                        AutomationProperties.Name="{Binding DisplayName}">
-                                    <TextBlock Style="{StaticResource Icon}" Text="{Binding Icon}" FontSize="15" />
+                        <ItemsControl.Resources>
+                            <DataTemplate x:Key="TileFace" DataType="{x:Type vm:PanelTileViewModel}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Text="{Binding Icon}" FontSize="15" VerticalAlignment="Center" />
+                                    <!-- Two tiles with the same icon: only the name tells them apart. -->
+                                    <TextBlock Text="{Binding Name}" MaxWidth="84" Margin="7,0,0,0" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                               Visibility="{Binding NeedsName, Converter={StaticResource BoolToVisibility}}" />
+                                </StackPanel>
+                            </DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:PanelTileViewModel}">
+                                <Button Command="{Binding ShowCommand}" CommandParameter="{Binding Key}" ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}"
+                                        Content="{Binding}" ContentTemplate="{StaticResource TileFace}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource SceneButton}">
+                                            <Setter Property="Tag" Value="{Binding IsLive}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding NeedsName}" Value="True">
+                                                    <Setter Property="Width" Value="NaN" />
+                                                    <Setter Property="Padding" Value="9,0" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
                                 </Button>
                             </DataTemplate>
-                        </ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:AddTile}" />
+                        </ItemsControl.Resources>
                     </ItemsControl>
-                    <Button Style="{StaticResource SceneButton}" Tag="{Binding Share.IsLive}" Command="{Binding Share.ChooseCommand}" ToolTip="Free share: choose a window" AutomationProperties.Name="Free share: choose a window">
-                        <TextBlock Style="{StaticResource Icon}" Text="{Binding Share.Tile.Icon}" FontSize="15" />
+                    <Button Style="{StaticResource BarButton}" Command="{Binding AddSceneCommand}" ToolTip="Add a scene" AutomationProperties.Name="Add a scene"
+                            Visibility="{Binding HasNoTiles, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" FontSize="14" />
                     </Button>
-                    <StackPanel Orientation="Horizontal" Visibility="{Binding UsesObs, Converter={StaticResource InverseBoolToVisibility}}">
-                        <Button Style="{StaticResource SceneButton}" Tag="{Binding Tools.IsWhiteboard}" Command="{Binding Tools.ToggleWhiteboardCommand}" ToolTip="Whiteboard" AutomationProperties.Name="Whiteboard">
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xEE56;" FontSize="15" />
-                        </Button>
-                        <Button Style="{StaticResource SceneButton}" Tag="{Binding Tools.IsBreak}" Command="{Binding Tools.ToggleBreakCommand}" ToolTip="{Binding Tools.BreakText}" AutomationProperties.Name="Break">
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xEC32;" FontSize="15" />
-                        </Button>
-                    </StackPanel>
                     <Border Style="{StaticResource Gap}" />
                     <Button Style="{StaticResource BarButton}" Tag="{Binding LiveCameraOn}" Command="{Binding ToggleLiveCameraCommand}" IsEnabled="{Binding LiveHasCamera}" ToolTip="{Binding LiveCameraText}" AutomationProperties.Name="Camera">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE714;" FontSize="15" />

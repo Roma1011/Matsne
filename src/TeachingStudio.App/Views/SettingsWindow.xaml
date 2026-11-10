@@ -47,7 +47,7 @@
                     <RadioButton x:Name="PicturePage" Style="{StaticResource Page}" Content="Viewers' picture" />
                     <RadioButton x:Name="HotkeysPage" Style="{StaticResource Page}" Content="Hotkeys" />
                     <RadioButton x:Name="RecordingPage" Style="{StaticResource Page}" Content="Recording" />
-                    <RadioButton x:Name="BrowserPage" Style="{StaticResource Page}" Content="Demo browser" />
+                    <RadioButton x:Name="BrowserPage" Style="{StaticResource Page}" Content="Clean browser" />
                     <RadioButton x:Name="EnginePage" Style="{StaticResource Page}" Content="Engine" />
                     <RadioButton x:Name="AboutPage" Style="{StaticResource Page}" Content="About" />
                 </StackPanel>
@@ -167,8 +167,8 @@
 
                     <!-- Demo browser -->
                     <StackPanel Visibility="{Binding IsChecked, ElementName=BrowserPage, Converter={StaticResource BoolToVisibility}}">
-                        <TextBlock Text="Demo browser" Style="{StaticResource Title}" />
-                        <TextBlock Style="{StaticResource Muted}" Text="A second Edge or Chrome with an empty profile: no bookmarks, no sign-ins, no other tabs. The Browser demo scene shows only this one, never your own browser or the tab with the call." />
+                        <TextBlock Text="Clean browser" Style="{StaticResource Title}" />
+                        <TextBlock Style="{StaticResource Muted}" Text="A second Edge or Chrome with an empty profile: no bookmarks, no sign-ins, no other tabs. The Clean browser scene shows only this one, never your own browser or the tab with the call." />
                         <TextBlock Text="Start page" Style="{StaticResource Label}" Margin="0,18,0,5" />
                         <TextBox Text="{Binding StartUrl}" AutomationProperties.Name="Start page" />
                         <TextBlock Text="Browser" Style="{StaticResource Label}" />

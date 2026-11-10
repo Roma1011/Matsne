@@ -283,6 +283,8 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+                            <TextBlock Style="{StaticResource Muted}" Text="There is no scene yet. Close this window and click Add a scene on the panel: that is all you need for a window of its own."
+                                       Visibility="{Binding HasNoScenes, Converter={StaticResource BoolToVisibility}}" />
                             <Button Style="{StaticResource AccentToolButton}" Margin="0,18,0,0" HorizontalAlignment="Stretch"
                                     Content="Add source" Command="{Binding AddSourceCommand}" />
                             <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="0,10,0,0"

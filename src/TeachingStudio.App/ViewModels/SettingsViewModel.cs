@@ -33,7 +33,7 @@ public sealed class SettingsViewModel : ObservableObject
         BrowserPath = c.DemoBrowser.BrowserPath;
         StartUrl = c.DemoBrowser.StartUrl;
         AppMode = c.DemoBrowser.AppMode;
-        foreach (var scene in c.Scenes.Where(x => x.Key != StudioDefaults.ShareScene)) Hotkeys.Add(new HotkeyBindingViewModel(scene.Key, scene.DisplayName, scene.Hotkey));
+        foreach (var scene in c.PanelScenes()) Hotkeys.Add(new HotkeyBindingViewModel(scene.Key, scene.DisplayName, scene.Hotkey));
         if (c.FindScene(StudioDefaults.ShareScene) is { } share) Hotkeys.Add(new HotkeyBindingViewModel(share.Key, "Free share: choose a window", share.Hotkey));
         foreach (var key in ToolKeys) Hotkeys.Add(new HotkeyBindingViewModel(key.Key, key.Name, key.Get(c) ?? "") { Heading = key.Heading });
         Hotkeys[0].Heading = "What viewers see";
@@ -77,9 +77,12 @@ public sealed class SettingsViewModel : ObservableObject
         SaveReportCommand = new AsyncCommand(SaveReportAsync, e => ReportText = "The report could not be saved: " + e.Message, () => _main.LogFile is not null);
         ResetHotkeysCommand = new RelayCommand(() =>
         {
-            var defaults = StudioDefaults.Create();
+            var defaults = StudioDefaults.CreateReady();
+            // The user's own scenes get the free ones of the hotkeys for scenes, in the order of the panel.
+            var free = new Queue<string>(StudioDefaults.SceneHotkeys.Except(Hotkeys.Select(h => defaults.FindScene(h.Key)?.Hotkey).OfType<string>()));
             foreach (var h in Hotkeys)
-                h.Gesture = ToolKeys.FirstOrDefault(k => k.Key == h.Key) is { } tool ? tool.Get(defaults) ?? "" : defaults.FindScene(h.Key)?.Hotkey ?? "";
+                h.Gesture = ToolKeys.FirstOrDefault(k => k.Key == h.Key) is { } tool ? tool.Get(defaults) ?? ""
+                    : defaults.FindScene(h.Key)?.Hotkey ?? (free.TryDequeue(out var hotkey) ? hotkey : "");
         });
     }
 
@@ -146,6 +149,8 @@ public sealed class SettingsViewModel : ObservableObject
     public string Copyright => AppInfo.Copyright;
     public IReadOnlyList<string> News { get; } =
     [
+        "An empty panel that you fill yourself: add a program, slides, two windows side by side, a clean browser, the camera, a picture, the whiteboard or a break.",
+        "Put the tiles in your own order, give them names and hotkeys, and take off what you don't need.",
         "Go live on Twitch and YouTube from ShowBright itself: paste your stream key once, then press Go live.",
         "A new name and a new logo: Teaching Studio is now ShowBright.",
         "Words for every audience: the students' view is now the audience view, and a lesson is a session.",

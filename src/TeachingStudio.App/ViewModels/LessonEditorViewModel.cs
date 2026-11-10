@@ -23,7 +23,7 @@ public sealed class LessonEditorViewModel : ObservableObject
         _main = main;
         _config = main.Studio.Config;
         Targets.Add(new ShowTarget(null, "Leave as it is"));
-        foreach (var scene in _config.Scenes.Where(s => s.Key != StudioDefaults.ShareScene)) Targets.Add(new ShowTarget(scene.Key, scene.DisplayName));
+        foreach (var scene in _config.PanelScenes()) Targets.Add(new ShowTarget(scene.Key, scene.DisplayName));
         Targets.Add(new ShowTarget(LessonPlan.Whiteboard, "Whiteboard"));
         Targets.Add(new ShowTarget(LessonPlan.Break, "Break with a countdown"));
 

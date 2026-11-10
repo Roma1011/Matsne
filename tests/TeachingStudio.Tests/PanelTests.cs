@@ -420,7 +420,7 @@ public static class PanelTests
 
     // ------------------------------------------------------------------
 
-    private static async Task<BitmapSource> SnapshotAsync(MainViewModel main, string folder)
+    internal static async Task<BitmapSource> SnapshotAsync(MainViewModel main, string folder)
     {
         BitmapSource? picture = null;
         main.CopyPicture = p => picture = p;
@@ -429,7 +429,7 @@ public static class PanelTests
         return picture!;
     }
 
-    private static byte[] Bytes(BitmapSource p)
+    internal static byte[] Bytes(BitmapSource p)
     {
         var bytes = new byte[p.PixelWidth * p.PixelHeight * 4];
         new FormatConvertedBitmap(p, PixelFormats.Bgra32, null, 0).CopyPixels(bytes, p.PixelWidth * 4, 0);
@@ -448,7 +448,19 @@ public static class PanelTests
     }
 
     /// <summary>Runs a started panel with settings of its own, without any window, on this thread.</summary>
-    internal static void InPanel(Func<MainViewModel, string, Task> test)
+    internal static void InPanel(Func<MainViewModel, string, Task> test) => InPanel(ReadyStudio(), test);
+
+    /// <summary>The scenes that came ready-made until version 2.4, with the first one live.</summary>
+    internal static StudioConfig ReadyStudio()
+    {
+        var config = StudioDefaults.CreateReady();
+        config.LiveScene = config.Scenes[0].Key;
+        return config;
+    }
+
+    /// <param name="studio">The settings to start with; null for somebody who has none yet.</param>
+    /// <param name="test">Gets the panel and its folder.</param>
+    internal static void InPanel(StudioConfig? studio, Func<MainViewModel, string, Task> test)
     {
         if (Application.Current is null)
         {
@@ -469,10 +481,11 @@ public static class PanelTests
             MainViewModel? main = null;
             try
             {
+                if (studio is not null) new StudioConfigStore(folder).Save(studio);
                 var controller = new StudioController(new StudioConfigStore(folder));
                 controller.Config.SetupCompleted = true;
                 controller.Config.Recording.Folder = folder;
-                main = new MainViewModel(controller, new StudioLog(folder)) { ShowInFolder = _ => { }, CopyPicture = _ => { } };
+                main = new MainViewModel(controller, new StudioLog(folder)) { ShowInFolder = _ => { }, CopyPicture = _ => { }, StartBrowser = () => "no browser in tests" };
                 await main.StartAsync();
                 await test(main, folder);
                 Check.That(main.ErrorText is null, "the panel shows an error: " + main.ErrorText);
