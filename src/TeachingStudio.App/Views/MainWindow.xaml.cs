@@ -16,6 +16,7 @@ public partial class MainWindow : Window
     private SetupGuideWindow? _guide;
     private SharePickerWindow? _sharePicker;
     private SplitPickerWindow? _splitPicker;
+    private AddSceneWindow? _addScene;
     private LessonWindow? _lessons;
     private ReadyCheckWindow? _ready;
     private GoLiveWindow? _goLive;
@@ -36,6 +37,7 @@ public partial class MainWindow : Window
             vm.OpenSetupGuideRequested += () => ShowSetupGuide(vm);
             vm.Share.ChooseRequested += () => ShowSharePicker(vm);
             vm.SplitChooseRequested += () => ShowSplitPicker(vm);
+            vm.AddSceneRequested += scene => ShowAddScene(vm, scene);
             vm.Tiles.CollectionChanged += (_, _) => FitTiles();
             vm.Lesson.EditRequested += () => ShowLessons(vm);
             vm.ReadyCheckRequested += () => ShowReadyCheck(vm);
@@ -250,6 +252,15 @@ public partial class MainWindow : Window
         if (!IsClosed) _sharePicker = Open(_sharePicker, () => new SharePickerWindow(new SharePickerViewModel(vm)));
     }
 
+    /// <param name="vm">The panel.</param>
+    /// <param name="scene">The scene to change; null to add one.</param>
+    private void ShowAddScene(MainViewModel vm, Core.Studio.SceneDefinition? scene)
+    {
+        if (IsClosed) return;
+        if (_addScene is { IsLoaded: true } open && open.Edited != scene) open.Close();
+        _addScene = Open(_addScene, () => new AddSceneWindow(vm, new AddSceneViewModel(vm, scene)));
+    }
+
     private void ShowSplitPicker(MainViewModel vm)
     {
         if (!IsClosed) _splitPicker = Open(_splitPicker, () => new SplitPickerWindow(new SplitPickerViewModel(vm)));
@@ -327,7 +338,7 @@ public partial class MainWindow : Window
         if (DataContext is MainViewModel main && IsVisible) WindowPlaces.Remember(this, main.Studio.Config.Panel.Window);
         CloseCompact();
         SavePlaces();
-        foreach (var window in new Window?[] { _sources, _settings, _guide, _sharePicker, _splitPicker, _lessons, _ready, _goLive }) window?.Close();
+        foreach (var window in new Window?[] { _sources, _settings, _guide, _sharePicker, _splitPicker, _addScene, _lessons, _ready, _goLive }) window?.Close();
         base.OnClosing(e);
     }
 }

@@ -36,9 +36,12 @@ internal static class Pictures
     private static async Task DrawAsync(string folder, PanelTheme theme, string? only)
     {
         Directory.CreateDirectory(folder);
+        if (only is null || only.StartsWith("empty", StringComparison.Ordinal) || only.StartsWith("add", StringComparison.Ordinal)) await DrawEmptyAsync(folder, theme, only);
+        if (only?.StartsWith("empty", StringComparison.Ordinal) == true || only?.StartsWith("add", StringComparison.Ordinal) == true) return;
         var data = Directory.CreateTempSubdirectory("ts-pictures");
         try
         {
+            new StudioConfigStore(data.FullName).Save(PanelTests.ReadyStudio());
             var controller = new StudioController(new StudioConfigStore(data.FullName));
             controller.Config.SetupCompleted = true;
             Fill(controller.Config);
@@ -78,7 +81,7 @@ internal static class Pictures
 
                 var settings = new SettingsWindow(main) { ShowActivated = false };
                 settings.Show();
-                foreach (var page in new[] { "General", "Viewers' picture", "Hotkeys", "Recording", "Demo browser", "Engine", "About" })
+                foreach (var page in new[] { "General", "Viewers' picture", "Hotkeys", "Recording", "Clean browser", "Engine", "About" })
                 {
                     settings.ShowPage(page);
                     await Draw(settings, $"settings-{page.ToLowerInvariant().Replace(" ", "-").Replace("'", "")}-{name}");
@@ -165,21 +168,173 @@ internal static class Pictures
             data.Delete(recursive: true);
         }
 
-        async Task Draw(Window window, string name, int width = 0, int height = 0)
+        Task Draw(Window window, string name, int width = 0, int height = 0)
         {
             if (width > 0) (window.Width, window.Height) = (width, height);
-            if (only is not null && !name.Contains(only)) return;
-            await Task.Delay(120);
-            await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
-            var picture = new RenderTargetBitmap((int)Math.Ceiling(window.ActualWidth), (int)Math.Ceiling(window.ActualHeight), 96, 96, PixelFormats.Pbgra32);
-            var ground = new DrawingVisual();
-            using (var dc = ground.RenderOpen()) dc.DrawRectangle(window.Background, null, new Rect(0, 0, window.ActualWidth, window.ActualHeight));
-            picture.Render(ground);
-            picture.Render((Visual)VisualTreeHelper.GetChild(window, 0));
-            using var file = File.Create(Path.Combine(folder, name + ".png"));
-            new PngBitmapEncoder { Frames = { BitmapFrame.Create(picture) } }.Save(file);
-            Console.WriteLine($"{name}  {picture.PixelWidth}x{picture.PixelHeight}");
+            return only is not null && !name.Contains(only) ? Task.CompletedTask : SaveAsync(window, folder, name);
         }
+    }
+
+    /// <summary>A new panel: empty, the window that fills it, and the panel with tiles of every kind.</summary>
+    private static async Task DrawEmptyAsync(string folder, PanelTheme theme, string? only)
+    {
+        var data = Directory.CreateTempSubdirectory("ts-pictures");
+        var name = theme.ToString().ToLowerInvariant();
+        try
+        {
+            CaptureGuard.Enabled = false;
+            var earlier = StudioDefaults.CreateReady();
+            earlier.Version = 15;
+            foreach (var before in new[] { false, true })
+            {
+                var home = data.CreateSubdirectory(before ? "before" : "new").FullName;
+                if (before) File.WriteAllText(new StudioConfigStore(home).ConfigPath, System.Text.Json.JsonSerializer.Serialize(earlier));
+                var controller = new StudioController(new StudioConfigStore(home));
+                (controller.Config.SetupCompleted, controller.Config.Panel.Theme) = (true, theme);
+                PanelThemes.Apply(theme);
+                var main = new MainViewModel(controller, new StudioLog(home)) { ShowInFolder = _ => { }, StartBrowser = () => "" };
+                var window = new MainWindow { DataContext = main, ShowActivated = false, Width = 1480, Height = 920 };
+                Application.Current.MainWindow = window;
+                window.Show();
+                await main.StartAsync();
+                await Draw(window, $"empty{(before ? "-before" : "")}-{name}");
+                if (!before) await DrawFillingAsync(main, window);
+                window.Close();
+                await main.DisposeAsync();
+            }
+        }
+        finally { data.Delete(recursive: true); }
+
+        async Task DrawFillingAsync(MainViewModel main, MainWindow window)
+        {
+            await Draw(window, $"empty-low-{name}", 1100, 720);
+            foreach (var (other, page) in new (Window, string)[]
+            {
+                (new ReadyCheckWindow(new ReadyCheckViewModel(main)), "ready"),
+                (new SourceManagerWindow { DataContext = new SourceManagerViewModel(main) }, "manage"),
+                (new LessonWindow(new LessonEditorViewModel(main)), "lessons"),
+                (new SetupGuideWindow(new SetupGuideViewModel(main)), "guide"),
+            })
+            {
+                other.ShowActivated = false;
+                other.Show();
+                await Task.Delay(1200);
+                await Draw(other, $"empty-{page}-{name}");
+                other.Close();
+            }
+            var settings = new SettingsWindow(main) { ShowActivated = false };
+            settings.Show();
+            settings.ShowPage("Hotkeys");
+            await Draw(settings, $"empty-hotkeys-{name}");
+            settings.Close();
+            using var game = new TestWindow("Level 3, the old harbour", Colors.SteelBlue);
+            using var chat = new TestWindow("Notes for tonight", Colors.DarkSeaGreen);
+            using var map = new TestWindow("Map of the city with all the stations and a very long title", Colors.IndianRed);
+            IReadOnlyList<TeachingStudio.Core.Windowing.WindowInfo> Open() =>
+                [.. new[] { game, chat, map }.Select(w => main.Studio.Windows.Describe(w.Handle)).OfType<TeachingStudio.Core.Windowing.WindowInfo>()];
+
+            async Task Page(SceneType? type, string page, Action<AddSceneViewModel>? choose = null, SceneDefinition? edit = null, bool add = true)
+            {
+                var vm = new AddSceneViewModel(main, edit, Open);
+                var dialog = new AddSceneWindow(main, vm) { ShowActivated = false };
+                dialog.Show();
+                if (type is { } kind) vm.Enter(kind);
+                await Task.Delay(900);
+                choose?.Invoke(vm);
+                await Draw(dialog, $"add-{page}-{name}");
+                if (add)
+                {
+                    vm.ConfirmCommand.Execute(null);
+                    for (var i = 0; i < 60 && dialog.IsLoaded; i++) await Task.Delay(50);
+                    if (vm.Problem is not null) Console.WriteLine($"{page}: {vm.Problem}");
+                }
+                dialog.Close();
+            }
+
+            await Page(null, "kinds", add: false);
+            await Page(SceneType.Window, "window-none", add: false);
+            await Page(SceneType.Window, "window", vm => { vm.PickCommand.Execute(vm.Choices[0]); vm.Name = "Game"; });
+            await Draw(window, $"empty-one-{name}", 1480, 920);
+            await Page(SceneType.Split, "split", vm => { vm.PickCommand.Execute(vm.Choices[0]); vm.PickCommand.Execute(vm.Choices.First(c => !c.IsChosen)); vm.Name = "Game and notes"; });
+            var file = Path.Combine(folder, "for-the-picture-page.png");
+            using (var stream = File.Create(file))
+                new PngBitmapEncoder { Frames = { BitmapFrame.Create(BitmapSource.Create(2, 2, 96, 96, PixelFormats.Bgr32, null, new[] { 0x5B3CC4, 0xF2B84B, 0x16A394, 0xE0567A }, 8)) } }.Save(stream);
+            await Page(null, "picture", vm =>
+            {
+                vm.AskForPicture = () => file;
+                vm.Kinds.Single(k => k.Title == "Picture").Command.Execute(null);
+                vm.Name = "Welcome";
+            });
+            File.Delete(file);
+            foreach (var title in new[] { "PowerPoint slides", "Camera", "Whiteboard", "Break" })
+            {
+                var vm = new AddSceneViewModel(main, open: Open);
+                var before = main.Tiles.Count;
+                vm.Kinds.Single(k => k.Title == title).Command.Execute(null);
+                for (var i = 0; i < 60 && main.Tiles.Count == before; i++) await Task.Delay(50);
+                vm.Close();
+            }
+            await Page(null, "kinds-added", add: false);
+            var scenes = main.Studio.Config.PanelScenes().ToList();
+            await Page(null, "change-window", edit: scenes[0], add: false);
+            await Page(null, "change-slides", edit: scenes.Single(s => s.Type == SceneType.Slides), add: false);
+            main.Scenes[0].SwitchCommand.Execute(main.Scenes[0].Key);
+            await Task.Delay(2500);
+            await Draw(window, $"empty-filled-{name}");
+            await Draw(window, $"empty-filled-low-{name}", 1100, 720);
+            // With the mouse over them, the tiles have a button for their menu.
+            window.Width = 1480; window.Height = 920;
+            window.UpdateLayout();
+            var more = Below<Button>(window).Where(b => b.Name == "More").ToList();
+            foreach (var button in more) button.Opacity = 1;
+            await Draw(window, $"empty-hover-{name}");
+            more[1].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            await Task.Delay(400);
+            var menu = ((Grid)more[1].Parent).ContextMenu!;
+            if (only is null || $"empty-menu-{name}".Contains(only)) Save(menu, (Brush)window.FindResource("BgBrush"), folder, $"empty-menu-{name}");
+            menu.IsOpen = false;
+            await main.RemoveTileAsync(scenes.Single(s => s.Type == SceneType.Slides).Key);
+            await Draw(window, $"empty-removed-{name}", 1480, 920);
+            var bar = new CompactWindow { DataContext = main };
+            bar.Show();
+            await Draw(bar, $"empty-bar-{name}");
+            bar.Close();
+        }
+
+        Task Draw(Window window, string name, int width = 0, int height = 0)
+        {
+            if (width > 0) (window.Width, window.Height) = (width, height);
+            return only is not null && !name.Contains(only) ? Task.CompletedTask : SaveAsync(window, folder, name);
+        }
+    }
+
+    private static async Task SaveAsync(Window window, string folder, string name)
+    {
+        await Task.Delay(120);
+        await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+        Save(window, window.Background, folder, name);
+    }
+
+    internal static IEnumerable<T> Below<T>(DependencyObject top) where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(top); i++)
+        {
+            var child = VisualTreeHelper.GetChild(top, i);
+            if (child is T found) yield return found;
+            foreach (var deeper in Below<T>(child)) yield return deeper;
+        }
+    }
+
+    private static void Save(FrameworkElement element, Brush? behind, string folder, string name)
+    {
+        var picture = new RenderTargetBitmap((int)Math.Ceiling(element.ActualWidth), (int)Math.Ceiling(element.ActualHeight), 96, 96, PixelFormats.Pbgra32);
+        var ground = new DrawingVisual();
+        using (var dc = ground.RenderOpen()) dc.DrawRectangle(behind, null, new Rect(0, 0, element.ActualWidth, element.ActualHeight));
+        picture.Render(ground);
+        picture.Render((Visual)VisualTreeHelper.GetChild(element, 0));
+        using var file = File.Create(Path.Combine(folder, name + ".png"));
+        new PngBitmapEncoder { Frames = { BitmapFrame.Create(picture) } }.Save(file);
+        Console.WriteLine($"{name}  {picture.PixelWidth}x{picture.PixelHeight}");
     }
 
     private static void Fill(StudioConfig config)
