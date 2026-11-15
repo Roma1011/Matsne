@@ -19,7 +19,10 @@ public static class VideoCallWindows
     private static readonly Regex CallTitle = new(@"^\W*Meet\s*[-\u2013\u2014]|\bGoogle Meet\b|\bmeet\.google\.com\b| is sharing ",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(50));
 
+    /// <summary>A program that is there for calls and nothing else.</summary>
+    public static bool IsCallApp(string exeName) => CallApps.Contains(exeName, StringComparer.OrdinalIgnoreCase);
+
     public static bool IsCall(WindowInfo w) =>
-        CallApps.Contains(w.ExeName, StringComparer.OrdinalIgnoreCase) ||
+        IsCallApp(w.ExeName) ||
         (Browsers.Contains(w.ExeName, StringComparer.OrdinalIgnoreCase) && CallTitle.IsMatch(w.Title));
 }

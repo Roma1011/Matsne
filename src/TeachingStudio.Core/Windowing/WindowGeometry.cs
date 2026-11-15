@@ -226,6 +226,13 @@ public static class WindowGeometry
         return new ScreenRect(origin.X, origin.Y, client.Width, client.Height);
     }
 
+    /// <summary>The window the user works in now.</summary>
+    public static IntPtr Foreground => Native.GetForegroundWindow();
+
+    /// <summary>It has a title bar or edges to pull, also when the program draws them itself. A splash screen has neither.</summary>
+    public static bool HasFrame(IntPtr hWnd) =>
+        (long)Native.GetWindowLongPtr(hWnd, Native.GWL_STYLE) is var style && ((style & Native.WS_THICKFRAME) != 0 || (style & Native.WS_CAPTION) == Native.WS_CAPTION);
+
     public static bool Exists(IntPtr hWnd) => hWnd != IntPtr.Zero && Native.IsWindow(hWnd);
 
     private static Native.RECT WorkArea(IntPtr hWnd)

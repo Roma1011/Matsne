@@ -42,6 +42,7 @@ internal static partial class Native
     public const long WS_EX_NOACTIVATE = 0x08000000L;
     public const long WS_CHILD = 0x40000000L;
     public const long WS_MAXIMIZE = 0x01000000L;
+    public const long WS_THICKFRAME = 0x00040000L, WS_CAPTION = 0x00C00000L;
     public const uint GW_HWNDNEXT = 2, GW_OWNER = 4;
     public const int DWMWA_CLOAKED = 14;
     public const int SW_SHOWNOACTIVATE = 4, SW_RESTORE = 9;
@@ -171,6 +172,28 @@ internal static partial class Native
 
     [LibraryImport("ntdll.dll")]
     public static partial int NtQueryInformationProcess(IntPtr process, int infoClass, IntPtr buffer, int length, out int returnLength);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct PROCESSENTRY32
+    {
+        public uint dwSize, cntUsage, th32ProcessID;
+        public IntPtr th32DefaultHeapID;
+        public uint th32ModuleID, cntThreads, th32ParentProcessID;
+        public int pcPriClassBase;
+        public uint dwFlags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string szExeFile;
+    }
+
+    public const uint TH32CS_SNAPPROCESS = 2;
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern IntPtr CreateToolhelp32Snapshot(uint what, uint processId);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "Process32FirstW")]
+    public static extern bool Process32First(IntPtr snapshot, ref PROCESSENTRY32 entry);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "Process32NextW")]
+    public static extern bool Process32Next(IntPtr snapshot, ref PROCESSENTRY32 entry);
 
     public static string GetText(IntPtr hWnd)
     {

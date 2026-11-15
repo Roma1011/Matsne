@@ -64,6 +64,9 @@ public sealed class WindowEnumerator
         "LockApp.exe", "NVIDIA Overlay.exe", FrameHost,
     };
 
+    /// <summary>A program whose windows never get to viewers: ShowBright itself, OBS, parts of Windows.</summary>
+    public static bool IsNeverShown(string exeName) => NeverShared.Contains(exeName);
+
     /// <summary>Not offered for a source that follows a program by itself.</summary>
     private static readonly HashSet<string> ExcludedExecutables = new(NeverShared, StringComparer.OrdinalIgnoreCase)
     {
@@ -264,7 +267,7 @@ public sealed class WindowEnumerator
         }
     }
 
-    private static long GetCreationTime(int pid)
+    internal static long GetCreationTime(int pid)
     {
         var handle = Native.OpenProcess(Native.PROCESS_QUERY_LIMITED_INFORMATION, false, (uint)pid);
         if (handle == IntPtr.Zero) return 0;
