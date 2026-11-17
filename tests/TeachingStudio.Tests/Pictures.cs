@@ -256,6 +256,13 @@ internal static class Pictures
             await Page(SceneType.Window, "window", vm => { vm.PickCommand.Execute(vm.Choices[0]); vm.Name = "Game"; });
             await Draw(window, $"empty-one-{name}", 1480, 920);
             await Page(SceneType.Split, "split", vm => { vm.PickCommand.Execute(vm.Choices[0]); vm.PickCommand.Execute(vm.Choices.First(c => !c.IsChosen)); vm.Name = "Game and notes"; });
+            // Programs that are not open, by their files. None of them is started.
+            var edge = @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe";
+            var paint = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "regedit.exe");
+            await Page(SceneType.Window, "program-wrong", vm => vm.ProgramPath = @"C:\Program Files\Player\player.exe", add: false);
+            await Page(SceneType.Window, "program", vm => vm.ProgramPath = $"\"{edge}\"");
+            await Page(SceneType.Split, "program-split", vm => { vm.ProgramPath = paint; vm.PickCommand.Execute(vm.Choices.First(c => c.Window is not null)); vm.Name = "Two of them"; }, add: false);
+            await Page(null, "change-program", edit: main.Studio.Config.PanelScenes().Last(), add: false);
             var file = Path.Combine(folder, "for-the-picture-page.png");
             using (var stream = File.Create(file))
                 new PngBitmapEncoder { Frames = { BitmapFrame.Create(BitmapSource.Create(2, 2, 96, 96, PixelFormats.Bgr32, null, new[] { 0x5B3CC4, 0xF2B84B, 0x16A394, 0xE0567A }, 8)) } }.Save(stream);
@@ -280,6 +287,15 @@ internal static class Pictures
             await Page(null, "change-slides", edit: scenes.Single(s => s.Type == SceneType.Slides), add: false);
             main.Scenes[0].SwitchCommand.Execute(main.Scenes[0].Key);
             await Task.Delay(2500);
+            main.Studio.StartProgram = _ => null;
+            var program = main.Scenes.Single(s => s.ProgramIcon is not null);
+            if (!main.Studio.Windows.GetWindows().Any(w => w.ExeName == "msedge.exe"))
+            {
+                program.SwitchCommand.Execute(program.Key);
+                await Draw(window, $"empty-opening-{name}");
+                main.Scenes[0].SwitchCommand.Execute(main.Scenes[0].Key);
+                await Task.Delay(1500);
+            }
             await Draw(window, $"empty-filled-{name}");
             await Draw(window, $"empty-filled-low-{name}", 1100, 720);
             // With the mouse over them, the tiles have a button for their menu.

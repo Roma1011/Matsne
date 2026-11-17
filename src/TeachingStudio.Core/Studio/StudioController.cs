@@ -33,6 +33,8 @@ public sealed partial class StudioController : IAsyncDisposable
         public WindowInfo? Window;
         /// <summary>Windows of the same program that were open when the chosen one closed: they never take its place by themselves.</summary>
         public HashSet<IntPtr> NotThese = [];
+        /// <summary>Until then its program is still starting: the window after a splash screen takes its place.</summary>
+        public DateTime StartsUntil;
     }
 
     private readonly record struct OverlayPlacement(double X, double Y, double Scale, Crop Crop);
@@ -489,6 +491,7 @@ public sealed partial class StudioController : IAsyncDisposable
     /// </summary>
     public Task<IReadOnlyList<SourceStatus>> SyncAsync(bool force = false) => RunLockedAsync(async () =>
     {
+        _openWindows = default; // a window that was just closed must not be found in the list of the pass before
         if (!UsesObs) return Publish(SyncBuiltIn());
         ForgetSplitWindows(all: true);
         var statuses = new List<SourceStatus>();
@@ -984,6 +987,7 @@ public sealed partial class StudioController : IAsyncDisposable
             ? "Not shown: that window is the video call now. Open the page in another window, or use the clean browser."
             : source.Adapter == SourceAdapter.PowerPointSlideShow ? "The slide show is not running. Start it in PowerPoint with F5."
             : source.Match.CommandLineContains is { Length: > 0 } ? "Not open. Launch starts it with a clean profile of its own."
+            : source.Program is { } program ? $"{program.Name} is not open. Click its scene to open it."
             : source.OneWindow ? $"The window of {source.Match.Programs()} that was chosen is not open."
             : $"Not open. Shows {source.Match.Programs()}.";
 
@@ -1081,6 +1085,8 @@ public sealed partial class StudioController : IAsyncDisposable
         if (StudioDefaults.IsSplitWindow(source.Id)) throw new InvalidOperationException("Choose this window by clicking Split Screen on the main window.");
         source.Match = WindowMatchRule.FromWindow(window, matchTitle);
         if (source.OneWindow) source.LastTitle = window.Title;
+        // Another program than the one that was given by its file: from now on it is this one.
+        if (source.Program?.ExeName.Equals(window.ExeName, StringComparison.OrdinalIgnoreCase) == false) (source.Program, source.ProgramWindow) = (null, null);
         SaveConfig();
         _bindings[source.Id] = new Binding { Initialized = true, Handle = window.Handle };
         if (IsConnected && IsStudioCollectionActive)

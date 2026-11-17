@@ -232,15 +232,15 @@ The right side of the panel holds what you can show. It is empty at first: you d
 
 1. Click **Add a scene**.
 2. Choose a kind. PowerPoint slides, the clean browser, the camera, the whiteboard, the break and Free share are on the panel
-   at once. For a program, click its window in the list; for two side by side, click one for each half; for a picture, choose
-   the file.
+   at once. For a program, click its window in the list, or [give its path](#a-program-that-is-not-open) when it is not open; for
+   two side by side, choose one for each half; for a picture, choose the file.
 3. Give it a name if you like, and click **Add to the panel**.
 
 Adding something never changes what viewers see. They see it when you click its tile or press its hotkey.
 
 | Kind | What viewers see | How many |
 |---|---|---|
-| A program | One window you choose, alone, also while other windows cover it. | As many as you like, also several windows of one program. |
+| A program | One window, alone, also while other windows cover it. The program doesn't have to be open yet. | As many as you like, also several windows of one program. |
 | PowerPoint slides | Only the running slide show. Your notes stay with you. | One |
 | Two side by side | Two halves of 960×1080: windows, slides, the clean browser or the camera. | As many as you like |
 | Clean browser | A browser without your tabs, history and sign-ins. It starts when you show it. | One |
@@ -260,7 +260,7 @@ Adding something never changes what viewers see. They see it when you click its 
 New scenes get the free ones of Ctrl+Alt+F1 to F5 and F7 as their hotkeys.
 
 If the window of a scene is closed when you click the tile, ShowBright asks which window to show instead of giving viewers an
-empty picture. When ShowBright starts, the scene that was live last is live again; if it is gone, viewers see an empty picture
+empty picture; a program that was given by its path is opened. When ShowBright starts, the scene that was live last is live again; if it is gone, viewers see an empty picture
 until you choose one.
 
 **Updating from version 2.4 or earlier.** Presentation, Live Coding, Database, Browser Demo, Split Screen, Full Screen
@@ -272,6 +272,23 @@ Every scene has a dark background behind it, so an area a window doesn't fill is
 garbage. Sources keep their aspect ratio inside their box (OBS "scale to inner bounds") and are never
 stretched. If an application is closed, its area simply shows the background. OBS never falls back to a
 different application's window. The Sources tab says what is missing. Every tile shows a small picture of its scene.
+
+### A program that is not open
+
+In **Add a scene**, *A program* or *Two side by side*, there is a box under the list of windows. Paste the path of the program
+there, such as `C:\Program Files\Player\player.exe`, or click **Browse…**, which begins with the programs of the Start menu. The
+program gets a card in the list with its icon, and is chosen.
+
+- **Finding the path:** in the Start menu, right-click the program, *Open file location*, then right-click the file and choose
+  *Copy as path*. The quotes around it do no harm. The path of a shortcut works as well.
+- **When you click its tile**, ShowBright shows the program's window if one is open, and otherwise opens the program. The tile
+  says *Opening…*. Viewers keep what they see until the window is there; a splash screen is not shown. If you choose something
+  else meanwhile, that stays, and the program only opens.
+- **When no window comes** that surely belongs to the program, ShowBright asks you to choose one. It never shows a window it is
+  not sure about.
+- A shortcut that opens a browser on a page of its own, or anything else with settings of its own, is opened with them.
+- **Apps from the Microsoft Store** often have no file you can give. Open the app and choose its window in the list. OBS,
+  ShowBright itself and programs for video calls are never shown.
 
 ### Camera in any scene
 

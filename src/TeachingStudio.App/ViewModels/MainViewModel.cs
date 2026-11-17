@@ -109,7 +109,11 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         {
             IsOwnHotkey = gesture => _hotkeys.IsRegistered(gesture) || _penHotkeys.IsRegistered(gesture),
         };
-        Tools.CoverChanged += UpdateLiveScene;
+        Tools.CoverChanged += () =>
+        {
+            if (Tools.CoverName is not null) ForgetOpening();
+            UpdateLiveScene();
+        };
         Recording = new RecordingViewModel(this, StudentViewForRecordingAsync);
         Recording.StateChanged += KeepScreenOn;
         Live = new LiveViewModel(this, StudentViewForRecordingAsync);
@@ -370,6 +374,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        ForgetOpening();
         await Live.StopAsync();
         // The file is complete only when it is closed properly.
         await Recording.StopAsync();
@@ -792,6 +797,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         foreach (var same in Tiles.OfType<PanelTileViewModel>().GroupBy(t => t.Icon).Where(g => g.Count() > 1))
             foreach (var tile in same) tile.NeedsName = true;
         if (Tiles.Count > 0) Tiles.Add(new AddTile(AddSceneCommand));
+        ShowOpening();
         OnPropertyChanged(nameof(HasNoTiles));
         OnPropertyChanged(nameof(HasEarlierScenes));
         if (_panelVisible && !UsesObs) foreach (var tile in AllTiles) tile.Picture = _thumbnails.Of(tile.Key);
@@ -802,6 +808,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         new(scene, scene.Key == StudioDefaults.SplitScene && !_studio.UsesObs ? ChooseSplitCommand : SwitchSceneCommand, ToggleSceneCameraCommand)
         {
             CameraHotkey = _studio.Config.CameraHotkey ?? "",
+            ProgramIcon = scene.Type == SceneType.Window && _studio.PartsOf(scene) is [var only] && _studio.Config.FindSource(only)?.Program is { } program
+                ? WindowPictures.IconOf(program.Path)
+                : null,
         };
 
     private SceneTileViewModel ShareTile() =>
@@ -811,11 +820,18 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     /// <summary>
     /// A tile was clicked, or its hotkey pressed. When the window it shows is not open, viewers keep what they see, and
-    /// the user is asked for another one: an empty picture helps nobody. The clean browser is started instead.
+    /// the user is asked for another one: an empty picture helps nobody. The clean browser, and programs given by their
+    /// file, are started instead.
     /// </summary>
     private async Task ShowOrAskAsync(string key)
     {
         var scene = _studio.Config.FindScene(key);
+        if (scene is not null && _studio.ProgramsToOpen(scene) is { Count: > 0 } closed)
+        {
+            // Not waited for: until the program is there, everything else goes on working.
+            _ = OpenAndShowAsync(scene, closed, ask: true);
+            return;
+        }
         if (scene is not null && _studio.LacksItsWindow(scene))
         {
             Log($"{scene.DisplayName} has no window to show. Open the program or choose another window.", LogLevel.Warning);
@@ -828,6 +844,91 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         if (scene?.Type is SceneType.Browser or SceneType.Split && _studio.PartsOf(scene).Contains(StudioDefaults.Browser) &&
             _studio.LastStatuses.Any(s => s is { SourceId: StudioDefaults.Browser, State: SourceState.Missing }))
             Log(StartBrowser(), LogLevel.Success);
+    }
+
+    // ------------------------------------------------------------------ programs that are not open
+
+    private (string Key, CancellationTokenSource Wish)? _opening;
+
+    /// <summary>What the page for a change has to say first, while it is asked for because a program could not be shown.</summary>
+    internal string? WhyAsked { get; private set; }
+
+    /// <summary>
+    /// Opens the programs of a scene and then shows it. Viewers keep what they see until the windows are there, and when
+    /// the user chooses something else meanwhile, that stays.
+    /// </summary>
+    /// <param name="scene">The scene.</param>
+    /// <param name="closed">Its sources whose programs are not open.</param>
+    /// <param name="ask">When no window comes, the user is asked to choose one.</param>
+    private async Task OpenAndShowAsync(SceneDefinition scene, IReadOnlyList<string> closed, bool ask)
+    {
+        if (_opening?.Key == scene.Key) return; // an impatient second click
+        ForgetOpening();
+        var wish = new CancellationTokenSource();
+        _opening = (scene.Key, wish);
+        ShowOpening();
+        try
+        {
+            foreach (var id in closed)
+            {
+                var name = _studio.Config.FindSource(id)?.Program?.Name ?? scene.DisplayName;
+                Log($"Opening {name}. {scene.DisplayName} goes live when its window is there.");
+                if (await _studio.OpenProgramAsync(id, wish.Token)) continue;
+                if (wish.IsCancellationRequested) return;
+                Forget();
+                var why = $"ShowBright found no window that surely belongs to {name}. If it is open, choose its window here.";
+                Log(why, LogLevel.Warning);
+                if (ask) AskAgain(why);
+                return;
+            }
+            // The scene can be gone from the panel by now, or changed.
+            if (wish.IsCancellationRequested || _studio.Config.FindScene(scene.Key) != scene || !CanControlScenes) return;
+            Forget();
+            await SwitchSceneAsync(scene.Key);
+        }
+        catch (OperationCanceledException)
+        {
+            Log($"{scene.DisplayName} is not shown: something else was chosen.");
+        }
+        catch (Exception e)
+        {
+            Forget();
+            OnError(e);
+            // Its file was moved or removed: here another one can be given.
+            if (ask && closed.Any(id => _studio.Config.FindSource(id)?.Program is { } p && !File.Exists(p.Path))) AskAgain(e.Message);
+        }
+        finally
+        {
+            Forget();
+            wish.Dispose();
+        }
+
+        void Forget()
+        {
+            if (_opening?.Wish == wish) _opening = null;
+            ShowOpening();
+        }
+
+        void AskAgain(string why)
+        {
+            WhyAsked = why;
+            AddSceneRequested?.Invoke(scene);
+            WhyAsked = null;
+        }
+    }
+
+    /// <summary>Something else was chosen: a program that is still opening is not shown when it is ready.</summary>
+    private void ForgetOpening()
+    {
+        if (_opening is not { } opening) return;
+        _opening = null;
+        opening.Wish.Cancel();
+        ShowOpening();
+    }
+
+    private void ShowOpening()
+    {
+        foreach (var tile in Scenes) tile.IsOpening = tile.Key == _opening?.Key;
     }
 
     /// <summary>Brings a minimized window back, and starts the clean browser (tests leave the screen alone).</summary>
@@ -854,6 +955,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         {
             SceneType.Slides => $"{scene.DisplayName} is on the panel. Start the slide show in PowerPoint, then click it.",
             SceneType.Browser => $"{scene.DisplayName} is on the panel. A click starts it and shows it.",
+            _ when parts.Any(p => p.Program is not null) => $"{scene.DisplayName} is on the panel. A click shows it, and opens the program when it is not open.",
             _ => $"{scene.DisplayName} is on the panel. Click it to show it.",
         }, LogLevel.Success);
     }
@@ -874,6 +976,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     /// <param name="picture">Another picture, for a picture scene.</param>
     internal async Task ChangeSceneAsync(SceneDefinition scene, string name, string hotkey, IReadOnlyList<ScenePart>? parts, string? picture)
     {
+        if (_opening?.Key == scene.Key) ForgetOpening();
         // First what can fail, so that nothing is half changed.
         _studio.SetSceneHotkey(scene.Key, hotkey);
         if (parts is not null || picture is not null) await _studio.ChangeSceneAsync(scene.Key, parts ?? [], picture);
@@ -924,6 +1027,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     internal async Task RemoveTileAsync(string key)
     {
         ForgetRemoved();
+        if (_opening?.Key == key) ForgetOpening();
         _removed = await _studio.RemoveTileAsync(key);
         if (_removed is null) return;
         _undoTimer.Start();
@@ -967,6 +1071,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     private async Task SwitchSceneAsync(string key)
     {
+        ForgetOpening();
         var scene = _studio.Config.FindScene(key);
         var before = _studio.LiveScene;
         await _studio.SwitchSceneAsync(key);
@@ -994,7 +1099,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
                 break;
             default:
                 if (_studio.Config.FindScene(show) is null) Log("The scene planned for this part is no longer there; the live one stays.", LogLevel.Warning);
-                else if (CanControlScenes) await SwitchSceneAsync(show);
+                else if (!CanControlScenes) break;
+                else if (_studio.Config.FindScene(show) is { } scene && _studio.ProgramsToOpen(scene) is { Count: > 0 } closed) _ = OpenAndShowAsync(scene, closed, ask: false);
+                else await SwitchSceneAsync(show);
                 break;
         }
     }
@@ -1038,6 +1145,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     /// </summary>
     public async Task ShareWindowAsync(WindowInfo window)
     {
+        ForgetOpening();
         await _studio.ShareWindowAsync(window);
         ErrorText = null; // it is on air: an earlier problem is over
         // It replaces the whiteboard or the break like a scene does, and starts without zoom and spotlight.
@@ -1051,6 +1159,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     /// <summary>Split Screen goes on air with these two halves (a studio source or one window each).</summary>
     public async Task ShowSplitAsync(StudioController.SplitChoice left, StudioController.SplitChoice right)
     {
+        ForgetOpening();
         var before = _studio.LiveScene;
         await _studio.ShowSplitAsync(left, right);
         ErrorText = null; // it is on air: an earlier problem is over

@@ -84,7 +84,8 @@ public static class SceneTests
         await main.SyncAsync();
         await main.SyncAsync();
         var first = main.Studio.Config.PanelScenes().First();
-        Check.That(main.Studio.WindowNow(main.Studio.PartsOf(first)[0]) is null, "the scene shows a window nobody chose for it");
+        var taken = main.Studio.WindowNow(main.Studio.PartsOf(first)[0]);
+        Check.That(taken is null, $"the scene shows a window nobody chose for it: {taken?.Title}, {(WindowGeometry.Exists(taken?.Handle ?? 0) ? "open" : "closed")}");
         SceneDefinition? asked = null;
         main.AddSceneRequested += scene => asked = scene;
         main.Scenes[0].SwitchCommand.Execute(first.Key);
@@ -368,7 +369,7 @@ public static class SceneTests
 
     // ------------------------------------------------------------------
 
-    private static IEnumerable<string> Names(MainViewModel main) => main.Tiles.OfType<PanelTileViewModel>().Select(t => t.Name);
+    internal static IEnumerable<string> Names(MainViewModel main) => main.Tiles.OfType<PanelTileViewModel>().Select(t => t.Name);
 
     /// <summary>One of the kinds that need no choice.</summary>
     private static async Task AddAsync(MainViewModel main, string title)
@@ -383,7 +384,7 @@ public static class SceneTests
         Check.That(main.Tiles.Count > before, $"“{title}” has no tile");
     }
 
-    private static async Task AddWindowAsync(MainViewModel main, string name, TestWindow window)
+    internal static async Task AddWindowAsync(MainViewModel main, string name, TestWindow window)
     {
         var add = new AddSceneViewModel(main, open: Open(main, window));
         add.Enter(SceneType.Window);
@@ -392,7 +393,7 @@ public static class SceneTests
         await DoneAsync(add);
     }
 
-    private static async Task DoneAsync(AddSceneViewModel add)
+    internal static async Task DoneAsync(AddSceneViewModel add)
     {
         var done = false;
         add.Done += () => done = true;
@@ -416,7 +417,7 @@ public static class SceneTests
     private static Func<IReadOnlyList<WindowInfo>> Open(MainViewModel main, params TestWindow[] windows) =>
         () => [.. windows.Select(w => main.Studio.Windows.Describe(w.Handle)).OfType<WindowInfo>()];
 
-    private static async Task<Color> ColorAsync(MainViewModel main, string folder, int x, int y)
+    internal static async Task<Color> ColorAsync(MainViewModel main, string folder, int x, int y)
     {
         var picture = await PanelTests.SnapshotAsync(main, folder);
         var (bytes, at) = (PanelTests.Bytes(picture), (y * picture.PixelWidth + x) * 4);
@@ -425,9 +426,9 @@ public static class SceneTests
         return Color.FromRgb(Whole(bytes[at + 2]), Whole(bytes[at + 1]), Whole(bytes[at]));
     }
 
-    private static async Task Until(Func<bool> isSo, string otherwise)
+    internal static async Task Until(Func<bool> isSo, string otherwise, int seconds = 5)
     {
-        for (var i = 0; i < 100 && !isSo(); i++) await Task.Delay(50);
+        for (var i = 0; i < seconds * 20 && !isSo(); i++) await Task.Delay(50);
         Check.That(isSo(), otherwise);
     }
 
@@ -445,11 +446,11 @@ internal sealed class TestWindow : IDisposable
 {
     private readonly Window _window;
 
-    public TestWindow(string title, Color color)
+    public TestWindow(string title, Color color, bool frame = false)
     {
         _window = new Window
         {
-            Title = title, WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, Width = 960, Height = 540, Left = 0, Top = 0,
+            Title = title, WindowStyle = frame ? WindowStyle.SingleBorderWindow : WindowStyle.None, ResizeMode = frame ? ResizeMode.CanResize : ResizeMode.NoResize, Width = 960, Height = 540, Left = 0, Top = 0,
             WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false, Background = new SolidColorBrush(color),
         };
         _window.SourceInitialized += (_, _) => ToTheBack();

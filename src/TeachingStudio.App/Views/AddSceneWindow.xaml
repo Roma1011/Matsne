@@ -6,7 +6,7 @@
         xmlns:vm="clr-namespace:TeachingStudio.App.ViewModels"
         xmlns:views="clr-namespace:TeachingStudio.App.Views"
         mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:AddSceneViewModel}"
-        Title="{Binding WindowTitle}" Width="880" Height="640" MinWidth="620" MinHeight="460"
+        Title="{Binding WindowTitle}" Width="880" Height="690" MinWidth="620" MinHeight="500"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Style="{StaticResource StudioWindow}">
 
     <Window.Resources>
@@ -124,7 +124,7 @@
         </ScrollViewer>
 
         <!-- Second page: which window -->
-        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,0,-10,0" Visibility="{Binding OffersWindows, Converter={StaticResource BoolToVisibility}}">
+        <ScrollViewer x:Name="PartsScroller" Grid.Row="2" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,0,-10,0" Visibility="{Binding OffersWindows, Converter={StaticResource BoolToVisibility}}">
             <ItemsControl x:Name="Parts" ItemsSource="{Binding Choices}" Focusable="False" KeyboardNavigation.DirectionalNavigation="Contained">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -134,12 +134,13 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="{x:Type vm:PartChoice}">
                         <Button Style="{StaticResource PartCard}" Command="{Binding DataContext.PickCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
-                                MouseDoubleClick="OnDoubleClick" ToolTip="{Binding Title}" AutomationProperties.Name="{Binding}">
+                                MouseDoubleClick="OnDoubleClick" ToolTip="{Binding ToolTip}" AutomationProperties.Name="{Binding}">
                             <StackPanel>
                                 <Border Height="100" CornerRadius="6" Background="{DynamicResource BgBrush}" ClipToBounds="True">
                                     <Grid>
                                         <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="28" Foreground="{DynamicResource AccentTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                   Visibility="{Binding IsSource, Converter={StaticResource BoolToVisibility}}" />
+                                                   Visibility="{Binding HasGlyph, Converter={StaticResource BoolToVisibility}}" />
+                                        <Image Source="{Binding LargeIcon}" Width="48" Height="48" RenderOptions.BitmapScalingMode="HighQuality" />
                                         <TextBlock Text="{Binding Placeholder}" Style="{StaticResource Muted}" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         <Image Source="{Binding Picture}" Stretch="Uniform" StretchDirection="DownOnly" RenderOptions.BitmapScalingMode="HighQuality" />
                                         <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="5" CornerRadius="6" Padding="8,2,8,3" Background="{DynamicResource AccentBrush}"
@@ -170,7 +171,7 @@
             </ItemsControl>
         </ScrollViewer>
         <TextBlock Grid.Row="2" Style="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                   Text="No window is open. Open the program you want to show; it appears here by itself."
+                   Text="No window is open. Open the program you want to show, and it appears here by itself. Or give its path below."
                    Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}" />
 
         <!-- Second page of a picture -->
@@ -185,6 +186,16 @@
 
         <!-- Name, hotkey and what to do -->
         <StackPanel Grid.Row="3" Margin="0,14,0,0">
+            <!-- A program that is not open now -->
+            <DockPanel Margin="0,0,0,14" Visibility="{Binding OffersWindows, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock DockPanel.Dock="Top" Text="Not open now? Paste the program's path here, or find it with Browse." Style="{StaticResource Muted}" FontSize="12" Margin="1,0,0,4" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Command="{Binding BrowseProgramCommand}" Content="Browse…" Margin="8,0,0,0" ToolTip="Choose a program or a shortcut to one" />
+                <TextBox x:Name="PathBox" Text="{Binding ProgramPath, UpdateSourceTrigger=PropertyChanged}" LostKeyboardFocus="OnPathLeft" AutomationProperties.Name="Path of the program">
+                    <TextBox.InputBindings>
+                        <KeyBinding Key="Enter" Command="{Binding UsePathCommand}" />
+                    </TextBox.InputBindings>
+                </TextBox>
+            </DockPanel>
             <Button Style="{StaticResource QuietButton}" Command="{Binding BringBackCommand}" HorizontalAlignment="Left" Margin="-9,-6,0,0" Foreground="{DynamicResource AccentTextBrush}" Content="Bring back the scenes from before"
                     Visibility="{Binding OffersEarlier, Converter={StaticResource BoolToVisibility}}" />
             <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource WarnBrush}" TextWrapping="Wrap" Margin="0,0,0,10" AutomationProperties.LiveSetting="Assertive"

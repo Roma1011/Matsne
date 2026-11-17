@@ -20,7 +20,7 @@ public sealed record TileKind(string Title, string Detail, string Icon, bool IsA
     public override string ToString() => IsAdded ? $"{Title}, on the panel already" : $"{Title}: {Detail}";
 }
 
-/// <summary>An open window, or a source of the studio, to be chosen for a scene or for one half of it.</summary>
+/// <summary>An open window, a program that may be closed, or a source of the studio, to be chosen for a scene or for one half of it.</summary>
 public sealed class PartChoice : ObservableObject
 {
     private string? _mark;
@@ -41,7 +41,18 @@ public sealed class PartChoice : ObservableObject
         (SourceId, _title, _detail, Glyph) = (sourceId, title, detail, icon);
     }
 
+    /// <param name="program">The program the user gave by its file.</param>
+    /// <param name="sourceId">Its source, when the scene that is changed shows it already.</param>
+    public PartChoice(ProgramFile program, string? sourceId = null)
+    {
+        (Program, SourceId, _title, _detail) = (program, sourceId, program.Name, "Opens when you show it");
+        LargeIcon = WindowPictures.IconOf(program.Path);
+    }
+
     private readonly string _title = "", _detail = "";
+    public ProgramFile? Program { get; }
+    /// <summary>The icon of a program, where a window has its picture.</summary>
+    public ImageSource? LargeIcon { get; }
     public string? SourceId { get; }
     public ShareCandidateViewModel? Window { get; }
     public string Title => Window?.Title ?? _title;
@@ -52,7 +63,9 @@ public sealed class PartChoice : ObservableObject
     public ImageSource? Picture => Window?.Picture;
     public ImageSource? Icon => Window?.Icon;
     public string? Placeholder => Window?.Placeholder;
-    public bool IsSource => Window is null;
+    public bool HasGlyph => Window is null && LargeIcon is null;
+    /// <summary>The window's whole title, or where the program is.</summary>
+    public string ToolTip => Program?.Path ?? Title;
     public bool CanShow => Window is null or { CanShare: true };
 
     /// <summary>"Chosen", or which half it is on; null when it is not chosen.</summary>
@@ -61,7 +74,7 @@ public sealed class PartChoice : ObservableObject
 
     /// <summary>A name for the panel. Every Windows app runs in the same program, so its title says more.</summary>
     public string ShortName => Window is null ? Title : Window.Window.ClassName == WindowEnumerator.AppFrameClassName ? Title : Detail;
-    public ScenePart Part => Window is null ? new ScenePart(SourceId) : new ScenePart(null, Window.Window);
+    public ScenePart Part => Program is not null ? new ScenePart(null, null, Program) : Window is null ? new ScenePart(SourceId) : new ScenePart(null, Window.Window);
     public override string ToString() => $"{Title}, {Detail}{(Mark is null ? "" : ", " + Mark.ToLowerInvariant())}";
 }
 
@@ -84,7 +97,7 @@ public sealed class AddSceneViewModel : ObservableObject
     private readonly IReadOnlyList<string> _before = [];
     private SceneType? _type;
     private int _half;
-    private string _name = "", _suggested = "", _hotkey = "";
+    private string _name = "", _suggested = "", _hotkey = "", _programPath = "", _takenPath = "";
     private string? _problem, _file;
     private ImageSource? _picture;
     private bool _busy;
@@ -104,6 +117,8 @@ public sealed class AddSceneViewModel : ObservableObject
         LeftCommand = new RelayCommand(() => ActiveHalf = 0);
         RightCommand = new RelayCommand(() => ActiveHalf = 1);
         ChoosePictureCommand = new RelayCommand(() => ChoosePicture());
+        BrowseProgramCommand = new RelayCommand(BrowseProgram);
+        UsePathCommand = new RelayCommand(UsePath);
         RefreshCommand = new RelayCommand(() => Refresh(newPictures: true));
         NoHotkeyCommand = new RelayCommand(() => Hotkey = "");
         ConfirmCommand = new AsyncCommand(ConfirmAsync, ShowProblem, () => CanConfirm && !_busy);
@@ -123,6 +138,7 @@ public sealed class AddSceneViewModel : ObservableObject
         if (edit.Type == SceneType.Picture)
             _picture = PictureFiles.Of(_studio.Config.FindSource(_before.FirstOrDefault() ?? "")?.PictureFile);
         Enter(edit.Type ?? SceneType.Slides);
+        Problem = main.WhyAsked;
     }
 
     /// <summary>The scene is on the panel; the window can close.</summary>
@@ -148,7 +164,7 @@ public sealed class AddSceneViewModel : ObservableObject
         var c = _studio.Config;
         var keys = c.PanelKeys();
         Kinds.Clear();
-        More("A program", "Any open window: your editor, a game, a document.", "\uE737", SceneType.Window);
+        More("A program", "Your editor, a game, a document. It doesn't have to be open.", "\uE737", SceneType.Window);
         Once("PowerPoint slides", "Only the slide show. Your notes stay with you.", "\uE786", SceneType.Slides);
         More("Two side by side", "Two windows at once, such as code and slides.", "\uE90D", SceneType.Split);
         Once("Clean browser", "Without your tabs, history and sign-ins.", "\uE774", SceneType.Browser);
@@ -198,7 +214,7 @@ public sealed class AddSceneViewModel : ObservableObject
         : IsFixed ? Edited!.DisplayName
         : IsSplit ? "Which two do you want to show?"
         : IsPicture ? "Your picture"
-        : "Which window do you want to show?";
+        : "Which program do you want to show?";
     public string Explanation => IsChoosingKind ? "It gets a place on the panel. Viewers see it only when you click it there."
         : IsFixed ? "Change its name or its hotkey."
         : IsSplit ? "Choose one for each half. Viewers see these two and nothing else."
@@ -206,7 +222,7 @@ public sealed class AddSceneViewModel : ObservableObject
         : "Viewers see only this window: not your desktop, your other windows or notifications.";
 
     public ObservableCollection<PartChoice> Choices { get; } = [];
-    public bool IsEmpty => OffersWindows && Choices.All(c => c.Window is null);
+    public bool IsEmpty => OffersWindows && Choices.All(c => c is { Window: null, Program: null });
     public string ConfirmText => IsEditing ? "Save" : "Add to the panel";
 
     public string Name
@@ -222,6 +238,21 @@ public sealed class AddSceneViewModel : ObservableObject
 
     /// <summary>Only while a scene is changed: a new one gets the first hotkey that is free.</summary>
     public string Hotkey { get => _hotkey; set { if (Set(ref _hotkey, value)) Problem = null; } }
+
+    /// <summary>
+    /// The path of a program that need not be open. As soon as it leads to one, that is chosen; what is wrong with it is
+    /// said when it is complete, or when the user goes on (<see cref="CheckPath"/>).
+    /// </summary>
+    public string ProgramPath
+    {
+        get => _programPath;
+        set
+        {
+            if (!Set(ref _programPath, value)) return;
+            Problem = null;
+            if (ProgramFile.LooksComplete(value)) TakeProgram(value);
+        }
+    }
 
     /// <summary>The picture of a picture scene.</summary>
     public ImageSource? Picture { get => _picture; private set => Set(ref _picture, value); }
@@ -256,8 +287,10 @@ public sealed class AddSceneViewModel : ObservableObject
                     return $"{gone} is not open now. Open it, or choose another window.";
             var chosen = _halves.Take(IsSplit ? 2 : 1).ToList();
             if (chosen.Contains(null))
-                return !IsSplit ? "Choose a window." : ActiveHalf == 0 ? "Click what the left half should show." : "Click what the right half should show.";
+                return !IsSplit ? "Choose a window, or give a path." : ActiveHalf == 0 ? "Click what the left half should show." : "Click what the right half should show.";
             if (IsSplit && ReferenceEquals(chosen[0], chosen[1])) return "Choose two different ones.";
+            if (chosen.OfType<PartChoice>().Any(c => c.Program is { } p && ShareCandidateViewModel.IsBrowser(p.ExeName) && p.Arguments?.Contains("--app", StringComparison.Ordinal) != true)) return ShareCandidateViewModel.BrowserHint;
+            if (!IsSplit && chosen[0]!.Program is not null) return "If it is closed, ShowBright opens it first.";
             var hints = chosen.OfType<PartChoice>().Where(c => c.Window is not null).Select(c => c.Window!.Hint).ToList();
             return hints.FirstOrDefault(h => !h.StartsWith("Viewers see this window alone", StringComparison.Ordinal)) ??
                    (IsSplit ? "" : hints.FirstOrDefault() ?? "");
@@ -270,6 +303,8 @@ public sealed class AddSceneViewModel : ObservableObject
     public ICommand LeftCommand { get; }
     public ICommand RightCommand { get; }
     public ICommand ChoosePictureCommand { get; }
+    public ICommand BrowseProgramCommand { get; }
+    public ICommand UsePathCommand { get; }
     public ICommand RefreshCommand { get; }
     public ICommand NoHotkeyCommand { get; }
     public ICommand ConfirmCommand { get; }
@@ -281,6 +316,22 @@ public sealed class AddSceneViewModel : ObservableObject
         {
             Title = "Choose a picture", Filter = PictureFiles.Filter, InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),
         };
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    };
+
+    /// <summary>
+    /// Asks for the file of a program. It opens at the programs of the Start menu: there everybody finds them by name.
+    /// </summary>
+    internal Func<string?> AskForProgram { get; set; } = () =>
+    {
+        var mine = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Choose a program", Filter = "Programs and shortcuts|*.exe;*.lnk", DereferenceLinks = false,
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms),
+        };
+        // Programs installed for this user only are in another folder.
+        if (Directory.Exists(mine)) dialog.CustomPlaces = [new Microsoft.Win32.FileDialogCustomPlace(mine)];
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     };
 
@@ -304,6 +355,9 @@ public sealed class AddSceneViewModel : ObservableObject
                 if (_studio.MainCamera is { Enabled: true }) Choices.Add(new PartChoice(StudioDefaults.Camera, "Camera", "You", "\uE714"));
                 Choices.Add(new PartChoice(StudioDefaults.Browser, "Clean browser", "Without your tabs", "\uE774"));
             }
+            foreach (var id in _before)
+                if (_studio.Config.FindSource(id)?.Program is { } program) Choices.Add(new PartChoice(program, id));
+            _programPath = _takenPath = !IsSplit && Choices.FirstOrDefault()?.Program is { } its ? its.Path : "";
             Refresh(newPictures: false);
             for (var i = 0; i < Math.Min(_before.Count, IsSplit ? 2 : 1); i++) _halves[i] = ChoiceOf(_before[i]);
             ActiveHalf = IsSplit && _halves[0] is not null && _halves[1] is null ? 1 : 0;
@@ -318,7 +372,7 @@ public sealed class AddSceneViewModel : ObservableObject
         _type = null;
         _timer.Stop();
         Problem = null;
-        (_name, _suggested, _file) = ("", "", null);
+        (_name, _suggested, _file, _programPath) = ("", "", null, "");
         FillKinds();
         PageChanged();
     }
@@ -335,6 +389,12 @@ public sealed class AddSceneViewModel : ObservableObject
 
     private void Pick(PartChoice choice)
     {
+        // A path that was given up says nothing about the window that is chosen now.
+        if (!IsSplit && choice.Program is null && _programPath.Length > 0)
+        {
+            _programPath = "";
+            OnPropertyChanged(nameof(ProgramPath));
+        }
         Problem = null;
         var other = 1 - ActiveHalf;
         var half = IsSplit ? ActiveHalf : 0;
@@ -411,6 +471,53 @@ public sealed class AddSceneViewModel : ObservableObject
         Mark();
         OnPropertyChanged(nameof(IsEmpty));
         Requery();
+    }
+
+    // ------------------------------------------------------------------ a program by its file
+
+    /// <summary>The program gets a card in front of the windows, and is chosen. A shortcut counts as what it leads to.</summary>
+    private void TakeProgram(string typed)
+    {
+        try
+        {
+            var program = ProgramFile.Read(typed);
+            _takenPath = typed;
+            var card = Choices.FirstOrDefault(c => c.Program?.IsSameAs(program) == true);
+            if (card is null) Choices.Insert(Choices.TakeWhile(c => c.Window is null).Count(), card = new PartChoice(program));
+            if (!_halves.Contains(card)) Pick(card);
+            OnPropertyChanged(nameof(IsEmpty));
+            ProgramTaken?.Invoke();
+        }
+        catch (InvalidOperationException e)
+        {
+            Problem = e.Message;
+        }
+        Requery();
+    }
+
+    /// <summary>A program was chosen by its file: its card is at the beginning of the list.</summary>
+    public event Action? ProgramTaken;
+
+    /// <summary>The user leaves the box: a path that leads nowhere is not passed over in silence.</summary>
+    internal void CheckPath()
+    {
+        if (ProgramPath.Trim().Length > 0 && ProgramPath != _takenPath) TakeProgram(ProgramPath);
+    }
+
+    /// <summary>Enter in the box: takes the path, or adds the scene when it is taken already.</summary>
+    private void UsePath()
+    {
+        if (ProgramPath.Trim().Length > 0 && ProgramPath != _takenPath) TakeProgram(ProgramPath);
+        else if (ConfirmCommand.CanExecute(null)) ConfirmCommand.Execute(null);
+    }
+
+    private void BrowseProgram()
+    {
+        if (AskForProgram() is not { } file) return;
+        // A shortcut is shown as such: that is what the user chose.
+        _programPath = "";
+        ProgramPath = file;
+        if (!ProgramFile.LooksComplete(file)) TakeProgram(file);
     }
 
     /// <summary>The name of a program is known a moment after its window is in the list.</summary>

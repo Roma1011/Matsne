@@ -112,6 +112,14 @@ public sealed class SourceDefinition
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool OneWindow { get; set; }
 
+    /// <summary>The program this window belongs to, when the user gave it by its file: ShowBright opens it when it is not open.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ProgramFile? Program { get; set; }
+
+    /// <summary>The file name of what really shows the window, when <see cref="Program"/> only starts it (a launcher, a console program).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ProgramWindow { get; set; }
+
     /// <summary>The title its window had last: tells two windows of one program apart after a restart.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? LastTitle { get; set; }

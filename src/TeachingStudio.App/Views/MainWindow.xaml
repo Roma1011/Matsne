@@ -683,7 +683,8 @@
                                             <StackPanel>
                                                 <views:AspectBox Radius="6" MaxHeight="{DynamicResource SmallPictureHeight}">
                                                     <Grid Background="{DynamicResource WellBrush}">
-                                                        <TextBlock Style="{StaticResource TileIcon}" Text="{Binding Icon}" Visibility="{Binding HasPicture, Converter={StaticResource InverseBoolToVisibility}}" />
+                                                        <TextBlock Style="{StaticResource TileIcon}" Text="{Binding Icon}" Visibility="{Binding ShowsKindIcon, Converter={StaticResource BoolToVisibility}}" />
+                                                        <Image Source="{Binding ProgramIcon}" Width="36" Height="36" RenderOptions.BitmapScalingMode="HighQuality" Visibility="{Binding ShowsProgramIcon, Converter={StaticResource BoolToVisibility}}" />
                                                         <Image Source="{Binding Picture}" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality" />
                                                     </Grid>
                                                 </views:AspectBox>
@@ -691,6 +692,8 @@
                                                 <DockPanel Margin="4,1,4,0">
                                                     <TextBlock Text="Live" DockPanel.Dock="Right" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource LiveBrush}"
                                                                Visibility="{Binding IsLive, Converter={StaticResource BoolToVisibility}}" />
+                                                    <TextBlock Text="Opening…" DockPanel.Dock="Right" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentTextBrush}" AutomationProperties.LiveSetting="Polite"
+                                                               Visibility="{Binding IsOpening, Converter={StaticResource BoolToVisibility}}" />
                                                     <TextBlock Style="{StaticResource Icon}" DockPanel.Dock="Right" Text="&#xE7BA;" FontSize="11" Margin="0,0,5,0" Foreground="{DynamicResource WarnBrush}" ToolTip="{Binding HotkeyProblem}"
                                                                Visibility="{Binding HotkeyProblem, Converter={StaticResource NullToCollapsed}}" />
                                                     <TextBlock Text="{Binding Hotkey}" Style="{StaticResource TileKey}" />

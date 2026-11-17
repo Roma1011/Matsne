@@ -4,8 +4,11 @@ using TeachingStudio.Core.Windowing;
 
 namespace TeachingStudio.Core.Studio;
 
-/// <summary>What a scene, or one half of it, shows: an open window, or a source the studio has (the slides, the camera…).</summary>
-public sealed record ScenePart(string? SourceId, WindowInfo? Window = null);
+/// <summary>
+/// What a scene, or one half of it, shows: an open window, a program that may be closed, or a source the studio has (the
+/// slides, the camera…).
+/// </summary>
+public sealed record ScenePart(string? SourceId, WindowInfo? Window = null, ProgramFile? Program = null);
 
 /// <summary>What was taken off the panel, so that it can be put back.</summary>
 public sealed record RemovedTile(string Key, string Name, int At, SceneDefinition? Scene, IReadOnlyList<SourceDefinition> Sources, bool WasLive);
@@ -179,7 +182,8 @@ public sealed partial class StudioController
         SceneType.Camera => [ReadySource(StudioDefaults.Camera)],
         SceneType.Picture => [PictureSource(name, picture ?? throw new InvalidOperationException("Choose a picture."))],
         SceneType.Window when parts.Count == 1 => [SourceOf(parts[0])],
-        SceneType.Split when parts.Count == 2 && parts[0].SourceId == parts[1].SourceId && parts[0].Window?.Handle == parts[1].Window?.Handle =>
+        SceneType.Split when parts.Count == 2 && parts[0].SourceId == parts[1].SourceId && parts[0].Window?.Handle == parts[1].Window?.Handle &&
+                             (parts[0].Program is { } first ? parts[1].Program is { } second && first.IsSameAs(second) : parts[1].Program is null) =>
             throw new InvalidOperationException("Choose two different windows: one can't be on both halves."),
         SceneType.Split when parts.Count == 2 => [SourceOf(parts[0]), SourceOf(parts[1])],
         _ => throw new InvalidOperationException(type == SceneType.Split ? "Choose what each half shows." : "Choose a window."),
@@ -201,6 +205,7 @@ public sealed partial class StudioController
 
     private string SourceOf(ScenePart part)
     {
+        if (part.Program is { } file) return ProgramSource(file);
         if (part.Window is not { } window) return ReadySource(part.SourceId ?? throw new InvalidOperationException("Choose a window."));
         // A running slide show and the clean browser have rules of their own: without black bars, and found again by themselves.
         var ready = StudioDefaults.CreateReady();
@@ -282,22 +287,35 @@ public sealed partial class StudioController
             // While a Windows app is minimized, only its empty frame is left.
             return same.ExeName == WindowEnumerator.FrameHost ? same with { ExeName = source.Match.Executables[0] } : same;
         }
-        var fitting = open.Where(w => source.Match.Accepts(w, Windows)).ToList();
-        if (bound != IntPtr.Zero) binding.NotThese = [.. fitting.Select(w => w.Handle)];
-        var free = fitting.Where(w => !binding.NotThese.Contains(w.Handle) && !IsAnothers(w)).ToList();
+        var isStarting = DateTime.UtcNow < binding.StartsUntil;
+        var fitting = open.Where(w => Fits(source, w, isStarting)).ToList();
+        if (bound != IntPtr.Zero && !isStarting) binding.NotThese = [.. fitting.Select(w => w.Handle)];
+        var free = fitting.Where(w => !binding.NotThese.Contains(w.Handle) && !IsAnothers(source, w) && !IsForOpening(w)).ToList();
         var found = free.FirstOrDefault(w => w.Title == source.LastTitle) ?? free.OrderBy(w => w.IsMinimized).ThenBy(w => w.ZOrder).FirstOrDefault();
         if (found is not null) source.LastTitle = found.Title;
         return found;
+    }
 
-        bool IsAnothers(WindowInfo w) => Config.UsedSources().Any(other => other.OneWindow && other.Id != source.Id &&
-            (_bindings.GetValueOrDefault(other.Id) is { Handle: var handle } && handle != IntPtr.Zero
-                ? handle == w.Handle
-                : other.LastTitle == w.Title && source.LastTitle != w.Title && other.Match.Accepts(w, Windows)));
+    /// <summary>Another scene shows this window, or did before the restart.</summary>
+    private bool IsAnothers(SourceDefinition source, WindowInfo w) => Config.UsedSources().Any(other => other.OneWindow && other.Id != source.Id &&
+        (_bindings.GetValueOrDefault(other.Id) is { Handle: var handle } && handle != IntPtr.Zero
+            ? handle == w.Handle
+            : other.LastTitle == w.Title && source.LastTitle != w.Title && other.Match.Accepts(w, Windows)));
+
+    /// <summary>While a program is opened for one scene, no other one takes the window that comes; and that one only when it is complete.</summary>
+    private bool IsForOpening(WindowInfo w) => _opening is { } opening && !opening.Before.Contains(w.Handle);
+
+    /// <summary>This window may be found for a source by itself. A program started with arguments, or by another one, is known by its title only.</summary>
+    private bool Fits(SourceDefinition source, WindowInfo w, bool isStarting)
+    {
+        if (source.Program is not { } program || program.IsItself(w.ExeName)) return source.Match.Accepts(w, Windows);
+        if (VideoCallWindows.IsCall(w)) return false;
+        return (isStarting && program.CanHaveOpened(w.ExeName, Windows.GetExePath(w.ProcessId))) || (w.Title == source.LastTitle && IsOf(source, w));
     }
 
     /// <summary>The same program still, whatever its title is now (Windows gives the number of a closed window to new ones).</summary>
     private static bool IsOf(SourceDefinition source, WindowInfo w) =>
-        source.Match.Executables.Contains(w.ExeName, StringComparer.OrdinalIgnoreCase) ||
+        source.Match.Executables.Contains(w.ExeName, StringComparer.OrdinalIgnoreCase) || w.ExeName.Equals(source.ProgramWindow, StringComparison.OrdinalIgnoreCase) ||
         (w is { IsMinimized: true, ClassName: WindowEnumerator.AppFrameClass } && w.ExeName == WindowEnumerator.FrameHost);
 
     private (long At, IReadOnlyList<WindowInfo> Windows) _openWindows;
@@ -333,9 +351,12 @@ public sealed partial class StudioController
     /// <summary>A chosen window of this scene that is not open now: the user can choose another one.</summary>
     public bool LacksItsWindow(SceneDefinition scene) =>
         scene.Type is SceneType.Window or SceneType.Split &&
-        (PartsOf(scene) is var parts && parts.Count < (scene.Type == SceneType.Split ? 2 : 1) || // its source was removed in Sources
-         parts.Any(id => Config.FindSource(id) is { OneWindow: true, Enabled: true } &&
-                         LastStatuses.Any(s => s.SourceId == id && s.State == SourceState.Missing)));
+        (PartsOf(scene) is var parts && parts.Count < PartsNeeded(scene) || parts.Any(IsClosed)); // fewer: its source was removed in Sources
+
+    private static int PartsNeeded(SceneDefinition scene) => scene.Type == SceneType.Split ? 2 : 1;
+
+    private bool IsClosed(string sourceId) => Config.FindSource(sourceId) is { OneWindow: true, Enabled: true } &&
+                                              LastStatuses.Any(s => s.SourceId == sourceId && s.State == SourceState.Missing);
 
     // ------------------------------------------------------------------ names and OBS
 

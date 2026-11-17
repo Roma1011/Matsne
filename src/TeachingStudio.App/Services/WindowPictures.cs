@@ -104,6 +104,16 @@ public static class WindowPictures
         return icon == 0 ? null : ToImage(icon, destroy: ours);
     }
 
+    private static readonly Dictionary<string, ImageSource?> ProgramIcons = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The icon in a program's file, read once; null when it has none.</summary>
+    public static ImageSource? IconOf(string exePath)
+    {
+        if (ProgramIcons.TryGetValue(exePath, out var known)) return known;
+        // The larger one looks right on the panel; ExtractIconEx gives only 32 pixels.
+        return ProgramIcons[exePath] = PrivateExtractIcons(exePath, 0, 64, 64, out var icon, out _, 1, 0) is > 0 and < uint.MaxValue && icon != 0 ? ToImage(icon, destroy: true) : null;
+    }
+
     private static (IntPtr Icon, bool Ours) FindIcon(IntPtr window, string exePath)
     {
         foreach (var kind in new[] { IconBig, IconSmall2, IconSmall })
@@ -155,6 +165,8 @@ public static class WindowPictures
     private static extern IntPtr SendMessageTimeout(IntPtr hWnd, int message, IntPtr w, IntPtr l, uint flags, uint timeout, out IntPtr result);
     [DllImport("user32.dll", EntryPoint = "GetClassLongPtrW")] private static extern IntPtr GetClassLongPtr(IntPtr hWnd, int index);
     [DllImport("user32.dll")] private static extern bool DestroyIcon(IntPtr icon);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "PrivateExtractIconsW")]
+    private static extern uint PrivateExtractIcons(string path, int index, int width, int height, out IntPtr icon, out uint id, uint count, uint flags);
     [DllImport("shell32.dll", CharSet = CharSet.Unicode, EntryPoint = "ExtractIconExW")]
     private static extern uint ExtractIconEx(string path, int index, out IntPtr large, IntPtr small, uint count);
 }

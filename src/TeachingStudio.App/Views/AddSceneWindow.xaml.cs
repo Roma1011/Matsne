@@ -20,6 +20,7 @@ public partial class AddSceneWindow : Window
         DataContext = _vm = vm;
         if (vm.IsFixed) (Height, MinHeight) = (250, 230);
         vm.Done += Close;
+        vm.ProgramTaken += () => PartsScroller.ScrollToTop();
         Closed += (_, _) =>
         {
             vm.Close();
@@ -48,6 +49,12 @@ public partial class AddSceneWindow : Window
     private void OnDoubleClick(object sender, MouseButtonEventArgs e)
     {
         if (e.ChangedButton == MouseButton.Left && !_vm.IsSplit && _vm.ConfirmCommand.CanExecute(null)) _vm.ConfirmCommand.Execute(null);
+    }
+
+    private void OnPathLeft(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        // Not for another program in front, and not for Cancel.
+        if (e.NewFocus is not null && e.NewFocus is not System.Windows.Controls.Button { IsCancel: true }) _vm.CheckPath();
     }
 
     // Global hotkeys swallow their keys, so they are paused while the box for one has the keyboard.

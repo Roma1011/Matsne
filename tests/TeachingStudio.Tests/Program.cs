@@ -31,6 +31,7 @@ public static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if (Environment.GetEnvironmentVariable(TestProgram.Variable) is { Length: > 0 } play && TestProgram.IsMe) return TestProgram.Run(play);
         Console.OutputEncoding = System.Text.Encoding.UTF8;
         if (args is ["--pictures", var folder, var theme, ..])
         {

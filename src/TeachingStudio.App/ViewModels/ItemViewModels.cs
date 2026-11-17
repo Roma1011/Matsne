@@ -19,7 +19,7 @@ public sealed record LogEntry(DateTime Time, string Message, LogLevel Level)
 /// <summary>A large scene button on the main window, with the scene's camera switch.</summary>
 public sealed class SceneTileViewModel(SceneDefinition scene, ICommand switchCommand, ICommand cameraCommand) : ObservableObject
 {
-    private bool _isLive;
+    private bool _isLive, _isOpening;
     private ImageSource? _picture;
     private string _hotkey = scene.Hotkey;
     private string? _hotkeyProblem;
@@ -38,9 +38,25 @@ public sealed class SceneTileViewModel(SceneDefinition scene, ICommand switchCom
     public string Hotkey { get => _hotkey; set => Set(ref _hotkey, value); }
     public string? HotkeyProblem { get => _hotkeyProblem; set => Set(ref _hotkeyProblem, value); }
     public bool IsLive { get => _isLive; set => Set(ref _isLive, value); }
+    /// <summary>Its program was started; the scene goes live when the window is there.</summary>
+    public bool IsOpening { get => _isOpening; set => Set(ref _isOpening, value); }
     /// <summary>What viewers see, or would see, in this scene; null while none of its windows is open.</summary>
-    public ImageSource? Picture { get => _picture; set { if (Set(ref _picture, value)) OnPropertyChanged(nameof(HasPicture)); } }
+    public ImageSource? Picture
+    {
+        get => _picture;
+        set
+        {
+            if (!Set(ref _picture, value)) return;
+            OnPropertyChanged(nameof(HasPicture));
+            OnPropertyChanged(nameof(ShowsProgramIcon));
+            OnPropertyChanged(nameof(ShowsKindIcon));
+        }
+    }
     public bool HasPicture => Picture is not null;
+    /// <summary>The icon of the program the user gave by its file: it stands there while the program is closed.</summary>
+    public ImageSource? ProgramIcon { get; init; }
+    public bool ShowsProgramIcon => !HasPicture && ProgramIcon is not null;
+    public bool ShowsKindIcon => !HasPicture && ProgramIcon is null;
     public override string ToString() => DisplayName;
 
     public bool HasCameraSwitch => Scene.HasCameraSwitch;

@@ -206,6 +206,10 @@ public sealed class ShareCandidateViewModel(WindowInfo window, bool isShared) : 
     private static readonly string[] Browsers =
         ["msedge.exe", "chrome.exe", "firefox.exe", "brave.exe", "opera.exe", "vivaldi.exe"];
 
+    /// <summary>A program with tabs: more than the page of now can get into the picture.</summary>
+    internal static bool IsBrowser(string exeName) => Browsers.Contains(exeName, StringComparer.OrdinalIgnoreCase);
+    internal const string BrowserHint = "Viewers see every tab you open in this window, and its address bar.";
+
     private WindowInfo _window = window;
     private bool _isShared = isShared;
     private ImageSource? _picture;
@@ -231,7 +235,7 @@ public sealed class ShareCandidateViewModel(WindowInfo window, bool isShared) : 
 
     public string Hint => _hidesFromCapture ? "This program hides its window from every screen capture: viewers would see only black."
         : _window.IsMinimized ? "This window is minimized. It is restored when you share it."
-        : Browsers.Contains(_window.ExeName, StringComparer.OrdinalIgnoreCase) ? "Viewers see every tab you open in this window, and its address bar."
+        : IsBrowser(_window.ExeName) ? BrowserHint
         : "Viewers see this window alone, also while other windows cover it.";
 
     public void Update(WindowInfo now, bool isShared)
