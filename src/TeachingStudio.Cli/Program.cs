@@ -4,6 +4,10 @@ using TeachingStudio.Core.Studio;
 // ShowBright command line: the same engine as the control panel, for setup, diagnostics and
 // automation (Stream Deck, scripts). Run without arguments for help.
 
+// AI programs start this one. Before anything else: it must neither read settings nor write a word of its own.
+if (args is ["mcp", ..]) return await TeachingStudio.Cli.AssistantHost.RunAsync(ownData: args.Contains("--data"));
+if (args is ["mcp-disconnect"]) return TeachingStudio.Cli.AssistantHost.Disconnect();
+
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 var store = new StudioConfigStore();
 await using var studio = new StudioController(store);
@@ -228,9 +232,10 @@ static string ReadSecret()
 static void PrintHelp() => Console.WriteLine("""
     ShowBright CLI
 
-    Every command except windows and password drives OBS, so it works only with the OBS engine
+    Every command except mcp, windows and password drives OBS, so it works only with the OBS engine
     (Settings → What builds the viewers' picture).
 
+      mcp                    For AI programs: lets them work with ShowBright (Settings → AI assistants)
       status                 Connection, video settings, scenes and source status
       setup                  Create/repair ShowBright's profile and scene collection (backs up first)
       sync [--watch]         Bind window sources to their current windows and apply crops
