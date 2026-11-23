@@ -26,7 +26,11 @@ public sealed partial class StudioController
     /// <summary>The source of a program; one that shows it already serves two scenes.</summary>
     private string ProgramSource(ProgramFile file)
     {
-        if (Config.Sources.FirstOrDefault(s => s.Program is { } p && p.IsSameAs(file)) is { } same) return same.Id;
+        if (Config.Sources.FirstOrDefault(s => s.Program is { } p && p.IsSameAs(file)) is { } same)
+        {
+            if (!file.NeedsClick) TrustProgram(same.Id); // chosen by the user this time
+            return same.Id;
+        }
         var source = new SourceDefinition
         {
             ObsName = FreeSourceName(file.Name), Kind = SourceKind.Window, OneWindow = true, Program = file,
@@ -47,6 +51,12 @@ public sealed partial class StudioController
         var parts = PartsOf(scene);
         var closed = parts.Where(IsClosed).ToList();
         return parts.Count == PartsNeeded(scene) && closed.All(id => Config.FindSource(id)?.Program is not null) ? closed : [];
+    }
+
+    /// <summary>The user wants this program: from now on an assistant may have it opened too.</summary>
+    public void TrustProgram(string sourceId)
+    {
+        if (Config.FindSource(sourceId) is { Program: { NeedsClick: true } program } source) source.Program = program with { NeedsClick = false };
     }
 
     /// <summary>

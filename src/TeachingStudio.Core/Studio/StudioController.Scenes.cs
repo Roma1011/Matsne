@@ -23,7 +23,8 @@ public sealed partial class StudioController
     /// <param name="name">Its name on the panel; a number is added when there is one with that name.</param>
     /// <param name="parts">What the picture shows; two are put beside each other. For a picture, nothing.</param>
     /// <param name="picture">The file of a picture; it is copied.</param>
-    public async Task<SceneDefinition> AddSceneAsync(SceneType type, string name, IReadOnlyList<ScenePart> parts, string? picture = null)
+    /// <param name="hotkey">Its hotkey, which has to be free; when left out, the first one that is.</param>
+    public async Task<SceneDefinition> AddSceneAsync(SceneType type, string name, IReadOnlyList<ScenePart> parts, string? picture = null, string? hotkey = null)
     {
         var sources = AllDifferent(SourcesFor(type, name, await AwakeAsync(parts), picture));
         name = FreeName(name);
@@ -32,7 +33,7 @@ public sealed partial class StudioController
             Key = "s" + Guid.NewGuid().ToString("N")[..8], Type = type,
             DisplayName = name, ObsName = FreeSceneObsName(name),
             Icon = IconOf(type), Description = Describe(type, sources),
-            Hotkey = StudioDefaults.FreeSceneHotkey(Config), Items = StudioDefaults.Layout(Config, sources),
+            Hotkey = hotkey ?? StudioDefaults.FreeSceneHotkey(Config), Items = StudioDefaults.Layout(Config, sources),
         };
         Config.Tiles = [.. Config.PanelKeys(), scene.Key];
         Config.Scenes.Add(scene);
@@ -153,6 +154,9 @@ public sealed partial class StudioController
         if (removed.Scene is { } scene)
         {
             foreach (var source in removed.Sources.Where(s => Config.FindSource(s.Id) is null)) Config.Sources.Add(source);
+            // An assistant may have added others meanwhile: they keep the name and the hotkey they got.
+            scene.DisplayName = FreeName(scene.DisplayName);
+            if (StudioDefaults.UseOf(Config, scene.Hotkey) is not null) scene.Hotkey = StudioDefaults.FreeSceneHotkey(Config);
             Config.Scenes.Add(scene);
         }
         keys.Insert(Math.Min(removed.At, keys.Count), removed.Key);

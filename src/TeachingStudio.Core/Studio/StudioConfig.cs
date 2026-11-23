@@ -236,6 +236,15 @@ public sealed class InkSettings
     public bool Fade { get; set; }
 }
 
+/// <summary>AI assistants that work with ShowBright (Settings, AI assistants).</summary>
+public sealed class AssistantSettings
+{
+    /// <summary>They may see the panel, and fill, change and arrange it.</summary>
+    public bool Allowed { get; set; }
+    /// <summary>They may also change what viewers see.</summary>
+    public bool MayShow { get; set; }
+}
+
 /// <summary>Going live. The stream keys are not here: see <see cref="SecretStore"/>.</summary>
 public sealed class LiveSettings
 {
@@ -408,6 +417,7 @@ public sealed class StudioConfig
     public string CompactHotkey { get; set; } = StudioDefaults.CompactHotkey;
     public RecordingSettings Recording { get; set; } = new();
     public LiveSettings Live { get; set; } = new();
+    public AssistantSettings Assistants { get; set; } = new();
     public PanelSettings Panel { get; set; } = new();
     public CardSettings Cards { get; set; } = new();
     /// <summary>The lessons prepared beforehand.</summary>

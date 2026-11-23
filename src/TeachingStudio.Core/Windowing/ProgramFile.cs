@@ -13,11 +13,16 @@ namespace TeachingStudio.Core.Windowing;
 /// <param name="Name">What people call it: the name of its shortcut, or the one written in the file.</param>
 /// <param name="Arguments">What a shortcut starts it with.</param>
 /// <param name="Folder">The folder a shortcut starts it in.</param>
+/// <param name="NeedsClick">
+/// An AI assistant gave its path, and it is none of the installed programs: it is started for the first time only when the
+/// user clicks its scene.
+/// </param>
 public sealed record ProgramFile(
     string Path,
     string Name,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Arguments = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Folder = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Folder = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool NeedsClick = false)
 {
     [JsonIgnore] public string ExeName => System.IO.Path.GetFileName(Path);
 
@@ -123,6 +128,12 @@ public sealed record ProgramFile(
             Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         }.Contains(folder.TrimEnd('\\'), StringComparer.OrdinalIgnoreCase);
     }
+
+    /// <summary>Where only an installer of the whole computer can put a program.</summary>
+    [JsonIgnore] public bool IsInstalled =>
+        IsUnder(Path, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles)) || IsUnder(Path, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86)) ||
+        System.IO.Path.GetDirectoryName(Path) is { } own &&
+        (own.Equals(Environment.GetFolderPath(Environment.SpecialFolder.Windows), StringComparison.OrdinalIgnoreCase) || own.Equals(Environment.SystemDirectory, StringComparison.OrdinalIgnoreCase));
 
     private static bool IsUnder(string path, string folder) =>
         folder.Length > 0 && (path.Equals(folder, StringComparison.OrdinalIgnoreCase) || path.StartsWith(folder.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase));

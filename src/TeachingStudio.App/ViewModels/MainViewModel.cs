@@ -21,7 +21,7 @@ namespace TeachingStudio.App.ViewModels;
 /// State and commands of the main control panel. Owns the engine (built-in, or the connection loop to OBS), the
 /// source sync loop, the audience view, the program preview and the global hotkeys.
 /// </summary>
-public sealed class MainViewModel : ObservableObject, IAsyncDisposable
+public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 {
     private const int MaxLogEntries = 250;
 
@@ -43,6 +43,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private readonly DispatcherTimer _thumbnailTimer;
     private readonly SceneThumbnails _thumbnails;
     private readonly List<string> _hotkeyProblems = [];
+    /// <summary>Those that are in the log already: hotkeys are registered again with every change of the panel.</summary>
+    private readonly HashSet<string> _toldProblems = [];
 
     private bool _connecting;
     private bool _syncing;
@@ -87,7 +89,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         StartObsCommand = new RelayCommand(StartObs);
         AddSceneCommand = new RelayCommand(() => AddSceneRequested?.Invoke(null), () => !_busy);
         BringBackCommand = new AsyncCommand(BringBackEarlierAsync, OnError);
-        UndoRemoveCommand = new AsyncCommand(UndoRemoveAsync, OnError, () => _removed is not null);
+        UndoRemoveCommand = new AsyncCommand(UndoRemoveAsync, OnError, () => _removed.Count > 0);
         _undoTimer.Tick += (_, _) => ForgetRemoved();
         OpenSourcesCommand = new RelayCommand(() => OpenSourcesRequested?.Invoke());
         OpenSettingsCommand = new RelayCommand(page => OpenSettingsRequested?.Invoke(page as string));
@@ -545,6 +547,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         NextPartHotkey = RegisterGlobal(_studio.Config.NextPartHotkey, "Next part hotkey", () => Press(Lesson.IsRunning ? Lesson.NextCommand : Lesson.StartCommand));
         CompactHotkey = RegisterGlobal(_studio.Config.CompactHotkey, "Compact bar hotkey", () => CompactRequested?.Invoke());
         foreach (var name in new[] { nameof(SnapshotHotkey), nameof(NextPartHotkey), nameof(CompactHotkey), nameof(SnapshotToolTip), nameof(CompactToolTip) }) OnPropertyChanged(name);
+        if (!_hotkeysSuspended) _toldProblems.IntersectWith(_hotkeyProblems); // one that comes back is told again
 
         static void Press(ICommand command)
         {
@@ -561,7 +564,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private void HotkeyFails(string problem)
     {
         _hotkeyProblems.Add(problem);
-        Log(problem, LogLevel.Warning);
+        if (_toldProblems.Add(problem)) Log(problem, LogLevel.Warning);
     }
 
     /// <summary>Registers one global hotkey; returns it as shown to the user, or "" when it is unset or unavailable.</summary>
@@ -838,6 +841,12 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             AddSceneRequested?.Invoke(scene);
             return;
         }
+        await ShowNowAsync(key, scene);
+    }
+
+    /// <summary>The scene goes on air. A minimized window comes back, and the clean browser starts by itself.</summary>
+    private async Task ShowNowAsync(string key, SceneDefinition? scene)
+    {
         if (scene?.Type is not null)
             foreach (var window in _studio.PartsOf(scene).Select(_studio.WindowNow).OfType<WindowInfo>().Where(w => w.IsMinimized)) RestoreWindow(window.Handle);
         await SwitchSceneAsync(key);
@@ -859,10 +868,22 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     /// </summary>
     /// <param name="scene">The scene.</param>
     /// <param name="closed">Its sources whose programs are not open.</param>
-    /// <param name="ask">When no window comes, the user is asked to choose one.</param>
-    private async Task OpenAndShowAsync(SceneDefinition scene, IReadOnlyList<string> closed, bool ask)
+    /// <param name="ask">The user clicked it: when no window comes, they are asked to choose one.</param>
+    /// <returns>Null when viewers see it, otherwise why not.</returns>
+    private async Task<string?> OpenAndShowAsync(SceneDefinition scene, IReadOnlyList<string> closed, bool ask)
     {
-        if (_opening?.Key == scene.Key) return; // an impatient second click
+        const string Changed = "Something else was chosen meanwhile.";
+        if (_opening?.Key == scene.Key) return $"{scene.DisplayName} is being opened already."; // an impatient second click
+        if (ask)
+        {
+            foreach (var id in closed) _studio.TrustProgram(id);
+        }
+        else if (closed.Select(_studio.Config.FindSource).FirstOrDefault(s => s?.Program?.NeedsClick == true)?.Program is { } unknown)
+        {
+            var wait = $"{unknown.Name} is not open. An assistant gave its path ({unknown.Path}), so it is started for the first time only when the user clicks {scene.DisplayName}.";
+            Log(wait, LogLevel.Warning);
+            return wait;
+        }
         ForgetOpening();
         var wish = new CancellationTokenSource();
         _opening = (scene.Key, wish);
@@ -874,21 +895,23 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
                 var name = _studio.Config.FindSource(id)?.Program?.Name ?? scene.DisplayName;
                 Log($"Opening {name}. {scene.DisplayName} goes live when its window is there.");
                 if (await _studio.OpenProgramAsync(id, wish.Token)) continue;
-                if (wish.IsCancellationRequested) return;
+                if (wish.IsCancellationRequested) return Changed;
                 Forget();
                 var why = $"ShowBright found no window that surely belongs to {name}. If it is open, choose its window here.";
                 Log(why, LogLevel.Warning);
                 if (ask) AskAgain(why);
-                return;
+                return why;
             }
             // The scene can be gone from the panel by now, or changed.
-            if (wish.IsCancellationRequested || _studio.Config.FindScene(scene.Key) != scene || !CanControlScenes) return;
+            if (wish.IsCancellationRequested || _studio.Config.FindScene(scene.Key) != scene || !CanControlScenes) return Changed;
             Forget();
             await SwitchSceneAsync(scene.Key);
+            return null;
         }
         catch (OperationCanceledException)
         {
             Log($"{scene.DisplayName} is not shown: something else was chosen.");
+            return Changed;
         }
         catch (Exception e)
         {
@@ -896,6 +919,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             OnError(e);
             // Its file was moved or removed: here another one can be given.
             if (ask && closed.Any(id => _studio.Config.FindSource(id)?.Program is { } p && !File.Exists(p.Path))) AskAgain(e.Message);
+            return e.Message;
         }
         finally
         {
@@ -937,18 +961,20 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     // ------------------------------------------------------------------ filling the panel
 
-    private RemovedTile? _removed;
+    /// <summary>One, or all that an assistant took off in a row.</summary>
+    private readonly List<RemovedTile> _removed = [];
     /// <summary>Long enough to notice that it was the wrong one.</summary>
     private readonly DispatcherTimer _undoTimer = new() { Interval = TimeSpan.FromSeconds(20) };
 
     /// <summary>What was removed a moment ago and can be put back; null when there is nothing.</summary>
-    public string? RemovedText => _removed is { } r ? $"{r.Name} is off the panel.{(r.WasLive ? " Nothing is live now." : "")}" : null;
+    public string? RemovedText => _removed.Count == 0 ? null
+        : (_removed.Count == 1 ? $"{_removed[0].Name} is off the panel." : $"{_removed.Count} tiles are off the panel.") + (_removed.Any(r => r.WasLive) ? " Nothing is live now." : "");
 
     /// <summary>Puts a new scene at the end of the panel. Viewers go on seeing what they see.</summary>
-    internal async Task AddSceneAsync(SceneType type, string name, IReadOnlyList<ScenePart> parts, string? picture = null)
+    internal async Task<SceneDefinition> AddSceneAsync(SceneType type, string name, IReadOnlyList<ScenePart> parts, string? picture = null, string? hotkey = null)
     {
-        ForgetRemoved();
-        var scene = await _studio.AddSceneAsync(type, name, parts, picture);
+        if (!IsAssistant) ForgetRemoved();
+        var scene = await _studio.AddSceneAsync(type, name, parts, picture, hotkey);
         ErrorText = null;
         PanelChanged();
         Log(type switch
@@ -958,12 +984,13 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             _ when parts.Any(p => p.Program is not null) => $"{scene.DisplayName} is on the panel. A click shows it, and opens the program when it is not open.",
             _ => $"{scene.DisplayName} is on the panel. Click it to show it.",
         }, LogLevel.Success);
+        return scene;
     }
 
     /// <summary>Puts Free share, the whiteboard or the break on the panel.</summary>
     internal void AddTile(string key, string name)
     {
-        ForgetRemoved();
+        if (!IsAssistant) ForgetRemoved();
         _studio.AddTile(key);
         PanelChanged();
         Log($"{name} is on the panel. Click it to show it.", LogLevel.Success);
@@ -1026,30 +1053,36 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     internal async Task RemoveTileAsync(string key)
     {
-        ForgetRemoved();
+        // An assistant takes off several at once; all of them can come back.
+        if (!IsAssistant) ForgetRemoved();
         if (_opening?.Key == key) ForgetOpening();
-        _removed = await _studio.RemoveTileAsync(key);
-        if (_removed is null) return;
+        if (await _studio.RemoveTileAsync(key) is not { } removed) return;
+        _removed.Add(removed);
+        _undoTimer.Stop();
         _undoTimer.Start();
         PanelChanged();
         OnPropertyChanged(nameof(RemovedText));
-        Log(RemovedText!);
+        Log($"{removed.Name} is off the panel.{(removed.WasLive ? " Nothing is live now." : "")}");
     }
 
     private async Task UndoRemoveAsync()
     {
-        if (_removed is not { } removed) return;
+        var all = _removed.ToList();
         ForgetRemoved();
-        await _studio.RestoreTileAsync(removed);
-        PanelChanged();
-        Log($"{removed.Name} is back on the panel.", LogLevel.Success);
+        // The last one first: each finds the panel as it was when it was taken off.
+        foreach (var removed in Enumerable.Reverse(all))
+        {
+            await _studio.RestoreTileAsync(removed);
+            PanelChanged();
+            Log($"{removed.Name} is back on the panel.", LogLevel.Success);
+        }
     }
 
     private void ForgetRemoved()
     {
         _undoTimer.Stop();
-        if (_removed is null) return;
-        _removed = null;
+        if (_removed.Count == 0) return;
+        _removed.Clear();
         OnPropertyChanged(nameof(RemovedText));
     }
 
@@ -1184,7 +1217,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         await SyncAsync();
     }
 
-    private async Task ToggleSceneCameraAsync(string key)
+    internal async Task ToggleSceneCameraAsync(string key)
     {
         try
         {
@@ -1527,6 +1560,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             _dispatcher.BeginInvoke(() => Log(message, level));
             return;
         }
+        if (_askedBy.Value is { } who) message = $"{message.TrimEnd('.')}. Asked by {who}.";
         var entry = new LogEntry(DateTime.Now, message, level);
         _file?.Write(level.ToString(), message, entry.Time);
         LogEntries.Insert(0, entry);
