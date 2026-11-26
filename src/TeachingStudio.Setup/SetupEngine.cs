@@ -4,6 +4,7 @@ using System.IO.Compression;
 using System.Reflection;
 using System.Text;
 using Microsoft.Win32;
+using TeachingStudio.Core.Assistants;
 
 namespace TeachingStudio.Setup;
 
@@ -23,6 +24,7 @@ public static class Product
     /// <summary>What this version brings, shown when Setup updates an older version.</summary>
     public static readonly string[] WhatsNew =
     [
+        "Connect an AI program such as Claude and tell it what you need: it adds scenes and prepares sessions for you.",
         "A program on the panel no longer has to be open: give its path, and ShowBright opens it when you show it.",
         "An empty panel that you fill yourself: add a program, slides, two windows side by side, your camera, a picture and more.",
         "Go live on Twitch and YouTube from ShowBright itself: paste your stream key once, then press Go live.",
@@ -129,6 +131,17 @@ public static class SetupEngine
     /// </summary>
     public static bool IsAppRunning(string? folder = null) => 
         new[] { "ShowBright", "ShowBright.Cli", "TeachingStudio", "TeachingStudio.Cli" }.Any(name => IsRunning(name, folder));
+
+    /// <summary>
+    /// AI programs keep ShowBright's command line running as long as they are open themselves. Those that run from the
+    /// folder end now, and no new one stays until the result is disposed. ShowBright itself is left alone.
+    /// </summary>
+    private static IDisposable HoldAssistants(string folder)
+    {
+        var hold = AssistantStop.Hold(folder);
+        for (var i = 0; i < 50 && IsRunning("ShowBright.Cli", folder); i++) Thread.Sleep(100);
+        return hold;
+    }
 
     public static bool IsLiveDrawRunning() => IsRunning("LiveDraw", null);
 
@@ -243,6 +256,7 @@ public static class SetupEngine
         if (!payload.HasApp) return new SetupOutcome(SetupResult.Failed, "This copy of Setup contains no program files.");
 
         var folder = Path.GetFullPath(options.Folder.Trim()).TrimEnd('\\');
+        using var hold = HoldAssistants(folder);
         if (IsAppRunning(folder))
             return new SetupOutcome(SetupResult.AppRunning, "ShowBright is open. Close its window (X), then click Try again. Setup never closes it for you.");
         var previous = options.Previous is { OldName: true } p && File.Exists(Path.Combine(p.Folder, OldProduct.ExeName))
@@ -414,6 +428,7 @@ public static class SetupEngine
         var log = new SetupLog(report);
         shortcuts ??= new InstallOptions();
         folder = Path.GetFullPath(folder).TrimEnd('\\');
+        using var hold = HoldAssistants(folder);
         if (IsAppRunning(folder))
             return new SetupOutcome(SetupResult.AppRunning, "ShowBright is open. Close its window (X), then click Try again.");
         if (!File.Exists(Path.Combine(folder, Product.ExeName)) && !File.Exists(Path.Combine(folder, Product.ManifestName)))
@@ -421,6 +436,7 @@ public static class SetupEngine
 
         try
         {
+            DisconnectAssistants(folder, log);
             var self = Environment.ProcessPath;
             var removed = 0;
             foreach (var relative in ReadManifest(folder))
@@ -448,6 +464,26 @@ public static class SetupEngine
         {
             log.Add("FAILED: " + ex.Message);
             return new SetupOutcome(SetupResult.Failed, ex.Message);
+        }
+    }
+
+    /// <summary>The AI programs that were connected would go on looking for ShowBright: the command line takes it out of their settings.</summary>
+    private static void DisconnectAssistants(string folder, SetupLog log)
+    {
+        var cli = Path.Combine(folder, "ShowBright.Cli.exe");
+        if (!File.Exists(cli)) return;
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(cli, "mcp-disconnect") { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = folder });
+            if (process is null) return;
+            if (process.WaitForExit(TimeSpan.FromSeconds(60))) return;
+            process.Kill(entireProcessTree: true);
+            process.WaitForExit(TimeSpan.FromSeconds(5));
+            log.Add("The AI programs did not answer; ShowBright may still be in their settings.");
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            log.Add("ShowBright may still be in the settings of AI programs: " + ex.Message);
         }
     }
 

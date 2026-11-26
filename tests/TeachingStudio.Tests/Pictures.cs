@@ -33,6 +33,38 @@ internal static class Pictures
         app.Run();
     }
 
+    /// <summary>AI programs that are not really there: one connected, one just now, one not, and one whose settings are broken.</summary>
+    private static async Task ConnectAssistantsAsync(SettingsViewModel settings)
+    {
+        var root = Directory.CreateTempSubdirectory("ts-pictures-ai").FullName;
+        try
+        {
+            void Put(string text, params string[] path)
+            {
+                var file = Path.Combine([root, .. path]);
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                File.WriteAllText(file, text);
+            }
+            Put("", "ShowBright.Cli.exe");
+            Put("{}", "roaming", "Claude", "claude_desktop_config.json");
+            Put("{}", "home", ".cursor", "mcp.json");
+            Put("{ // mine\n}", "roaming", "Code", "User", "mcp.json");
+            Put("", "home", ".codex", "config.toml");
+            var places = new TeachingStudio.Core.Assistants.AssistantPlaces(Path.Combine(root, "home"), Path.Combine(root, "roaming"), Path.Combine(root, "local"));
+            settings.Assistants = new AssistantsViewModel(settings.Assistants.Main, () => places, Path.Combine(root, "ShowBright.Cli.exe"));
+            await settings.Assistants.RefreshAsync();
+            foreach (var name in new[] { "Claude", "Visual Studio Code" })
+            {
+                settings.Assistants.Rows.Single(r => r.Name == name).Command.Execute(null);
+                await Task.Delay(400);
+            }
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     private static async Task DrawAsync(string folder, PanelTheme theme, string? only)
     {
         Directory.CreateDirectory(folder);
@@ -81,9 +113,10 @@ internal static class Pictures
 
                 var settings = new SettingsWindow(main) { ShowActivated = false };
                 settings.Show();
-                foreach (var page in new[] { "General", "Viewers' picture", "Hotkeys", "Recording", "Clean browser", "Engine", "About" })
+                foreach (var page in new[] { "General", "Viewers' picture", "Hotkeys", "Recording", "Clean browser", "AI assistants", "Engine", "About" })
                 {
                     settings.ShowPage(page);
+                    if (page == "AI assistants") await ConnectAssistantsAsync((SettingsViewModel)settings.DataContext);
                     await Draw(settings, $"settings-{page.ToLowerInvariant().Replace(" ", "-").Replace("'", "")}-{name}");
                 }
                 settings.Close();

@@ -18,6 +18,8 @@ public partial class SettingsWindow : Window
         _main = main;
         _vm = new SettingsViewModel(main);
         DataContext = _vm;
+        // Also when the user comes back from an AI program that was just installed, connected or closed.
+        Activated += async (_, _) => { if (AssistantsPage.IsChecked == true) await _vm.Assistants.RefreshAsync(); };
         Closed += (_, _) =>
         {
             _main.SuspendHotkeys(false);
@@ -32,7 +34,11 @@ public partial class SettingsWindow : Window
             if (page.Content as string == name) page.IsChecked = true;
     }
 
-    private void OnPageChosen(object sender, RoutedEventArgs e) => Scroller?.ScrollToTop();
+    private async void OnPageChosen(object sender, RoutedEventArgs e)
+    {
+        Scroller?.ScrollToTop();
+        if (ReferenceEquals(sender, AssistantsPage) && _vm is not null) await _vm.Assistants.RefreshAsync();
+    }
 
     private void OnPasswordChanged(object sender, RoutedEventArgs e) =>
         _vm.NewPassword = PasswordInput.Password.Length == 0 ? null : PasswordInput.Password;

@@ -16,8 +16,10 @@
     <DebugType>embedded</DebugType>
     <!-- WPF Fluent theme (ThemeMode) is marked experimental; we opt in deliberately, as the app does. -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
+    <DefineConstants>$(DefineConstants);SETUP</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\TeachingStudio.Core\Assistants\AssistantStop.cs" Link="AssistantStop.cs" />
     <Resource Include="..\TeachingStudio.App\Assets\logo.png" Link="Assets\logo.png" />
     <Resource Include="..\TeachingStudio.App\Assets\ShowBright.ico" Link="Assets\ShowBright.ico" />
     <Page Include="..\TeachingStudio.App\Themes\Dark.xaml" Link="Themes\Dark.xaml" />

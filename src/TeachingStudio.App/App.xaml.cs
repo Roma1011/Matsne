@@ -4,6 +4,7 @@ using System.Windows.Data;
 using TeachingStudio.App.Services;
 using TeachingStudio.App.ViewModels;
 using TeachingStudio.App.Views;
+using TeachingStudio.Core.Assistants;
 using TeachingStudio.Core.Studio;
 
 namespace TeachingStudio.App;
@@ -16,6 +17,7 @@ public partial class App : Application
     private EventWaitHandle? _showRequest;
     private StudioLog? _log;
     private MainViewModel? _main;
+    private AssistantListener? _assistants;
     private DateTime _lastErrorShown;
 
     protected override async void OnStartup(StartupEventArgs e)
@@ -56,6 +58,10 @@ public partial class App : Application
             // The very first start opens the setup guide; afterwards it is in the menu.
             if (!controller.Config.SetupCompleted) _main.OpenSetupGuideCommand.Execute(null);
             await _main.StartAsync();
+            var commands = new AssistantCommands(_main);
+            _assistants = new AssistantListener(AssistantPipe.NameFor(ownData: data is not null), call => Dispatcher.InvokeAsync(() => commands.RunAsync(call)).Task.Unwrap(),
+                problem => _main.Log($"AI assistants can't reach ShowBright: {problem}", LogLevel.Warning));
+            _assistants.Start();
         }
         catch (Exception ex)
         {
@@ -105,6 +111,7 @@ public partial class App : Application
 
     protected override async void OnExit(ExitEventArgs e)
     {
+        _assistants?.Dispose();
         if (_main is not null)
         {
             await _main.DisposeAsync();

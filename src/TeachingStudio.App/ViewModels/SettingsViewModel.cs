@@ -9,7 +9,10 @@ using TeachingStudio.Core.Studio;
 
 namespace TeachingStudio.App.ViewModels;
 
-/// <summary>The pages of Settings. Nothing is changed until Save, except the theme, which can be seen at once.</summary>
+/// <summary>
+/// The pages of Settings. Nothing is changed until Save, except the theme, which can be seen at once, and the page AI
+/// assistants, which changes other programs.
+/// </summary>
 public sealed class SettingsViewModel : ObservableObject
 {
     private readonly MainViewModel _main;
@@ -20,6 +23,7 @@ public sealed class SettingsViewModel : ObservableObject
     {
         _main = main;
         _studio = main.Studio;
+        Assistants = new AssistantsViewModel(main);
         var c = _studio.Config;
 
         UseBuiltInEngine = c.Engine == OutputEngine.BuiltIn;
@@ -123,6 +127,12 @@ public sealed class SettingsViewModel : ObservableObject
     /// <summary>The window closes: what was tried and not saved is undone.</summary>
     public void Forget() => PanelThemes.Apply(_studio.Config.Panel.Theme);
 
+    // ------------------------------------------------------------------ AI assistants
+
+    private AssistantsViewModel _assistants = null!;
+    /// <summary>Only the pictures for the documentation give another one, with AI programs of their own.</summary>
+    public AssistantsViewModel Assistants { get => _assistants; internal set => Set(ref _assistants, value); }
+
     // ------------------------------------------------------------------ what viewers read
 
     private StudentTexts _language;
@@ -149,6 +159,8 @@ public sealed class SettingsViewModel : ObservableObject
     public string Copyright => AppInfo.Copyright;
     public IReadOnlyList<string> News { get; } =
     [
+        "Connect an AI program such as Claude, and tell it in your own words what you need: “Add these scenes.” Settings, AI assistants.",
+        "A program on the panel no longer has to be open: give its path, and ShowBright opens it when you show it.",
         "An empty panel that you fill yourself: add a program, slides, two windows side by side, a clean browser, the camera, a picture, the whiteboard or a break.",
         "Put the tiles in your own order, give them names and hotkeys, and take off what you don't need.",
         "Go live on Twitch and YouTube from ShowBright itself: paste your stream key once, then press Go live.",

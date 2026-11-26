@@ -59,7 +59,7 @@ internal sealed class PaletteItems(MainViewModel main)
         foreach (var (page, words) in new[]
                  {
                      ("General", "theme light dark language privacy"), ("Viewers' picture", "break texts language quality"), ("Hotkeys", "keys shortcuts"),
-                     ("Recording", "microphone folder chapters"), ("Clean browser", "edge chrome demo"), ("Engine", "obs websocket"), ("About", "version log problem report news"),
+                     ("Recording", "microphone folder chapters"), ("Clean browser", "edge chrome demo"), ("AI assistants", "mcp claude cursor codex chatgpt copilot agent connect api artificial intelligence"), ("Engine", "obs websocket"), ("About", "version log problem report news"),
                  })
             items.Add(new PaletteItem($"Settings: {page}", "Open", "\uE713", main.OpenSettingsCommand, page, "", words));
 

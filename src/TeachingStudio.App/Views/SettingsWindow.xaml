@@ -48,6 +48,7 @@
                     <RadioButton x:Name="HotkeysPage" Style="{StaticResource Page}" Content="Hotkeys" />
                     <RadioButton x:Name="RecordingPage" Style="{StaticResource Page}" Content="Recording" />
                     <RadioButton x:Name="BrowserPage" Style="{StaticResource Page}" Content="Clean browser" />
+                    <RadioButton x:Name="AssistantsPage" Style="{StaticResource Page}" Content="AI assistants" />
                     <RadioButton x:Name="EnginePage" Style="{StaticResource Page}" Content="Engine" />
                     <RadioButton x:Name="AboutPage" Style="{StaticResource Page}" Content="About" />
                 </StackPanel>
@@ -175,6 +176,65 @@
                         <TextBox Text="{Binding BrowserPath}" AutomationProperties.Name="Browser" />
                         <TextBlock Style="{StaticResource Hint}" Text="Leave it empty to use Edge or Chrome, whichever is installed." />
                         <CheckBox Content="Only the page, without tabs and address bar" IsChecked="{Binding AppMode}" Margin="0,16,0,0" />
+                    </StackPanel>
+
+                    <!-- AI assistants -->
+                    <StackPanel DataContext="{Binding Assistants}" d:DataContext="{d:DesignInstance vm:AssistantsViewModel}"
+                                Visibility="{Binding IsChecked, ElementName=AssistantsPage, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="AI assistants" Style="{StaticResource Title}" Margin="0,0,0,10" />
+                        <TextBlock Style="{StaticResource Muted}"
+                                   Text="Connect an AI program on this computer, and tell it in your own words what you need, such as “Add scenes for my editor, the slides and a break.” It does it here for you." />
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0" Text="On this page everything is saved at once." />
+
+                        <TextBlock Text="AI programs on this computer" Style="{StaticResource Group}" />
+                        <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap" Visibility="{Binding Problem, Converter={StaticResource NullToCollapsed}}" />
+                        <TextBlock Style="{StaticResource Muted}" Visibility="{Binding HasNone, Converter={StaticResource BoolToVisibility}}"
+                                   Text="ShowBright found none that it can connect by itself. It knows Claude, Claude Code, Cursor, Visual Studio Code and Codex." />
+                        <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:AssistantRow}">
+                                    <Border Background="{DynamicResource PanelBrush}" CornerRadius="8" Padding="14,10" Margin="0,0,0,6">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" MinWidth="100" Margin="12,0,0,0" VerticalAlignment="Center"
+                                                    Content="{Binding ButtonText}" Command="{Binding Command}" AutomationProperties.Name="{Binding ButtonName}" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Name}" />
+                                                <TextBlock Text="{Binding Status}" TextWrapping="Wrap" FontSize="12" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsConnected}" Value="True"><Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" /></DataTrigger>
+                                                                <DataTrigger Binding="{Binding HasProblem}" Value="True"><Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" /></DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Text="What they may do" Style="{StaticResource Group}" />
+                        <CheckBox Content="Work in ShowBright" IsChecked="{Binding Allowed}" />
+                        <TextBlock Style="{StaticResource CheckHint}"
+                                   Text="They add, change, arrange and remove scenes, and prepare sessions. For that they get to know what is on your panel, your sessions with their notes, the titles of your open windows and the names of your programs." />
+                        <CheckBox Content="Change what viewers see" IsChecked="{Binding MayShow}" IsEnabled="{Binding Allowed}" />
+                        <TextBlock Style="{StaticResource CheckHint}"
+                                   Text="They show a scene, start a break, and put a timer, a message or a link on the picture. Off, they prepare everything and you show it." />
+                        <TextBlock Style="{StaticResource Muted}"
+                                   Text="Going live, recording, stream keys, passwords and these settings are never theirs. The Activity tab says what they did." />
+
+                        <TextBlock Text="Another AI program" Style="{StaticResource Group}" />
+                        <TextBlock Style="{StaticResource Muted}" Text="Any program that takes MCP servers can use ShowBright. Copy this into its settings." />
+                        <DockPanel Margin="0,8,0,0">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Content="Copy" MinWidth="100" Margin="12,0,0,0" VerticalAlignment="Top"
+                                    Command="{Binding CopyCommand}" AutomationProperties.Name="Copy the text for another AI program" />
+                            <TextBox Text="{Binding Snippet, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap" FontFamily="Consolas" FontSize="12"
+                                     HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Text for another AI program" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding Copied}" Style="{StaticResource Hint}" Visibility="{Binding Copied, Converter={StaticResource NullToCollapsed}}" />
                     </StackPanel>
 
                     <!-- Engine -->

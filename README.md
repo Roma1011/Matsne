@@ -10,6 +10,7 @@ clean browser, your camera, a picture, a whiteboard or a break with a countdown.
 - **Cards over the picture**: a timer, a message, a link with its QR code, a name picked at random.
 - **A pen for every window**, zoom, spotlight, pressed keys, and a whiteboard with pages.
 - **Live on Twitch and YouTube** with one button: paste the stream key once, and nothing else has to be set up.
+- **AI assistants** such as Claude can fill the panel for you: connect one, and say what you need.
 - **Recording** of exactly what viewers see, with chapters, snapshots, and a summary page to send afterwards.
 
 ShowBright builds the picture itself, with its **built-in engine**; nothing else has to be installed. It can also
@@ -39,17 +40,18 @@ With the OBS engine, OBS builds the same scenes, ShowBright switches them over o
 7. [Sessions](#sessions)
 8. [On screen](#on-screen)
 9. [The panel](#the-panel)
-10. [Tools](#tools)
-11. [Drawing](#drawing)
-12. [Privacy guarantees](#privacy-guarantees)
-13. [Why a shared window, not a virtual camera](#why-a-shared-window-not-a-virtual-camera)
-14. [Camera and other notes](#camera-and-other-notes)
-15. [Backups and rollback](#backups-and-rollback)
-16. [Command line](#command-line)
-17. [Files and folders](#files-and-folders)
-18. [Troubleshooting](#troubleshooting)
-19. [Building from source](#building-from-source)
-20. [Built-in engine and OBS](#built-in-engine-and-obs)
+10. [AI assistants](#ai-assistants)
+11. [Tools](#tools)
+12. [Drawing](#drawing)
+13. [Privacy guarantees](#privacy-guarantees)
+14. [Why a shared window, not a virtual camera](#why-a-shared-window-not-a-virtual-camera)
+15. [Camera and other notes](#camera-and-other-notes)
+16. [Backups and rollback](#backups-and-rollback)
+17. [Command line](#command-line)
+18. [Files and folders](#files-and-folders)
+19. [Troubleshooting](#troubleshooting)
+20. [Building from source](#building-from-source)
+21. [Built-in engine and OBS](#built-in-engine-and-obs)
 
 ---
 
@@ -471,6 +473,40 @@ The words around them (*Time left*, *Your turn*) and those of the break and the 
 
 ---
 
+## AI assistants
+
+An AI program on this computer can work in ShowBright for you. You tell it in your own words what you need, in any language it
+understands:
+
+> Add these scenes: my slides, Visual Studio Code, both side by side, my camera and a break.
+>
+> Prepare a session of an hour from this agenda, with the slides for the first half and the editor for the second.
+
+**Connecting:** **Settings**, *AI assistants*, **Connect** beside the program. ShowBright knows Claude, Claude Code, Cursor, Visual
+Studio Code and Codex, and shows those it finds. Claude and Cursor have to be closed completely and opened again afterwards.
+Any other program that takes *MCP servers* works too: **Copy** the text at the bottom of the page into its settings. AI services
+that run only in a web browser can't reach your computer, so they can't be connected.
+
+**What an assistant can do** is up to two check boxes on that page:
+
+| Check box | What it allows |
+|---|---|
+| **Work in ShowBright** | Add, change, arrange and remove scenes, and prepare sessions. What viewers see stays as it is. Connecting a program turns it on. |
+| **Change what viewers see** | Show a scene, start a break, put a timer, a message or a link over the picture. Off until you turn it on. |
+
+- **Never possible for an assistant:** going live or ending a stream, recording, stream keys, passwords, the settings, the list of names,
+  and pictures of your screen.
+- **What it gets to know** when it asks: the scenes on your panel, your sessions with their notes, the titles of your open windows and
+  the names of your programs. The AI program sends that to its maker, like everything you write to it.
+- **A program outside the usual folders** that an assistant put on the panel by its path is opened the first time only when you
+  click it yourself. Files on the network are refused.
+- What it did stands in the *Activity* tab, with its name. **Undo** brings back scenes it removed, for twenty seconds.
+- When ShowBright is closed, it opens as soon as the assistant needs it.
+
+After an update of ShowBright, start the AI program again too: Setup ends its connection to the old version.
+
+---
+
 ## Tools
 
 The tools are under the large picture. They change **only the viewers' picture**; your own
@@ -660,6 +696,7 @@ What to keep in mind:
 | Another window instead of the shared one | Free share shows one window, held by its own identity, not by its name. Nothing takes its place when it closes. |
 | Recursive "hall of mirrors" | OBS, its projector, the audience view and video-call windows (Meet, Zoom, Teams) can't be chosen as sources. A browser window that was chosen for another page is dropped as soon as it shows the call. |
 | Wrong window after an app restart | Rules match the executable, the window class and optionally the title. "Exact title only" never switches to an unrelated window. |
+| AI assistants | None can do anything until you connect it in Settings. Changing what viewers see needs a permission of its own. The connection stays on this computer and is open only to your Windows account; nothing listens on the network. |
 | Passwords | The built-in engine needs none. The OBS engine's password is not hard-coded and not in `studio.json`: it is read from OBS's own settings or stored DPAPI-encrypted, and authentication stays on. |
 | Stream keys | Encrypted for your Windows account (DPAPI). They are never shown, and are not in `studio.json`, the log or a problem report. They are sent only to Twitch or YouTube, over an encrypted connection. |
 
@@ -751,8 +788,8 @@ leaves everything you had as it was; `studio.json.v14.bak` for version 2.1, whic
 
 ## Command line
 
-`ShowBright.Cli.exe` drives OBS the way the panel does with the OBS engine. Except for `windows` and
-`password`, its commands work only with the OBS engine; with the built-in engine use the panel and its hotkeys.
+`ShowBright.Cli.exe` drives OBS the way the panel does with the OBS engine. Except for `windows`,
+`password` and `mcp`, its commands work only with the OBS engine; with the built-in engine use the panel and its hotkeys.
 
 ```
 status                 Connection, video settings, scenes and source status
@@ -771,6 +808,8 @@ mirror on|off [camera] Flip the camera left-right like a mirror (or back), in ev
 snapshot [scene] [file] Save a 1920x1080 PNG of a scene (default: the live one)
 windows                List capturable windows
 password [--from-obs]  Save the OBS WebSocket password (DPAPI-encrypted)
+mcp [--data]           Lets an AI program work with ShowBright (see AI assistants); --data: with a panel started with --data
+mcp-disconnect         Takes this ShowBright out of the settings of all AI programs (Setup does this when it is removed)
 ```
 
 The panel accepts `--allow-capture` (for that run, its windows appear in screenshots, for example to
@@ -791,6 +830,7 @@ document it) and `--data <folder>` (it keeps its settings there and leaves your 
 | Recordings, snapshots, summaries | `Videos\ShowBright`, or the folder chosen in Settings |
 | Encrypted password (optional) | `%APPDATA%\ShowBright\obs-websocket.secret` |
 | Encrypted stream keys | `%APPDATA%\ShowBright\stream-twitch.secret`, `stream-youtube.secret` |
+| Settings of an AI program before it was connected | beside its settings file, ending in `.before-showbright` |
 | Profile of the clean browser | `%LOCALAPPDATA%\TeachingStudio\DemoBrowserProfile` |
 | OBS backups | `%APPDATA%\obs-studio-backups\` |
 | Build output | `%LOCALAPPDATA%\TeachingStudio\build` (kept out of OneDrive) |
@@ -822,6 +862,9 @@ document it) and `--data <folder>` (it keeps its settings there and leaves your 
 | Zoom or the circle doesn't follow the mouse | They follow it only over a window viewers see in the live scene. Another program's window under the mouse (Meet, the control panel) doesn't count. |
 | A key combination isn't shown | **Keys** must be on and the window you type in must be in the live scene. Programs started *as administrator* hide their keys from others. Plain letters are never shown. |
 | After a crash, OBS offers **Safe Mode** | Choose **Run in Normal Mode**. Safe Mode turns the WebSocket server off, so ShowBright can't connect. |
+| The AI program does not know ShowBright | Close it completely, also beside the clock, and open it again. In **Settings**, *AI assistants*, it has to say *Connected*. |
+| The AI program says ShowBright is disconnected | ShowBright was updated meanwhile. Start the AI program again. |
+| An assistant says it is not allowed | Tick the box for it in **Settings**, *AI assistants*. |
 | A hotkey tile shows "hotkey unavailable" | Another program owns that combination. Pick another one in Settings. |
 
 ---
