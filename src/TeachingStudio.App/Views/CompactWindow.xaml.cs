@@ -16,11 +16,7 @@ public partial class CompactWindow : Window
     {
         InitializeComponent();
         CaptureGuard.Attach(this);
-        SourceInitialized += (_, _) =>
-        {
-            var handle = new WindowInteropHelper(this).Handle;
-            SetWindowLongPtr(handle, ExStyle, new IntPtr(GetWindowLongPtr(handle, ExStyle).ToInt64() | NoActivate));
-        };
+        SourceInitialized += (_, _) => LeaveKeyboard(this);
         Loaded += (_, _) =>
         {
             // The first time: in the middle at the top, where it covers the least of a slide.
@@ -29,6 +25,13 @@ public partial class CompactWindow : Window
             Left = area.Left + (area.Width - ActualWidth) / 2;
             Top = area.Top + 12;
         };
+    }
+
+    /// <summary>A click on the window leaves the keyboard with the program that has it.</summary>
+    public static void LeaveKeyboard(Window window)
+    {
+        var handle = new WindowInteropHelper(window).Handle;
+        SetWindowLongPtr(handle, ExStyle, new IntPtr(GetWindowLongPtr(handle, ExStyle).ToInt64() | NoActivate));
     }
 
     private bool _placed;

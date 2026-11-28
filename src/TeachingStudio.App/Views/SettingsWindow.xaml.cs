@@ -20,8 +20,10 @@ public partial class SettingsWindow : Window
         DataContext = _vm;
         // Also when the user comes back from an AI program that was just installed, connected or closed.
         Activated += async (_, _) => { if (AssistantsPage.IsChecked == true) await _vm.Assistants.RefreshAsync(); };
+        _main.AssistantPermissionsChanged += _vm.Assistants.PermissionsChanged;
         Closed += (_, _) =>
         {
+            _main.AssistantPermissionsChanged -= _vm.Assistants.PermissionsChanged;
             _main.SuspendHotkeys(false);
             _vm.Forget();
         };

@@ -159,7 +159,7 @@ public sealed class SettingsViewModel : ObservableObject
     public string Copyright => AppInfo.Copyright;
     public IReadOnlyList<string> News { get; } =
     [
-        "Connect an AI program such as Claude, and tell it in your own words what you need: “Add these scenes.” Settings, AI assistants.",
+        "Connect an AI program such as Claude, and tell it in your own words what you need: “Add these scenes.” ShowBright asks you before it lets one in. Settings, AI assistants.",
         "A program on the panel no longer has to be open: give its path, and ShowBright opens it when you show it.",
         "An empty panel that you fill yourself: add a program, slides, two windows side by side, a clean browser, the camera, a picture, the whiteboard or a break.",
         "Put the tiles in your own order, give them names and hotkeys, and take off what you don't need.",

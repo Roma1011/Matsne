@@ -353,15 +353,112 @@ public static class AssistantTests
     private static IEnumerable<string> Names(MainViewModel main) => main.Tiles.OfType<PanelTileViewModel>().Select(t => t.Name);
     private static string Json(string path) => path.Replace("\\", @"\\");
 
+    /// <summary>With short times instead of half a minute.</summary>
+    private static async Task Quickly(double answer, double quiet, Func<Task> test)
+    {
+        var (before, quietBefore) = (AssistantCommands.AnswerWait, AssistantCommands.QuietAfterNo);
+        (AssistantCommands.AnswerWait, AssistantCommands.QuietAfterNo) = (TimeSpan.FromSeconds(answer), TimeSpan.FromSeconds(quiet));
+        try { await test(); }
+        finally { (AssistantCommands.AnswerWait, AssistantCommands.QuietAfterNo) = (before, quietBefore); }
+    }
+
     [Test]
-    public static void NothingIsDoneForAssistantsUntilTheUserAllowsIt() => PanelTests.InPanel(StudioDefaults.Create(), async (main, _) =>
+    public static void TheUserIsAskedWhenAnAssistantComesForTheFirstTime() => PanelTests.InPanel(StudioDefaults.Create(), (main, folder) => Quickly(0.4, 0.4, async () =>
     {
         var assistant = new Assistant(main);
-        await assistant.Refuses("get_panel", "{}", "Settings, AI assistants");
-        await assistant.Refuses("add_scene", """{"shows":"camera"}""", "not allowed");
-        Check.That(main.HasNoTiles, "a scene was added");
-        Check.Equal(1, main.LogEntries.Count(l => l.Message.Contains("Claude wanted")), "the user is told once");
-    });
+        var asked = new List<AssistantQuestionViewModel>();
+        main.AssistantAsks += asked.Add;
+
+        // No answer: the question stays, and the next try waits for the same one.
+        await assistant.Refuses("get_panel", "{}", "click Allow");
+        await assistant.Refuses("add_scene", """{"shows":"camera"}""", "click Allow");
+        Check.That(asked is [{ IsAboutViewers: false, Title: "Claude wants to work in ShowBright" }] && main.HasNoTiles, "it was asked twice, or a scene was added");
+
+        // No: everything that waits hears it, and trying again at once does not bring the question back.
+        var waiting = new[] { assistant.Try("get_panel"), assistant.Try("add_scene", """{"shows":"camera"}""") };
+        await Task.Delay(50);
+        asked[0].DenyCommand.Execute(null);
+        Check.That((await Task.WhenAll(waiting)).All(a => a.IsError && a.Text.Contains("said no")), "a no is not told");
+        await assistant.Refuses("get_panel", "{}", "said no");
+        Check.Equal(1, asked.Count, "after a no it is asked again at once");
+        Check.Equal(1, main.LogEntries.Count(l => l.Message.Contains("You did not let Claude work")), "a no is in the log once");
+        Check.That(!main.Studio.Config.Assistants.Allowed, "a no is a yes");
+
+        // Yes, in the window: what was asked for is done without asking again, now and after a restart.
+        await Task.Delay(450);
+        waiting = [assistant.Try("add_scene", """{"shows":"camera"}"""), assistant.Try("add_scene", """{"shows":"slides"}""")];
+        await Task.Delay(50);
+        Check.Equal(2, asked.Count);
+        asked[1].AllowCommand.Execute(null);
+        Check.That((await Task.WhenAll(waiting)).All(a => !a.IsError), "it was allowed and not done");
+        Check.Sequence(["Camera", "PowerPoint slides"], Names(main));
+        Check.That(new StudioConfigStore(folder).LoadOrCreate().Assistants is { Allowed: true, MayShow: false }, "after a restart");
+        await assistant.Do("get_panel");
+        Check.Equal(2, asked.Count, "it is asked although it was allowed");
+
+        // Allowed on the page in Settings while the window asks: that settles it.
+        main.Studio.Config.Assistants.Allowed = false;
+        var call = assistant.Try("get_panel");
+        await Task.Delay(50);
+        new AssistantsViewModel(main, () => Places(folder), "none").Allowed = true;
+        Check.That(!(await call).IsError && main.AssistantQuestion is null, "the question is still there");
+    }));
+
+    [Test]
+    public static void TheUserIsAskedBeforeViewersSeeSomethingElse() => WithAssistant(mayShow: false, (main, assistant, folder) => Quickly(0.4, 0.2, async () =>
+    {
+        var picture = Path.Combine(folder, "One.png");
+        WritePicture(picture);
+        await assistant.Do("add_scene", $$"""{"shows":"picture","picture":"{{Json(picture)}}","name":"A"}""");
+        var asked = new List<AssistantQuestionViewModel>();
+        var answer = (bool?)null;
+        var always = false;
+        main.AssistantAsks += q =>
+        {
+            asked.Add(q);
+            q.Always = always;
+            // A moment later, like a person.
+            if (answer is { } given) _ = Task.Delay(30).ContinueWith(_ => q.Answer(given), TaskScheduler.FromCurrentSynchronizationContext());
+        };
+
+        // A yes holds for this one time.
+        answer = true;
+        await assistant.Do("show_scene", """{"scene":"A"}""");
+        await Live(main, "A");
+        Check.Equal("It would show viewers “A”.", asked[^1].Text);
+        await assistant.Do("show_on_screen", """{"what":"message","text":"Open task 3"}""");
+        Check.That(asked.Count == 2 && asked[^1].Text.Contains("Open task 3") && main.Cards.IsMessageShown, "the message was not asked about, or is not shown");
+        Check.That(!main.Studio.Config.Assistants.MayShow, "a single yes is kept for good");
+
+        // What can't be done anyway is not asked about.
+        await assistant.Refuses("show_scene", """{"scene":"Nothing"}""", "There are");
+        await assistant.Refuses("show_on_screen", """{"what":"timer","minutes":0}""", "from 1 to 180");
+        await assistant.Refuses("show_on_screen", """{"what":"link"}""", "as text");
+        Check.Equal(2, asked.Count, "it is asked about something that can't be done");
+
+        // No answer in time: the window goes, for a late yes would do nothing.
+        answer = null;
+        await assistant.Refuses("show_scene", """{"scene":"break"}""", "did not answer in time");
+        Check.That(asked[^1].Answered.IsCanceled && main.AssistantQuestion is null && main.LiveName == "A", "the question stays without an effect");
+
+        answer = false;
+        await assistant.Refuses("remove_scene", """{"scene":"A"}""", "said no");
+        await assistant.Refuses("show_scene", """{"scene":"break"}""", "said no");
+        Check.That(asked.Count == 4 && main.LiveName == "A", "after a no something was done, or it was asked again at once");
+        await Task.Delay(250);
+
+        // Two wishes at once are asked one after the other.
+        answer = true;
+        await Task.WhenAll(assistant.Do("show_scene", """{"scene":"break","minutes":1}"""), assistant.Do("show_on_screen", """{"what":"timer","minutes":3}"""));
+        Check.Sequence(["It would show viewers the break of 1 minute, with its countdown.", "It would put a timer of 3 minutes on the picture."], asked.Skip(4).Select(q => q.Text));
+
+        // Do not ask me again.
+        always = true;
+        await assistant.Do("hide_from_screen", """{"what":"everything"}""");
+        Check.Equal(true, new StudioConfigStore(folder).LoadOrCreate().Assistants.MayShow, "after a restart");
+        await assistant.Do("show_scene", """{"scene":"A"}""");
+        Check.Equal(7, asked.Count, "it is asked again");
+    }));
 
     [Test]
     public static void AnAssistantFillsThePanel() => WithAssistant(mayShow: false, async (main, assistant, folder) =>
@@ -394,7 +491,7 @@ public static class AssistantTests
         var scenes = panel["scenes"]!.AsArray();
         Check.Sequence(["slides", "picture", "program", "side_by_side", "whiteboard", "break", "free_share", "clean_browser", "camera"], scenes.Select(s => (string?)s!["shows"]));
         Check.That((bool)scenes[2]!["is_open"]! && ((string)scenes[2]!["program"]!).Contains("Assistant window"), "the window is not in it: " + scenes[2]);
-        Check.Equal(false, (bool)panel["you_may_change_what_viewers_see"]!);
+        Check.Equal("ShowBright asks the user each time", (string?)panel["changing_what_viewers_see"]);
 
         // What can't be there twice, does not go together, or is written wrongly.
         await assistant.Refuses("add_scene", """{"shows":"camera"}""", "already");
@@ -454,8 +551,11 @@ public static class AssistantTests
     });
 
     [Test]
-    public static void ViewersSeeSomethingElseOnlyWithPermission() => WithAssistant(mayShow: false, async (main, assistant, folder) =>
+    public static void ViewersSeeSomethingElseOnlyWithPermission() => WithAssistant(mayShow: false, (main, assistant, folder) => Quickly(5, 0, async () =>
     {
+        // Somebody who always says no.
+        var asked = 0;
+        main.AssistantAsks += q => { asked++; q.Answer(false); };
         var picture = Path.Combine(folder, "One.png");
         WritePicture(picture);
         foreach (var name in new[] { "A", "B" }) await assistant.Do("add_scene", $$"""{"shows":"picture","picture":"{{Json(picture)}}","name":"{{name}}"}""");
@@ -463,10 +563,12 @@ public static class AssistantTests
         await Live(main, "A");
         foreach (var (tool, arguments) in new[]
                  {
-                     ("show_scene", """{"scene":"B"}"""), ("show_scene", """{"scene":"break"}"""), ("show_on_screen", """{"what":"message","text":"Hi"}"""), ("hide_from_screen", """{"what":"everything"}"""),
+                     ("show_scene", """{"scene":"B"}"""), ("show_scene", """{"scene":"break"}"""), ("show_on_screen", """{"what":"message","text":"Hi"}"""),
                      ("remove_scene", """{"scene":"A"}"""), ("change_scene", $$"""{"scene":"A","picture":"{{Json(picture)}}"}"""), ("change_scene", """{"scene":"A","camera":true}"""),
                  })
-            await assistant.Refuses(tool, arguments, "not allowed assistants to change what viewers see");
+            await assistant.Refuses(tool, arguments, "said no");
+        Check.Equal(6, asked, "not each of them was asked about");
+        await assistant.Do("hide_from_screen", """{"what":"everything"}"""); // nothing is there: nothing to ask
         Check.That(main is { LiveName: "A", Cards.AnyShown: false } && main.Scenes is [{ CameraOn: false }, _], "viewers see something else");
         await assistant.Do("change_scene", """{"scene":"A","name":"Aa"}"""); // its name is nothing viewers see
         await assistant.Do("remove_scene", """{"scene":"B"}""");
@@ -500,7 +602,7 @@ public static class AssistantTests
         await assistant.Do("remove_scene", """{"scene":"Aa"}""");
         await Live(main, "Nothing is live");
         Check.That(main.IsNothingLive, "what is off the panel is still on air");
-    });
+    }));
 
     [Test]
     public static void ProgramsAreFoundByTheirNameInTheStartMenu() => WithAssistant(mayShow: false, async (main, assistant, folder) =>

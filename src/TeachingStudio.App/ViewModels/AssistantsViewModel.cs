@@ -94,6 +94,7 @@ public sealed class AssistantsViewModel : ObservableObject
         {
             if (Allowed == value) return;
             _studio.Config.Assistants.Allowed = value;
+            if (value && _main.AssistantQuestion is { IsAboutViewers: false } asked) asked.Answer(true); // that settles it
             Saved(value ? "AI assistants may work in ShowBright." : "AI assistants may not work in ShowBright any more.");
         }
     }
@@ -105,16 +106,23 @@ public sealed class AssistantsViewModel : ObservableObject
         {
             if (MayShow == value) return;
             _studio.Config.Assistants.MayShow = value;
+            if (value && _main.AssistantQuestion is { IsAboutViewers: true } asked) asked.Answer(true);
             Saved(value ? "AI assistants may change what viewers see." : "AI assistants may not change what viewers see any more.");
         }
+    }
+
+    /// <summary>The user answered the small window while this page is open.</summary>
+    internal void PermissionsChanged()
+    {
+        OnPropertyChanged(nameof(Allowed));
+        OnPropertyChanged(nameof(MayShow));
     }
 
     private void Saved(string what)
     {
         try { _studio.SaveConfig(); } catch (IOException) { /* saved with the next change */ }
         _main.Log(what, LogLevel.Success);
-        OnPropertyChanged(nameof(Allowed));
-        OnPropertyChanged(nameof(MayShow));
+        PermissionsChanged();
     }
 
     /// <summary>Looks which AI programs are there and connected. Their settings can be large, so it is done beside the panel.</summary>

@@ -44,6 +44,7 @@ public partial class MainWindow : Window
             vm.Live.OpenRequested += () => ShowGoLive(vm);
             vm.CompactRequested += () => ToggleCompact(vm);
             vm.ShowTabRequested += ShowTab;
+            vm.AssistantAsks += question => { if (!IsClosed) new AssistantQuestionWindow(question, _compact ?? (Window)this).Show(); };
         };
         // The small pictures are drawn only while somebody can see them.
         StateChanged += (_, _) => TellVisible();
@@ -336,6 +337,7 @@ public partial class MainWindow : Window
             return;
         }
         if (DataContext is MainViewModel main && IsVisible) WindowPlaces.Remember(this, main.Studio.Config.Panel.Window);
+        (DataContext as MainViewModel)?.AssistantQuestion?.Withdraw();
         CloseCompact();
         SavePlaces();
         foreach (var window in new Window?[] { _sources, _settings, _guide, _sharePicker, _splitPicker, _addScene, _lessons, _ready, _goLive }) window?.Close();

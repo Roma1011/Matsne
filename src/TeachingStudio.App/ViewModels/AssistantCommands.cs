@@ -14,7 +14,7 @@ namespace TeachingStudio.App.ViewModels;
 
 /// <summary>
 /// Does what an AI assistant asks for (<see cref="AssistantTools"/>) in the panel. It fills the panel like the user does in
-/// its windows. What viewers see it changes only when the user allows that; going live, recording, stream keys, the
+/// its windows. What the user has not allowed yet, a small window asks when it is needed; going live, recording, stream keys, the
 /// list of names and the settings are out of its reach.
 /// </summary>
 public sealed class AssistantCommands(MainViewModel main)
@@ -24,6 +24,10 @@ public sealed class AssistantCommands(MainViewModel main)
     private const int MaxName = 60, MaxNotes = 4000, MaxPrograms = 60;
     /// <summary>Assistants give up on an answer after a minute, some earlier.</summary>
     internal static TimeSpan ShowWait { get; set; } = TimeSpan.FromSeconds(25);
+    /// <summary>How long the user has to answer, together with <see cref="ShowWait"/> less than a minute.</summary>
+    internal static TimeSpan AnswerWait { get; set; } = TimeSpan.FromSeconds(30);
+    /// <summary>After a no, an assistant that simply tries again does not bring the question back.</summary>
+    internal static TimeSpan QuietAfterNo { get; set; } = TimeSpan.FromSeconds(30);
 
     private static readonly JsonSerializerOptions Written = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private static readonly string[] Looking = ["get_panel", "list_windows", "find_programs", "get_sessions"];
@@ -32,10 +36,13 @@ public sealed class AssistantCommands(MainViewModel main)
     /// <summary>One after another, also when two assistants ask at once.</summary>
     private readonly SemaphoreSlim _turn = new(1, 1);
     private readonly HashSet<string> _met = [];
-    private bool _toldOff;
+    private (DateTime Until, bool AboutViewers) _no;
 
     /// <summary>Something that was asked for and can't be done; the text is for the assistant and its user.</summary>
     private sealed class NotDone(string why) : Exception(why);
+
+    /// <summary>Viewers would see something else, and the user has to agree to that first; the text says what.</summary>
+    private sealed class AsksFirst(string wish) : Exception(wish);
 
     /// <summary>Where the programs of the Start menu are; tests have a menu of their own.</summary>
     internal string[] StartMenuFolders { get; set; } = [];
@@ -49,22 +56,91 @@ public sealed class AssistantCommands(MainViewModel main)
     public async Task<AssistantAnswer> RunAsync(AssistantCall call)
     {
         var who = NameOf(call.Client);
-        if (!Settings.Allowed)
-        {
-            if (!_toldOff) main.Log($"{who} wanted to work with ShowBright. You can allow it in Settings, AI assistants.", LogLevel.Warning);
-            _toldOff = true;
-            return new AssistantAnswer("The user has not allowed AI assistants in ShowBright. They can do it in ShowBright: Settings, AI assistants.", true);
-        }
-        _toldOff = false;
+        if (await AskUserAsync(who, null) is { } no) return new AssistantAnswer(no, true);
         if (_met.Add(who)) main.Log($"{who} is connected to ShowBright.");
+        Arguments arguments;
+        try { arguments = new Arguments(call.Tool, call.Arguments); }
+        catch (NotDone e) { return new AssistantAnswer(e.Message, true); }
         try
         {
-            var arguments = new Arguments(call.Tool, call.Arguments);
+            return await TryAsync(who, call.Tool, arguments);
+        }
+        catch (AsksFirst first)
+        {
+            // Asked without holding up others; then everything is looked at again, for much can have changed meanwhile.
+            if (await AskUserAsync(who, first.Message) is { } not) return new AssistantAnswer(not, true);
+            arguments.MayShow = true;
+            return await TryAsync(who, call.Tool, arguments);
+        }
+    }
+
+    /// <summary>
+    /// Makes sure that the user has allowed it, and asks when not. Returns null when it is allowed, otherwise what to tell
+    /// the assistant.
+    /// </summary>
+    /// <param name="who">The assistant.</param>
+    /// <param name="wish">What viewers would see; null for working in ShowBright at all.</param>
+    private async Task<string?> AskUserAsync(string who, string? wish)
+    {
+        const string No = "The user has just said no in ShowBright. Do not try it again unless they ask you to.";
+        var aboutViewers = wish is not null;
+        var until = DateTime.UtcNow + AnswerWait;
+        for (;;)
+        {
+            if (aboutViewers ? Settings.MayShow : Settings.Allowed) return null;
+            if (_no.AboutViewers == aboutViewers && DateTime.UtcNow < _no.Until) return No;
+            var left = until - DateTime.UtcNow;
+            if (left <= TimeSpan.Zero) return Unanswered();
+            var question = main.AssistantQuestion;
+            var mine = question is null || (!aboutViewers && !question.IsAboutViewers);
+            if (question is null)
+            {
+                main.Log(aboutViewers ? $"{who} asks for your agreement. {wish}" : $"{who} asks whether it may work in ShowBright.");
+                question = main.AskAboutAssistant(who, wish);
+            }
+
+            var answered = await Task.WhenAny(question.Answered, Task.Delay(left)) == question.Answered;
+            if (!mine) continue; // it was about something else; now there is room for this one
+            if (!answered || question.Answered.IsCanceled)
+            {
+                // Whether it may work here can still be answered later. A late yes to showing something would do nothing.
+                if (aboutViewers) question.Withdraw();
+                return Unanswered();
+            }
+            if (!question.Answered.Result)
+            {
+                // Several calls can have waited for the same answer; it is told once.
+                if (DateTime.UtcNow >= _no.Until || _no.AboutViewers != aboutViewers) main.Log(aboutViewers ? $"You did not let {Inside(who)} change what viewers see." : $"You did not let {Inside(who)} work in ShowBright.");
+                _no = (DateTime.UtcNow + QuietAfterNo, aboutViewers);
+                return No;
+            }
+            if (!aboutViewers && !Settings.Allowed)
+            {
+                main.AllowAssistants(alsoShow: false);
+                main.Log("AI assistants may work in ShowBright.", LogLevel.Success);
+            }
+            if (aboutViewers && question.Always && !Settings.MayShow)
+            {
+                main.AllowAssistants(alsoShow: true);
+                main.Log("AI assistants may change what viewers see.", LogLevel.Success);
+            }
+            return null;
+        }
+
+        string Unanswered() => aboutViewers
+            ? "ShowBright asked the user, who did not answer in time. Nothing was changed. Ask them whether you should try again; a small window of ShowBright then waits for their click on Allow."
+            : "ShowBright is asking the user right now, in a small window of its own. Tell them to click Allow there, then try again.";
+    }
+
+    private async Task<AssistantAnswer> TryAsync(string who, string tool, Arguments arguments)
+    {
+        try
+        {
             Func<Task<string>>? later;
             await _turn.WaitAsync();
             try
             {
-                var (text, then) = await main.ForAssistantAsync(who, () => DoAsync(call.Tool, arguments));
+                var (text, then) = await main.ForAssistantAsync(who, () => DoAsync(tool, arguments));
                 if (then is null) return new AssistantAnswer(text);
                 later = then;
             }
@@ -74,13 +150,16 @@ public sealed class AssistantCommands(MainViewModel main)
             }
             return new AssistantAnswer(await later());
         }
-        catch (Exception e)
+        catch (Exception e) when (e is not AsksFirst)
         {
             if (e is not (NotDone or InvalidOperationException or IOException or UnauthorizedAccessException)) main.LogFile?.Write(e, "Assistant");
-            if (!Looking.Contains(call.Tool)) main.Log($"{who} could not do something: {e.Message}", LogLevel.Warning);
+            if (!Looking.Contains(tool)) main.Log($"{who} could not do something: {e.Message}", LogLevel.Warning);
             return new AssistantAnswer(e.Message, true);
         }
     }
+
+    /// <summary>The name as it is written in the middle of a sentence.</summary>
+    internal static string Inside(string who) => who == NoName ? "an AI assistant" : who;
 
     /// <summary>What an assistant calls itself, as people know it. It comes from outside: short, and without anything odd.</summary>
     internal static string NameOf(string client)
@@ -105,11 +184,11 @@ public sealed class AssistantCommands(MainViewModel main)
             case "find_programs": return (await ProgramsAsync(a.Text("name") ?? ""), null);
             case "add_scene": return (await AddAsync(a), null);
             case "change_scene": return (await ChangeAsync(a), null);
-            case "remove_scene": return (await RemoveAsync(a.Needed("scene")), null);
+            case "remove_scene": return (await RemoveAsync(a), null);
             case "arrange_scenes": return (Arrange(a.Texts("scenes")), null);
-            case "show_scene": return await ShowAsync(a.Needed("scene"), a.Number("minutes", 1, LessonPlan.MaxMinutes));
-            case "show_on_screen": return (Overlay(a.Needed("what"), a.Number("minutes", 1, 180), a.Text("text")), null);
-            case "hide_from_screen": return (HideOverlay(a.Needed("what")), null);
+            case "show_scene": return await ShowAsync(a, a.Needed("scene"), a.Number("minutes", 1, LessonPlan.MaxMinutes));
+            case "show_on_screen": return (Overlay(a, a.Needed("what"), a.Number("minutes", 1, 180), a.Text("text")), null);
+            case "hide_from_screen": return (HideOverlay(a, a.Needed("what")), null);
             case "get_sessions": return (Sessions(), null);
             case "save_session": return (SaveSession(a), null);
             default: throw new NotDone($"ShowBright has no tool called {tool}.");
@@ -127,7 +206,7 @@ public sealed class AssistantCommands(MainViewModel main)
             ["audience_view_is_open"] = main.IsStudentViewOpen,
             ["streaming_now"] = main.Live.IsRunning,
             ["recording_now"] = main.Recording.IsRecording,
-            ["you_may_change_what_viewers_see"] = Settings.MayShow,
+            ["changing_what_viewers_see"] = Settings.MayShow ? "allowed" : "ShowBright asks the user each time",
             ["scenes"] = new JsonArray([.. config.PanelKeys().Select(Describe)]),
         }.ToJsonString(Written);
 
@@ -240,7 +319,6 @@ public sealed class AssistantCommands(MainViewModel main)
         if (file is not null && scene.Type != SceneType.Picture) throw new NotDone($"{scene.DisplayName} does not show a picture. Remove it and add another scene.");
         if (camera is not null && !scene.HasCameraSwitch) throw new NotDone($"{scene.DisplayName} has no place for the camera in its corner.");
         var changesPicture = program is not null || left is not null || right is not null || file is not null || (camera is { } on && on != scene.CameraOn);
-        if (changesPicture && _studio.LiveScene?.Key == scene.Key) NeedsShowing($"Viewers see {scene.DisplayName} now, so this would change their picture.");
 
         // First everything that can be wrong, so that nothing is half changed.
         List<ScenePart>? parts = program is not null ? [await PartAsync(program, half: false)] : null;
@@ -251,6 +329,7 @@ public sealed class AssistantCommands(MainViewModel main)
             parts = [left is null ? new ScenePart(before[0]) : await PartAsync(left, half: true), right is null ? new ScenePart(before[1]) : await PartAsync(right, half: true)];
         }
         var picture = file is null ? null : PictureAt(file);
+        if (changesPicture && _studio.LiveScene?.Key == scene.Key) NeedsShowing(a, $"It would change “{scene.DisplayName}”, which viewers see now.");
 
         if (name is not null || hotkey is not null || parts is not null || picture is not null)
             await main.ChangeSceneAsync(scene, name ?? scene.DisplayName, hotkey ?? scene.Hotkey, parts, picture);
@@ -258,11 +337,11 @@ public sealed class AssistantCommands(MainViewModel main)
         return $"“{scene.DisplayName}” is changed{HotkeyText(scene)}.{(camera is null ? "" : $" The camera in its corner is {(scene.CameraOn ? "on" : "off")}.")}{Remarks(scene)}";
     }
 
-    private async Task<string> RemoveAsync(string what)
+    private async Task<string> RemoveAsync(Arguments a)
     {
-        var key = KeyOf(what);
+        var key = KeyOf(a.Needed("scene"));
         var name = NameOnPanel(key);
-        if (_studio.LiveScene?.Key == key && key != StudioDefaults.ShareScene) NeedsShowing($"Viewers see {name} now, and would see nothing without it.");
+        if (_studio.LiveScene?.Key == key && key != StudioDefaults.ShareScene) NeedsShowing(a, $"It would remove “{name}”, which viewers see now. They would see nothing until you show something else.");
         // The whiteboard and the break can be planned without being on the panel.
         var planned = key is LessonPlan.Whiteboard or LessonPlan.Break ? [] : _studio.Config.Lessons.Where(l => l.Parts.Any(p => p.Show == key)).Select(l => $"“{l.Name}”").ToList();
         await main.RemoveTileAsync(key);
@@ -301,15 +380,14 @@ public sealed class AssistantCommands(MainViewModel main)
 
     // ------------------------------------------------------------------ what viewers see
 
-    private void NeedsShowing(string? why = null)
+    /// <summary>Called when everything else is in order, just before something changes: the user is asked for nothing that can't be done.</summary>
+    private void NeedsShowing(Arguments a, string wish)
     {
-        if (!Settings.MayShow)
-            throw new NotDone((why is null ? "" : why + " ") + "The user has not allowed assistants to change what viewers see. They can allow it in ShowBright: Settings, AI assistants.");
+        if (!Settings.MayShow && !a.MayShow) throw new AsksFirst(wish);
     }
 
-    private async Task<(string, Func<Task<string>>?)> ShowAsync(string what, int? minutes)
+    private async Task<(string, Func<Task<string>>?)> ShowAsync(Arguments a, string what, int? minutes)
     {
-        NeedsShowing();
         var scene = FindScene(what);
         var key = scene?.Key ?? KeyOf(what, offPanelToo: true);
         if (minutes is not null && key != LessonPlan.Break) throw new NotDone("“minutes” goes only with break.");
@@ -320,14 +398,17 @@ public sealed class AssistantCommands(MainViewModel main)
             case LessonPlan.Whiteboard or LessonPlan.Break when _studio.UsesObs:
                 throw new NotDone("The whiteboard and the break need ShowBright's own engine, and OBS is chosen in Settings.");
             case LessonPlan.Whiteboard:
+                NeedsShowing(a, "It would show viewers the whiteboard.");
                 await main.ShowPlannedAsync(key, 0);
                 return ("Viewers see the whiteboard now." + Audience(), null);
             case LessonPlan.Break:
+                NeedsShowing(a, $"It would show viewers the break{(minutes is null ? "" : $" of {Minutes(minutes.Value)}")}, with its countdown.");
                 main.Tools.StartBreak(minutes);
                 return ("Viewers see the break with its countdown now." + Audience(), null);
         }
 
-        var showing = main.ShowForAssistantAsync(scene!);
+        NeedsShowing(a, $"It would show viewers “{scene!.DisplayName}”.");
+        var showing = main.ShowForAssistantAsync(scene);
         if (showing.IsCompleted) return (Result(await showing), null);
         return ("", async () =>
         {
@@ -341,9 +422,10 @@ public sealed class AssistantCommands(MainViewModel main)
     /// <summary>It would be wrong to tell the user that people see it.</summary>
     private string Audience() => main.UsesObs || main.IsStudentViewOpen || main.Live.IsRunning || main.Recording.IsRecording ? "" : " But the audience view is closed, so nobody is watching yet: the user opens it in ShowBright.";
 
-    private string Overlay(string what, int? minutes, string? text)
+    private static string Minutes(int minutes) => minutes == 1 ? "1 minute" : $"{minutes} minutes";
+
+    private string Overlay(Arguments a, string what, int? minutes, string? text)
     {
-        NeedsShowing();
         var cards = main.Cards;
         if (!cards.CanShow) throw new NotDone("This needs ShowBright's own engine, and OBS is chosen in Settings.");
         if (minutes is not null && what != "timer") throw new NotDone("“minutes” goes only with timer.");
@@ -351,33 +433,38 @@ public sealed class AssistantCommands(MainViewModel main)
         switch (what)
         {
             case "timer":
+                NeedsShowing(a, $"It would put a timer{(minutes is null ? "" : $" of {Minutes(minutes.Value)}")} on the picture.");
                 if (minutes is not null) cards.TimerMinutes = minutes.Value.ToString();
                 cards.StopTimer();
                 cards.ToggleTimer();
                 return $"Viewers see a timer of {cards.TimerMinutes} minutes." + Audience();
             case "message":
-                cards.Message = Clean(text ?? "", 300, keepLines: true) is { Length: > 0 } message ? message : throw new NotDone("Give the message as text.");
+                var message = Clean(text ?? "", 300, keepLines: true) is { Length: > 0 } words ? words : throw new NotDone("Give the message as text.");
+                NeedsShowing(a, $"It would put this message on the picture: “{message}”");
+                cards.Message = message;
                 if (cards.ShowMessageCommand.CanExecute(null)) cards.ShowMessageCommand.Execute(null);
                 return "Viewers see the message." + Audience();
             case "link":
-                cards.Link = Clean(text ?? "", 300) is { Length: > 0 } link ? link : throw new NotDone("Give the link as text.");
+                var link = Clean(text ?? "", 300) is { Length: > 0 } address ? address : throw new NotDone("Give the link as text.");
+                NeedsShowing(a, $"It would put this link on the picture: {link}");
+                cards.Link = link;
                 if (cards.ShowLinkCommand.CanExecute(null)) cards.ShowLinkCommand.Execute(null);
                 return "Viewers see the link." + Audience();
             default: throw new NotDone($"“what” can't be {what}.");
         }
     }
 
-    private string HideOverlay(string what)
+    private string HideOverlay(Arguments a, string what)
     {
-        NeedsShowing();
         var cards = main.Cards;
+        if (what is not ("timer" or "message" or "link" or "everything")) throw new NotDone($"“what” can't be {what}.");
+        if (cards.AnyShown) NeedsShowing(a, what == "everything" ? "It would take the timer, the message and the link off the picture." : $"It would take the {what} off the picture.");
         switch (what)
         {
             case "timer": cards.StopTimer(); break;
             case "message": if (cards.IsMessageShown) cards.HideMessageCommand.Execute(null); break;
             case "link": if (cards.IsLinkShown) cards.HideLinkCommand.Execute(null); break;
-            case "everything": cards.HideAll(); break;
-            default: throw new NotDone($"“what” can't be {what}.");
+            default: cards.HideAll(); break;
         }
         main.Log(what == "everything" ? "Nothing is over the picture any more." : $"The {what} is no longer over the picture.");
         return what == "everything" ? "Nothing is over the viewers' picture any more." : $"The {what} is no longer over the viewers' picture.";
@@ -572,6 +659,9 @@ public sealed class AssistantCommands(MainViewModel main)
     private sealed class Arguments
     {
         private readonly JsonObject _given;
+
+        /// <summary>The user has agreed to what this call shows to viewers.</summary>
+        public bool MayShow { get; set; }
 
         public Arguments(string tool, JsonObject given) : this(given, AssistantTools.List().FirstOrDefault(t => (string?)t!["name"] == tool)?["inputSchema"]) { }
 

@@ -219,10 +219,10 @@
                         <TextBlock Text="What they may do" Style="{StaticResource Group}" />
                         <CheckBox Content="Work in ShowBright" IsChecked="{Binding Allowed}" />
                         <TextBlock Style="{StaticResource CheckHint}"
-                                   Text="They add, change, arrange and remove scenes, and prepare sessions. For that they get to know what is on your panel, your sessions with their notes, the titles of your open windows and the names of your programs." />
+                                   Text="They add, change, arrange and remove scenes, and prepare sessions. For that they get to know what is on your panel, your sessions with their notes, the titles of your open windows and the names of your programs. Off, ShowBright asks you when one wants to begin." />
                         <CheckBox Content="Change what viewers see" IsChecked="{Binding MayShow}" IsEnabled="{Binding Allowed}" />
                         <TextBlock Style="{StaticResource CheckHint}"
-                                   Text="They show a scene, start a break, and put a timer, a message or a link on the picture. Off, they prepare everything and you show it." />
+                                   Text="They show a scene, start a break, and put a timer, a message or a link on the picture. Off, ShowBright asks you each time." />
                         <TextBlock Style="{StaticResource Muted}"
                                    Text="Going live, recording, stream keys, passwords and these settings are never theirs. The Activity tab says what they did." />
 

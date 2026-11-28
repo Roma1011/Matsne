@@ -482,17 +482,22 @@ understands:
 >
 > Prepare a session of an hour from this agenda, with the slides for the first half and the editor for the second.
 
+The first time, ShowBright asks you in a small window whether the assistant may work here. Click **Allow**, and it goes on by itself.
+
 **Connecting:** **Settings**, *AI assistants*, **Connect** beside the program. ShowBright knows Claude, Claude Code, Cursor, Visual
 Studio Code and Codex, and shows those it finds. Claude and Cursor have to be closed completely and opened again afterwards.
 Any other program that takes *MCP servers* works too: **Copy** the text at the bottom of the page into its settings. AI services
 that run only in a web browser can't reach your computer, so they can't be connected.
 
-**What an assistant can do** is up to two check boxes on that page:
+**What an assistant can do** is up to you:
 
-| Check box | What it allows |
-|---|---|
-| **Work in ShowBright** | Add, change, arrange and remove scenes, and prepare sessions. What viewers see stays as it is. Connecting a program turns it on. |
-| **Change what viewers see** | Show a scene, start a break, put a timer, a message or a link over the picture. Off until you turn it on. |
+| | What it allows | When ShowBright asks |
+|---|---|---|
+| **Work in ShowBright** | Add, change, arrange and remove scenes, and prepare sessions. What viewers see stays as it is. | Once. Connecting a program on the page counts as a yes. |
+| **Change what viewers see** | Show a scene, start a break, put a timer, a message or a link over the picture. | Each time, with what viewers would see, until you tick *Do not ask me again*. |
+
+The small window never takes the keyboard from your slides, and viewers can't see it. After **Not now** nothing happens. Both answers
+can be changed on the page in Settings, where they are two check boxes.
 
 - **Never possible for an assistant:** going live or ending a stream, recording, stream keys, passwords, the settings, the list of names,
   and pictures of your screen.
@@ -696,7 +701,7 @@ What to keep in mind:
 | Another window instead of the shared one | Free share shows one window, held by its own identity, not by its name. Nothing takes its place when it closes. |
 | Recursive "hall of mirrors" | OBS, its projector, the audience view and video-call windows (Meet, Zoom, Teams) can't be chosen as sources. A browser window that was chosen for another page is dropped as soon as it shows the call. |
 | Wrong window after an app restart | Rules match the executable, the window class and optionally the title. "Exact title only" never switches to an unrelated window. |
-| AI assistants | None can do anything until you connect it in Settings. Changing what viewers see needs a permission of its own. The connection stays on this computer and is open only to your Windows account; nothing listens on the network. |
+| AI assistants | None can do anything until you allow it. Before one changes what viewers see, you are asked each time, unless you choose otherwise. The connection stays on this computer and is open only to your Windows account; nothing listens on the network. |
 | Passwords | The built-in engine needs none. The OBS engine's password is not hard-coded and not in `studio.json`: it is read from OBS's own settings or stored DPAPI-encrypted, and authentication stays on. |
 | Stream keys | Encrypted for your Windows account (DPAPI). They are never shown, and are not in `studio.json`, the log or a problem report. They are sent only to Twitch or YouTube, over an encrypted connection. |
 
@@ -864,7 +869,7 @@ document it) and `--data <folder>` (it keeps its settings there and leaves your 
 | After a crash, OBS offers **Safe Mode** | Choose **Run in Normal Mode**. Safe Mode turns the WebSocket server off, so ShowBright can't connect. |
 | The AI program does not know ShowBright | Close it completely, also beside the clock, and open it again. In **Settings**, *AI assistants*, it has to say *Connected*. |
 | The AI program says ShowBright is disconnected | ShowBright was updated meanwhile. Start the AI program again. |
-| An assistant says it is not allowed | Tick the box for it in **Settings**, *AI assistants*. |
+| An assistant says that ShowBright is asking you | Look for the small window over the panel and click **Allow**, then tell the assistant to go on. The boxes in **Settings**, *AI assistants* do the same. |
 | A hotkey tile shows "hotkey unavailable" | Another program owns that combination. Pick another one in Settings. |
 
 ---

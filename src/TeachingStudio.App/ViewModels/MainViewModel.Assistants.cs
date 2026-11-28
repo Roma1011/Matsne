@@ -12,8 +12,35 @@ public sealed partial class MainViewModel
     /// <summary>Does something for an assistant: the activity log says for whom.</summary>
     internal async Task<T> ForAssistantAsync<T>(string who, Func<Task<T>> what)
     {
-        _askedBy.Value = who == AssistantCommands.NoName ? "an AI assistant" : who; // only for this method and what it starts
+        _askedBy.Value = AssistantCommands.Inside(who); // only for this method and what it starts
         return await what();
+    }
+
+    /// <summary>A window should ask the user this.</summary>
+    public event Action<AssistantQuestionViewModel>? AssistantAsks;
+    /// <summary>What the user is being asked now, or null.</summary>
+    internal AssistantQuestionViewModel? AssistantQuestion { get; private set; }
+    /// <summary>What assistants may do was changed somewhere else than on the page in Settings.</summary>
+    internal event Action? AssistantPermissionsChanged;
+
+    /// <summary>Asks the user. One question at a time: whoever wants another one waits for this one to go.</summary>
+    internal AssistantQuestionViewModel AskAboutAssistant(string who, string? wish)
+    {
+        var question = new AssistantQuestionViewModel(who, wish);
+        AssistantQuestion = question;
+        question.Closed += () => AssistantQuestion = null;
+        AssistantAsks?.Invoke(question);
+        return question;
+    }
+
+    /// <summary>Keeps what the user has allowed for good.</summary>
+    internal void AllowAssistants(bool alsoShow)
+    {
+        var settings = _studio.Config.Assistants;
+        settings.Allowed = true;
+        if (alsoShow) settings.MayShow = true;
+        try { _studio.SaveConfig(); } catch (System.IO.IOException) { /* saved with the next change */ }
+        AssistantPermissionsChanged?.Invoke();
     }
 
     /// <summary>

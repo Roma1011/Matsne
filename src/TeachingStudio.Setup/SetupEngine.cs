@@ -24,7 +24,7 @@ public static class Product
     /// <summary>What this version brings, shown when Setup updates an older version.</summary>
     public static readonly string[] WhatsNew =
     [
-        "Connect an AI program such as Claude and tell it what you need: it adds scenes and prepares sessions for you.",
+        "Connect an AI program such as Claude and tell it what you need: it adds scenes and prepares sessions. ShowBright asks you first.",
         "A program on the panel no longer has to be open: give its path, and ShowBright opens it when you show it.",
         "An empty panel that you fill yourself: add a program, slides, two windows side by side, your camera, a picture and more.",
         "Go live on Twitch and YouTube from ShowBright itself: paste your stream key once, then press Go live.",

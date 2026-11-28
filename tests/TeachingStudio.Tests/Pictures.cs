@@ -111,6 +111,16 @@ internal static class Pictures
                 main.Search.Close();
                 main.Lesson.End();
 
+                foreach (var (part, wish) in new[] { ("work", null), ("show", "It would put this message on the picture: “Open task 3. We go on in ten minutes.”") })
+                {
+                    var question = main.AskAboutAssistant("Claude", wish);
+                    var asks = Application.Current.Windows.OfType<AssistantQuestionWindow>().Single();
+                    await Draw(asks, $"asks-{part}-{name}");
+                    if (part == "work" && (only is null || $"asks-{part}-{name}".Contains(only)))
+                        Console.WriteLine($"  over the panel: {asks.Left - window.Left:0} from the left, {asks.Top - window.Top:0} from the top of {window.ActualWidth:0}x{window.ActualHeight:0}; takes the keyboard: {asks.IsActive}");
+                    question.Withdraw();
+                }
+
                 var settings = new SettingsWindow(main) { ShowActivated = false };
                 settings.Show();
                 foreach (var page in new[] { "General", "Viewers' picture", "Hotkeys", "Recording", "Clean browser", "AI assistants", "Engine", "About" })
