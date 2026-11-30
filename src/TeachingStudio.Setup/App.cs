@@ -61,9 +61,6 @@ public sealed class App : Application
         if (arguments.Silent) return RunSilent(arguments);
 
         var app = new App { ShutdownMode = ShutdownMode.OnMainWindowClose };
-#pragma warning disable WPF0001
-        app.ThemeMode = ThemeMode.Dark;
-#pragma warning restore WPF0001
         app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/ShowBrightSetup;component/SetupTheme.xaml") });
         var window = new WizardWindow(new WizardViewModel(arguments, Payload.OpenEmbedded()));
         app.MainWindow = window;

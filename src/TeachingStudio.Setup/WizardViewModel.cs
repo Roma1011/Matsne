@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Windows;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Threading;
 
 namespace TeachingStudio.Setup;
@@ -68,7 +70,7 @@ public sealed class WizardViewModel : ObservableObject
     public bool IsUninstallMode { get; }
     public ObservableCollection<WizardStep> Steps { get; } = [];
     public ObservableCollection<string> Log { get; } = [];
-    public IReadOnlyList<string> WhatsNew => Product.WhatsNew;
+    public IReadOnlyList<string> WhatsNew => _installed is null ? [] : Product.NewsSince(_installed.Version);
 
     public ICommand BackCommand { get; }
     public ICommand PrimaryCommand { get; }
@@ -116,7 +118,7 @@ public sealed class WizardViewModel : ObservableObject
 
     /// <summary>An older (or the same) ShowBright is installed: Setup updates it.</summary>
     public bool IsUpdate => _installed is not null;
-    public bool ShowWhatsNew => _installed is not null && _installed.Version != Product.Version;
+    public bool ShowWhatsNew => WhatsNew.Count > 0;
 
     public string Heading => Page switch
     {
@@ -149,6 +151,7 @@ public sealed class WizardViewModel : ObservableObject
     {
         get
         {
+            if (SetupEngine.WindowsProblem is { } windows) return windows;
             if (_payload is null || !_payload.HasApp)
                 return "This copy of Setup contains no program files (it was built without them). Download Setup again.";
             if (_installed is null)
@@ -167,7 +170,7 @@ public sealed class WizardViewModel : ObservableObject
         ? "Nothing else on this computer is changed."
         : "Your settings, hotkeys and windows stay as they are, and OBS is not changed. The current version is copied to a backup folder first.";
 
-    public bool CanInstall => _payload is { HasApp: true };
+    public bool CanInstall => _payload is { HasApp: true } && SetupEngine.WindowsProblem is null;
 
     public string Folder
     {
@@ -194,8 +197,7 @@ public sealed class WizardViewModel : ObservableObject
         get
         {
             if (_payload is null) return "";
-            var setup = Environment.ProcessPath is { } exe && File.Exists(exe) ? new FileInfo(exe).Length : 0;
-            return $"Space needed: about {Math.Ceiling((_payload.TotalBytes + setup) / 1_000_000.0):0} MB (including the uninstaller).";
+            return $"Space needed: about {Math.Ceiling(_payload.TotalBytes / 1_000_000.0):0} MB.";
         }
     }
 
@@ -354,11 +356,11 @@ public sealed class WizardViewModel : ObservableObject
 
     private void Browse()
     {
-        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Choose where to install ShowBright" };
-        var parent = Path.GetDirectoryName(Folder.Trim().TrimEnd('\\'));
-        if (parent is not null && Directory.Exists(parent)) dialog.InitialDirectory = parent;
-        if (dialog.ShowDialog() != true) return;
-        var chosen = dialog.FolderName;
+        string? parent = null;
+        try { parent = Path.GetDirectoryName(Folder.Trim().TrimEnd('\\')); }
+        catch (Exception ex) when (ex is ArgumentException or PathTooLongException) { /* what is typed there is no path */ }
+        var owner = Application.Current?.MainWindow is { } window ? new WindowInteropHelper(window).Handle : IntPtr.Zero;
+        if (FolderDialog.Show(owner, "Choose where to install ShowBright", parent) is not { } chosen) return;
         // Like other installers: a folder picked to install "into" gets its own ShowBright folder.
         if (!File.Exists(Path.Combine(chosen, Product.ExeName))
             && !Path.GetFileName(chosen.TrimEnd('\\')).Equals("ShowBright", StringComparison.OrdinalIgnoreCase))

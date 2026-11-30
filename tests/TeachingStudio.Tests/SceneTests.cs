@@ -456,11 +456,26 @@ internal sealed class TestWindow : IDisposable
         _window.SourceInitialized += (_, _) => ToTheBack();
         _window.Show();
         ToTheBack();
+        _ = PaintAgainAsync();
+    }
+
+    /// <summary>
+    /// When the graphics card is very busy, Windows can keep a new window black, on the screen too, until it is painted
+    /// again. A program that is used does that by itself; this still window has to be told.
+    /// </summary>
+    private async Task PaintAgainAsync()
+    {
+        foreach (var wait in new[] { 150, 350 })
+        {
+            await Task.Delay(wait);
+            if (PresentationSource.FromVisual(_window) is not null) InvalidateRect(Handle, IntPtr.Zero, false);
+        }
     }
 
     public IntPtr Handle => new WindowInteropHelper(_window).Handle;
     public void Dispose() => _window.Close();
     private void ToTheBack() => SetWindowPos(Handle, 1, 0, 0, 0, 0, 0x13);
 
+    [DllImport("user32.dll")] private static extern bool InvalidateRect(IntPtr window, IntPtr area, bool erase);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
 }

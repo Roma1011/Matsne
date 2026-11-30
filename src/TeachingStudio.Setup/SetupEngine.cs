@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32;
 using TeachingStudio.Core.Assistants;
@@ -21,22 +22,19 @@ public static class Product
     public const string LogName = "install-log.txt";
     public const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\ShowBright";
 
-    /// <summary>What this version brings, shown when Setup updates an older version.</summary>
-    public static readonly string[] WhatsNew =
+    /// <summary>What the last versions brought, the newest first.</summary>
+    private static readonly (string Version, string Text)[] News =
     [
-        "Connect an AI program such as Claude and tell it what you need: it adds scenes and prepares sessions. ShowBright asks you first.",
-        "A program on the panel no longer has to be open: give its path, and ShowBright opens it when you show it.",
-        "An empty panel that you fill yourself: add a program, slides, two windows side by side, your camera, a picture and more.",
-        "Go live on Twitch and YouTube from ShowBright itself: paste your stream key once, then press Go live.",
-        "A new name and a new logo: Teaching Studio is now ShowBright.",
-        "Words for every audience: the students' view is now the audience view, and a lesson is a session.",
-        "Drag the camera with the mouse to any place, and pull its edges to make it larger or smaller.",
-        "Sessions with a plan: parts with their minutes, what viewers see, and your notes.",
-        "A timer, a message, a link with its QR code and a picked name over the viewers' picture.",
-        "Snapshots, chapters for recordings, and a summary page for the viewers.",
-        "A check before the session, and a compact bar for presenting on one screen.",
-        "A new panel with live pictures of every scene, in dark and light.",
+        ("2.8.0", "Nothing else has to be installed: ShowBright now brings everything it needs, also to a new computer."),
+        ("2.7.0", "Connect an AI program such as Claude and tell it what you need: it adds scenes and prepares sessions. ShowBright asks you first."),
+        ("2.6.0", "A program on the panel no longer has to be open: give its path, and ShowBright opens it when you show it."),
+        ("2.5.0", "An empty panel that you fill yourself: add a program, slides, two windows side by side, your camera, a picture and more."),
+        ("2.4.0", "Go live on Twitch and YouTube from ShowBright itself: paste your stream key once, then press Go live."),
     ];
+
+    /// <summary>What is new for someone who has the given version: as much as the page of Setup has room for.</summary>
+    public static IReadOnlyList<string> NewsSince(string installed) =>
+        News.Where(n => !System.Version.TryParse(installed, out var had) || System.Version.Parse(n.Version) > had).Select(n => n.Text).Take(3).ToList();
 
     /// <summary>This Setup's version (the version of the files it installs), e.g. 1.1.0.</summary>
     public static string Version { get; } =
@@ -60,6 +58,32 @@ public static class OldProduct
 
     public static string DefaultFolder =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "TeachingStudio");
+}
+
+/// <summary>
+/// Which Windows this is. Environment.OSVersion names an older one to a program that runs in a compatibility mode, which
+/// Windows can switch on by itself for a Setup; this doesn't.
+/// </summary>
+internal static class WindowsBuild
+{
+    /// <summary>For example 19045 for Windows 10 22H2, 22000 and higher for Windows 11.</summary>
+    public static int Current { get; } = Read();
+
+    private static int Read()
+    {
+        var version = new VersionInfo { Size = Marshal.SizeOf<VersionInfo>() };
+        return RtlGetVersion(ref version) == 0 ? version.Build : int.MaxValue; // unknown: then it may try
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct VersionInfo
+    {
+        public int Size, Major, Minor, Build, Platform;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string ServicePack;
+    }
+
+    [DllImport("ntdll.dll")]
+    private static extern int RtlGetVersion(ref VersionInfo version);
 }
 
 /// <summary>The program files inside Setup (payload.zip, embedded by build-setup.ps1).</summary>
@@ -106,8 +130,6 @@ public sealed class InstallOptions
     public bool Register { get; set; } = true;
     /// <summary>The installed Teaching Studio that ShowBright replaces: removed once ShowBright is in place.</summary>
     public InstalledApp? Previous { get; set; }
-    /// <summary>Setup copies itself into the install folder as the uninstaller. Null: this process's own exe.</summary>
-    public string? SetupExePath { get; set; } = Environment.ProcessPath;
     public string StartMenuFolder { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
     public string DesktopFolder { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
 }
@@ -214,7 +236,7 @@ public static class SetupEngine
         string full;
         try
         {
-            full = Path.GetFullPath(folder.Trim());
+            full = Path.GetFullPath(folder!.Trim());
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
@@ -254,6 +276,7 @@ public static class SetupEngine
         log.Add($"ShowBright Setup {Product.Version}");
         if (CheckFolder(options.Folder) is { } problem) return new SetupOutcome(SetupResult.Failed, problem);
         if (!payload.HasApp) return new SetupOutcome(SetupResult.Failed, "This copy of Setup contains no program files.");
+        if (WindowsProblem is { } windows) return new SetupOutcome(SetupResult.Failed, windows);
 
         var folder = Path.GetFullPath(options.Folder.Trim()).TrimEnd('\\');
         using var hold = HoldAssistants(folder);
@@ -267,11 +290,13 @@ public static class SetupEngine
         string? backup = null;
         try
         {
+            var current = ExeIn(folder) is not null ? folder : previous?.Folder;
+            if (SpaceProblem(folder, payload.TotalBytes + SizeOf(current)) is { } space) return new SetupOutcome(SetupResult.Failed, space);
             Directory.CreateDirectory(folder);
             log.Add($"Folder: {folder}");
 
             // 1. Back up the installed version.
-            if ((ExeIn(folder) is not null ? folder : previous?.Folder) is { } current)
+            if (current is not null)
             {
                 var old = VersionOf(current);
                 backup = $"{current}.backup-{(old.Length > 0 ? old : "previous")}-{DateTime.Now:yyyyMMdd-HHmmss}";
@@ -294,13 +319,7 @@ public static class SetupEngine
             }
             log.Add($"Copied {installed.Count} files.");
 
-            // 3. The uninstaller: this Setup, inside the folder.
-            if (options.SetupExePath is { } setupExe && File.Exists(setupExe))
-            {
-                var uninstaller = Path.Combine(folder, Product.SetupExeName);
-                if (!SamePath(setupExe, uninstaller)) File.Copy(setupExe, uninstaller, overwrite: true);
-                installed.Add(Product.SetupExeName);
-            }
+            // 3. What is there now. The uninstaller came with the files: this Setup without anything to install.
             installed.Add(Product.LogName);
             installed.Add(Product.ManifestName);
             if (previous is not null && SamePath(previous.Folder, folder)) RemoveOldFiles(folder, installed, log);
@@ -336,6 +355,7 @@ public static class SetupEngine
 
             // 6. ShowBright is in place: the Teaching Studio it replaces goes.
             if (previous is not null) RemoveOld(previous.Folder, folder, options, log);
+            if (backup is not null) RemoveEarlierBackups(backup, log);
             progress?.Invoke(1);
             log.Add("INSTALLED");
             log.Save(Path.Combine(folder, Product.LogName));
@@ -355,6 +375,56 @@ public static class SetupEngine
             return new SetupOutcome(SetupResult.Failed, message, backup);
         }
     }
+
+    /// <summary>
+    /// Since 2.8 a backup holds .NET as well and is large, so only the newest is kept. Backups of earlier versions are
+    /// small and stay, as does every folder that is not a backup Setup made.
+    /// </summary>
+    private static void RemoveEarlierBackups(string newest, SetupLog log)
+    {
+        var name = Path.GetFileName(newest);
+        var made = name.LastIndexOf(".backup-", StringComparison.Ordinal) + ".backup-".Length;
+        foreach (var folder in Directory.GetDirectories(Path.GetDirectoryName(newest)!, name.Substring(0, made) + "*"))
+        {
+            if (SamePath(folder, newest) || !File.Exists(Path.Combine(folder, Product.ManifestName)) || !File.Exists(Path.Combine(folder, DotNetName))) continue;
+            try
+            {
+                Directory.Delete(folder, recursive: true);
+                log.Add($"Removed the earlier backup {folder}");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                log.Add($"The earlier backup {folder} could not be removed: {ex.Message}");
+            }
+        }
+    }
+
+    /// <summary>A part of .NET that every ShowBright since 2.8 has in its folder.</summary>
+    private const string DotNetName = "coreclr.dll";
+
+    /// <summary>Why ShowBright can't run on this Windows, or null when it can.</summary>
+    public static string? WindowsProblem => WindowsBuild.Current < 19041
+        ? "ShowBright needs Windows 11, or Windows 10 version 2004 or newer. Update Windows, then start Setup again."
+        : null;
+
+    /// <summary>Why there is no room for the files and the backup, or null when there is.</summary>
+    private static string? SpaceProblem(string folder, long needed)
+    {
+        try
+        {
+            var drive = new DriveInfo(Path.GetPathRoot(folder)!);
+            needed += 50_000_000; // Windows needs some room too
+            return drive.AvailableFreeSpace >= needed ? null
+                : $"There is not enough room on {drive.Name.TrimEnd('\\')} Setup needs about {needed / 1_000_000} MB, and {drive.AvailableFreeSpace / 1_000_000} MB are free.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return null; // a network folder: copying shows whether there is room
+        }
+    }
+
+    private static long SizeOf(string? folder) =>
+        folder is null || !Directory.Exists(folder) ? 0 : new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length);
 
     /// <summary>
     /// Removes the Teaching Studio that ShowBright replaces: its files, its shortcuts and its Installed apps entry. The
@@ -413,7 +483,7 @@ public static class SetupEngine
         key.SetValue("QuietUninstallString", $"\"{uninstaller}\" /uninstall /silent");
         key.SetValue("NoModify", 1, RegistryValueKind.DWord);
         key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
-        var kb = new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length) / 1024;
+        var kb = SizeOf(folder) / 1024;
         key.SetValue("EstimatedSize", (int)Math.Min(kb, int.MaxValue), RegistryValueKind.DWord);
     }
 
@@ -501,8 +571,8 @@ public static class SetupEngine
             UseShellExecute = false,
             CreateNoWindow = true,
             WindowStyle = ProcessWindowStyle.Hidden,
+            Arguments = $"-NoProfile -NonInteractive -WindowStyle Hidden -Command \"{script}\"", // a path has no quotation marks
         };
-        foreach (var arg in new[] { "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script }) start.ArgumentList.Add(arg);
         Process.Start(start)?.Dispose();
     }
 

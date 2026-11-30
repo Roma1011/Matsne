@@ -27,7 +27,7 @@ public static class SetupTests
 
         public InstallOptions Options(string folder, InstalledApp? previous = null) => new()
         {
-            Folder = folder, StartMenuFolder = Start, DesktopFolder = Desktop, Register = false, SetupExePath = null, Previous = previous,
+            Folder = folder, StartMenuFolder = Start, DesktopFolder = Desktop, Register = false, Previous = previous,
         };
 
         /// <summary>An installation as Setup 2.0 left it, with a file of the user's own in its folder.</summary>
@@ -88,6 +88,41 @@ public static class SetupTests
         Check.Equal(SetupResult.Done, SetupEngine.Uninstall(place.Old, place.Options(place.Old), unregister: false).Result);
         Check.Equal("my notes.txt", string.Join(",", Directory.EnumerateFileSystemEntries(place.Old).Select(Path.GetFileName)));
         Check.That(!File.Exists(Path.Combine(place.Desktop, "ShowBright.lnk")), "the shortcut is left");
+    }
+
+    [Test]
+    public static void OnlyWhatIsNewSinceTheInstalledVersionIsNews()
+    {
+        Check.Equal(0, Product.NewsSince("99.0.0").Count);
+        Check.That(Product.NewsSince("2.7.1") is [var one] && one.StartsWith("Nothing else has to be installed", StringComparison.Ordinal), "from 2.7.1");
+        Check.Equal(2, Product.NewsSince("2.6.0").Count);
+        Check.Equal(3, Product.NewsSince("1.4.0").Count, "more than fits");
+        Check.Equal(3, Product.NewsSince("").Count, "a version that can't be read");
+    }
+
+    [Test]
+    public static void OfTheLargeBackupsOnlyTheNewestStays()
+    {
+        var place = new Place();
+        void Folder(string name, params string[] files)
+        {
+            Directory.CreateDirectory(Path.Combine(place.Programs, name));
+            foreach (var file in files) File.WriteAllText(Path.Combine(place.Programs, name, file), "old");
+        }
+        Folder("ShowBright", "ShowBright.exe", "coreclr.dll", "setup-files.txt");
+        Folder("ShowBright.backup-2.8.0-20270101-101010", "ShowBright.exe", "coreclr.dll", "setup-files.txt");
+        Folder("ShowBright.backup-2.7.1-20261226-101010", "ShowBright.exe", "setup-files.txt"); // small, from before .NET came with it
+        Folder("ShowBright.backup-mine", "coreclr.dll", "my notes.txt");                          // not made by Setup
+        Folder("ShowBright 2.backup-2.8.0-20270101-101010", "ShowBright.exe", "coreclr.dll", "setup-files.txt"); // of another installation
+
+        Check.That(WindowsBuild.Current == Environment.OSVersion.Version.Build && SetupEngine.WindowsProblem is null, $"Windows build {WindowsBuild.Current}");
+        using var payload = Files();
+        var outcome = SetupEngine.Install(place.Options(place.New), payload);
+        Check.Equal(SetupResult.Done, outcome.Result);
+        Check.Sequence(
+            new[] { "ShowBright", "ShowBright 2.backup-2.8.0-20270101-101010", "ShowBright.backup-2.7.1-20261226-101010", "ShowBright.backup-mine", Path.GetFileName(outcome.Backup!) }.Order(StringComparer.Ordinal),
+            Directory.GetDirectories(place.Programs).Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal));
+        Check.That(File.Exists(Path.Combine(outcome.Backup!, "coreclr.dll")), "the new backup is not complete");
     }
 
     [Test]

@@ -2,11 +2,15 @@
   <!--
     ShowBrightSetup.exe: the installer wizard. build-setup.ps1 publishes the app and the command line, zips them
     and passes the zip as PayloadZip, which is embedded here as "payload.zip". Built without it (a plain solution
-    build), Setup opens but has nothing to install.
+    build), Setup only removes ShowBright and has nothing to install: that is the uninstaller in the install folder.
+
+    Setup runs on .NET Framework 4.8, which is part of every Windows that ShowBright supports. So it starts on a
+    computer without any .NET of its own, and ShowBright's .NET 10 is in the download only once.
   -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
     <UseWPF>true</UseWPF>
     <AssemblyName>ShowBrightSetup</AssemblyName>
     <RootNamespace>TeachingStudio.Setup</RootNamespace>
@@ -14,11 +18,19 @@
     <ApplicationIcon>..\TeachingStudio.App\Assets\ShowBright.ico</ApplicationIcon>
     <Product>ShowBright Setup</Product>
     <DebugType>embedded</DebugType>
-    <!-- WPF Fluent theme (ThemeMode) is marked experimental; we opt in deliberately, as the app does. -->
-    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+    <!-- One file: no ShowBrightSetup.exe.config beside it. -->
+    <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
     <DefineConstants>$(DefineConstants);SETUP</DefineConstants>
   </PropertyGroup>
+  <!-- Compiled against the .NET Framework in Windows itself: no developer pack and no NuGet package is needed. -->
+  <PropertyGroup>
+    <WindowsDotNet>$(SystemRoot)\Microsoft.NET\Framework64\v4.0.30319</WindowsDotNet>
+    <FrameworkPathOverride>$(WindowsDotNet)</FrameworkPathOverride>
+    <AssemblySearchPaths>$(AssemblySearchPaths);$(WindowsDotNet)\WPF</AssemblySearchPaths>
+    <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
+  </PropertyGroup>
   <ItemGroup>
+    <Reference Include="System.IO.Compression" />
     <Compile Include="..\TeachingStudio.Core\Assistants\AssistantStop.cs" Link="AssistantStop.cs" />
     <Resource Include="..\TeachingStudio.App\Assets\logo.png" Link="Assets\logo.png" />
     <Resource Include="..\TeachingStudio.App\Assets\ShowBright.ico" Link="Assets\ShowBright.ico" />

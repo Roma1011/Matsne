@@ -12,6 +12,10 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\TeachingStudio.App\TeachingStudio.App.csproj" />
-    <ProjectReference Include="..\..\src\TeachingStudio.Setup\TeachingStudio.Setup.csproj" />
+  </ItemGroup>
+  <!-- Setup itself runs on .NET Framework, so its working parts are built into the tests instead of being referenced. -->
+  <ItemGroup>
+    <Compile Include="..\..\src\TeachingStudio.Setup\SetupEngine.cs" Link="Setup\SetupEngine.cs" />
+    <Compile Include="..\..\src\TeachingStudio.Setup\ShellLink.cs" Link="Setup\ShellLink.cs" />
   </ItemGroup>
 </Project>

@@ -67,7 +67,8 @@ Run **ShowBrightSetup.exe** and follow the wizard: **Welcome → Location → In
   **Settings → Apps → Installed apps**.
 - **Updating:** run the newer ShowBrightSetup.exe. It finds the installed version, copies it to
   `ShowBright.backup-<version>-<date>` next to the install folder, then replaces the program files.
-  Your settings, hotkeys, windows and OBS scenes stay as they are.
+  Your settings, hotkeys, windows and OBS scenes stay as they are. Of the backups from 2.8 on, which are large, only the
+  newest is kept.
 - **Coming from Teaching Studio** (version 2.0 or older): Setup backs it up and replaces it with ShowBright, and
   ShowBright takes over its settings when it first starts. The old settings folder (`%APPDATA%\TeachingStudio`) stays
   as it is. New recordings go on being saved beside the old ones. If Teaching Studio was pinned to the taskbar, pin
@@ -77,8 +78,9 @@ Run **ShowBrightSetup.exe** and follow the wizard: **Welcome → Location → In
 - **Removing:** Settings → Apps → Installed apps → ShowBright → **Uninstall**. This removes only the files
   Setup installed, its shortcuts and the Installed apps entry. It keeps your settings
   (`%APPDATA%\ShowBright`), the backups and OBS's ShowBright profile and scenes.
-- ShowBright and Setup need the **.NET 10 Desktop Runtime**. If it is missing, Windows offers the
-  download when Setup starts.
+- **Nothing else has to be installed.** ShowBright brings the .NET it runs on, in its own folder, and Setup uses what is
+  part of Windows. It needs Windows 11, or Windows 10 version 2004 or newer (64-bit), and about 140 MB; updating needs
+  room for the backup too.
 - For IT departments: `ShowBrightSetup.exe /silent` installs without a window (`/dir=<folder>`,
   `/nostartmenu`, `/nodesktop`, `/norun`), and `/uninstall /silent` removes it. Exit code 0 means done,
   2 that ShowBright is open, 1 that something failed.
@@ -887,9 +889,12 @@ dotnet run --project tests\TeachingStudio.Tests
 The tests need no other package. `dotnet run --project tests\TeachingStudio.Tests -- --pictures <folder> dark` (or `light`) draws every
 window of the panel into PNG files, without showing it, for looking at a change in all sizes.
 
-`build-setup.ps1` publishes the app and the command line, zips them with this README and embeds the zip in
-**ShowBrightSetup.exe**, a single file. Give that file to anyone who should install ShowBright. The
-version comes from `Directory.Build.props`.
+`build-setup.ps1` publishes the app and the command line together with .NET, zips them with this README and embeds the
+zip in **ShowBrightSetup.exe**, a single file of about 60 MB. Give that file to anyone who should install ShowBright. The
+version comes from `Directory.Build.props`. At the end the script installs, starts and removes the new version in a
+temporary folder, without the .NET of your computer; a Setup that fails this is not handed out.
+
+Security fixes for .NET reach your users only with a new version of ShowBright: update the .NET SDK, then build Setup again.
 
 The solution has six projects:
 
@@ -900,7 +905,7 @@ The solution has six projects:
   view models, the hotkey service (RegisterHotKey on a message-only window) and the capture guard
   (SetWindowDisplayAffinity).
 - **TeachingStudio.Cli**: the command line for setup, diagnostics and automation.
-- **TeachingStudio.Setup**: the installer wizard (WPF). It installs per user, backs up before updating, never
+- **TeachingStudio.Setup**: the installer wizard (WPF on .NET Framework 4.8, which every supported Windows has). It installs per user, backs up before updating, never
   closes a running ShowBright, registers in Installed apps and uninstalls only what it installed.
 - **TeachingStudio.Engine**: the built-in engine's capture: windows (Windows Graphics Capture) and cameras
   (Media Foundation), recording, and the live stream (H.264 and AAC over RTMPS), through COM directly, with no NuGet packages.
