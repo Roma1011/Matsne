@@ -25,6 +25,7 @@ public static class Product
     /// <summary>What the last versions brought, the newest first.</summary>
     private static readonly (string Version, string Text)[] News =
     [
+        ("2.9.0", "Streams and recordings now have 60 pictures a second, so games and videos move smoothly."),
         ("2.8.0", "Nothing else has to be installed: ShowBright now brings everything it needs, also to a new computer."),
         ("2.7.0", "Connect an AI program such as Claude and tell it what you need: it adds scenes and prepares sessions. ShowBright asks you first."),
         ("2.6.0", "A program on the panel no longer has to be open: give its path, and ShowBright opens it when you show it."),

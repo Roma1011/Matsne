@@ -21,7 +21,8 @@ internal sealed unsafe class StreamEncoder : IDisposable
     private readonly object _headerLock = new();
     private byte[]? _sequence, _picture;
     private byte[]? _videoHeader;
-    private int _sinceKey;
+    private long _delivered, _keyAt;
+    private volatile bool _askedForKey;
 
     /// <summary>The graphics card encodes; otherwise Windows does it with the processor.</summary>
     public bool IsOnGraphicsCard { get; }
@@ -90,13 +91,21 @@ internal sealed unsafe class StreamEncoder : IDisposable
     /// <summary>The last failure of an encoder; null while all is well.</summary>
     public string? Error => _video.Error ?? _audio.Error;
 
+    /// <summary>How long the encoder has been working on the pictures it still has, seen from the picture that comes next.</summary>
+    public TimeSpan Behind(long time) => TimeSpan.FromTicks(Math.Max(0, time - Interlocked.Read(ref _delivered)));
+
     /// <param name="picture">As <see cref="Nv12"/> makes it.</param>
     /// <param name="time">Its place in the stream, in 100 ns units.</param>
     public void WriteVideo(byte[] picture, long time)
     {
         // Not every encoder keeps to the two seconds it was asked for: then each key picture is asked for.
-        if (Interlocked.Increment(ref _sinceKey) == _framesPerSecond * 2 + 5) _video.SetOption(MF.ForceKeyFrame, 1);
-        _video.Write(picture, time, 10_000_000L / _framesPerSecond);
+        var period = 10_000_000L / _framesPerSecond;
+        if (!_askedForKey && time - Interlocked.Read(ref _keyAt) >= 20_000_000 + 5 * period)
+        {
+            _askedForKey = true;
+            _video.SetOption(MF.ForceKeyFrame, 1);
+        }
+        _video.Write(picture, time, period);
     }
 
     public void WriteAudio(ReadOnlySpan<byte> pcm, long time, long duration) => _audio.Write(pcm, time, duration);
@@ -138,7 +147,12 @@ internal sealed unsafe class StreamEncoder : IDisposable
         if (changed && _sequence is not null && _picture is not null)
             lock (_headerLock) _videoHeader = H264.Header(_sequence, _picture);
         if (length == 5) return; // only the description, no picture
-        if (key) Interlocked.Exchange(ref _sinceKey, 0);
+        Interlocked.Exchange(ref _delivered, time);
+        if (key)
+        {
+            Interlocked.Exchange(ref _keyAt, time);
+            _askedForKey = false;
+        }
 
         var body = new byte[length];
         (body[0], body[1]) = ((byte)(key ? 0x17 : 0x27), 0x01); // the three bytes after them stay 0: shown when decoded
@@ -158,6 +172,24 @@ internal sealed unsafe class StreamEncoder : IDisposable
         if (now is not null && now.AsSpan().SequenceEqual(seen)) return false;
         now = seen;
         return true;
+    }
+
+    /// <summary>The graphics card encodes the first stream of this writer (IMFSinkWriter).</summary>
+    public static bool IsHardware(IntPtr writer)
+    {
+        IntPtr transform, attributes;
+        Guid service = Guid.Empty, iid = MF.IID_IMFTransform;
+        if (((delegate* unmanaged[Stdcall]<IntPtr, uint, Guid*, Guid*, IntPtr*, int>)Com.Vtbl(writer)[12])(writer, 0, &service, &iid, &transform) < 0) return false;
+        try
+        {
+            if (((delegate* unmanaged[Stdcall]<IntPtr, IntPtr*, int>)Com.Vtbl(transform)[8])(transform, &attributes) < 0) return false;
+            try { return MF.GetString(attributes, MF.HardwareUrl) is not null; }
+            finally { Marshal.Release(attributes); }
+        }
+        finally
+        {
+            Marshal.Release(transform);
+        }
     }
 
     /// <summary>One encoder of Windows, with a sink that hands out what it makes.</summary>
@@ -200,25 +232,7 @@ internal sealed unsafe class StreamEncoder : IDisposable
 
         public string? Error { get; private set; }
 
-        public bool IsHardware
-        {
-            get
-            {
-                IntPtr transform, attributes;
-                Guid service = Guid.Empty, iid = MF.IID_IMFTransform;
-                if (((delegate* unmanaged[Stdcall]<IntPtr, uint, Guid*, Guid*, IntPtr*, int>)Com.Vtbl(_writer)[12])(_writer, 0, &service, &iid, &transform) < 0) return false;
-                try
-                {
-                    if (((delegate* unmanaged[Stdcall]<IntPtr, IntPtr*, int>)Com.Vtbl(transform)[8])(transform, &attributes) < 0) return false;
-                    try { return MF.GetString(attributes, MF.HardwareUrl) is not null; }
-                    finally { Marshal.Release(attributes); }
-                }
-                finally
-                {
-                    Marshal.Release(transform);
-                }
-            }
-        }
+        public bool IsHardware => StreamEncoder.IsHardware(_writer);
 
         public void Write(ReadOnlySpan<byte> data, long time, long duration)
         {

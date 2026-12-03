@@ -35,10 +35,10 @@ public sealed unsafe class LectureRecorder : IDisposable
     /// <param name="width">Width of the video, in pixels (even).</param>
     /// <param name="height">Height of the video, in pixels (even).</param>
     /// <param name="microphone">Null: no sound. Empty: the default microphone. Otherwise its id, or a part of its name.</param>
-    /// <param name="framesPerSecond">Frames per second of the video.</param>
+    /// <param name="framesPerSecond">Frames per second of the video; never more than 30 when the graphics card can't encode.</param>
     /// <param name="videoBitrate">Bits per second of the video.</param>
     public LectureRecorder(IntPtr window, string path, int width, int height, string? microphone,
-        int framesPerSecond = 30, int videoBitrate = 5_000_000)
+        int framesPerSecond = 60, int videoBitrate = 6_000_000)
     {
         _window = window;
         Path = path;
@@ -47,14 +47,14 @@ public sealed unsafe class LectureRecorder : IDisposable
         _microphone = microphone;
         FramesPerSecond = framesPerSecond;
         VideoBitrate = videoBitrate;
-        _thread = new Thread(Run) { IsBackground = true, Name = "Recorder" };
+        _thread = new Thread(Run) { IsBackground = true, Name = "Recorder", Priority = ThreadPriority.AboveNormal };
         _thread.SetApartmentState(ApartmentState.MTA);
     }
 
     public string Path { get; }
     public int Width { get; }
     public int Height { get; }
-    public int FramesPerSecond { get; }
+    public int FramesPerSecond { get; private set; }
     public int VideoBitrate { get; }
 
     /// <summary>The microphone being recorded; null without sound.</summary>
@@ -109,7 +109,7 @@ public sealed unsafe class LectureRecorder : IDisposable
         Microphone? microphone = null;
         WindowCapture? capture = null;
         Thread? audio = null;
-        timeBeginPeriod(1);
+        FineTimer.Begin();
         try
         {
             WinRT.InitializeThread();
@@ -131,8 +131,15 @@ public sealed unsafe class LectureRecorder : IDisposable
 
                 Directory.CreateDirectory(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Path))!);
                 OpenWriter(withAudio: microphone is not null);
+                if (FramesPerSecond > 30 && !(LiveStreamer.UseGraphicsCard && StreamEncoder.IsHardware(_writer)))
+                {
+                    // Without the graphics card's encoder the processor does it: half as often, so that it has time for the rest.
+                    Com.Release(ref _writer);
+                    FramesPerSecond = 30;
+                    OpenWriter(withAudio: microphone is not null);
+                }
 
-                capture = new WindowCapture(_window, showCursor: false) { Active = true };
+                capture = new WindowCapture(_window, showCursor: false, forVideo: true) { Active = true };
                 capture.Start();
 
                 _clock.Start();
@@ -173,7 +180,7 @@ public sealed unsafe class LectureRecorder : IDisposable
         }
         finally
         {
-            timeEndPeriod(1);
+            FineTimer.End();
             IsRecording = false;
             _finished.TrySetResult();
         }
@@ -258,18 +265,21 @@ public sealed unsafe class LectureRecorder : IDisposable
         var frame = new byte[Width * Height * 4];
         var converted = new byte[Nv12.Size(Width, Height)];
         Nv12.FromRgb(frame, Width, Height, converted); // black
-        long seen = 0, index = 0;
+        var pace = new Pace(FramesPerSecond);
+        var late = Math.Max(2, FramesPerSecond / 15);
+        long seen = 0, index = 0, second = 0;
         var gotPicture = false;
         while (!_stop)
         {
             var due = index * period;
             while (!_stop && _clock.Elapsed.Ticks < due) Thread.Sleep(1);
             if (_stop) break;
-            // Behind by more than two frames (a busy computer): skip to now. The picture before stays meanwhile.
+            // Behind by more than 1/15 second (a busy computer): skip to now. The picture before stays meanwhile.
             var now = _clock.Elapsed.Ticks / period;
-            if (now > index + 2)
+            if (now > index + late)
             {
                 FramesDropped += now - index;
+                pace.Miss(now - index);
                 index = now;
             }
 
@@ -280,7 +290,8 @@ public sealed unsafe class LectureRecorder : IDisposable
                     : error + " Recording stopped; the file is saved.";
                 break;
             }
-            if (capture.Frames.TryRead(ref seen, (pixels, w, h) => PictureFit.Fit(pixels, w, h, frame, Width, Height)))
+            capture.IsHalved = pace.IsHalved;
+            if (pace.IsNew(index) && capture.Frames.TryRead(ref seen, (pixels, w, h) => PictureFit.Fit(pixels, w, h, frame, Width, Height)))
             {
                 gotPicture = true;
                 Nv12.FromRgb(frame, Width, Height, converted);
@@ -298,8 +309,11 @@ public sealed unsafe class LectureRecorder : IDisposable
             }
             FramesWritten++;
             index++;
+            if (index / FramesPerSecond == second) continue;
+            second = index / FramesPerSecond;
+            pace.EndSecond();
             // The sound may pause (an unplugged microphone): tell the file so it does not wait for it.
-            if (_audioStream != uint.MaxValue && gotPicture && index % FramesPerSecond == 0)
+            if (_audioStream != uint.MaxValue && gotPicture)
             {
                 var silentSince = Interlocked.Read(ref _lastAudioEnd);
                 if (index * period - silentSince > 20_000_000)
@@ -366,6 +380,4 @@ public sealed unsafe class LectureRecorder : IDisposable
         }
     }
 
-    [DllImport("winmm.dll")] private static extern uint timeBeginPeriod(uint period);
-    [DllImport("winmm.dll")] private static extern uint timeEndPeriod(uint period);
 }

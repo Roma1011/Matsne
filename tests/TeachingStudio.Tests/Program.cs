@@ -38,6 +38,21 @@ public static class Program
             Pictures.Run(folder, Enum.Parse<TeachingStudio.Core.Studio.PanelTheme>(theme, ignoreCase: true), args.ElementAtOrDefault(3));
             return 0;
         }
+        if (args is ["--showcase", var content, var results])
+        {
+            Showcase.Run(content, results);
+            return 0;
+        }
+        if (args is ["--rate-window"])
+        {
+            Rate.RunWindow();
+            return 0;
+        }
+        if (args is ["--rate", ..])
+        {
+            Rate.Run(args[1..]);
+            return 0;
+        }
         var filter = args.FirstOrDefault() ?? "";
         var tests = Assembly.GetExecutingAssembly().GetTypes()
             .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static))

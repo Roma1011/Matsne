@@ -211,7 +211,7 @@ ShowBright sends the stream itself. No other program is needed.
 
 **Every other time**: click **Go live**, then **Go live** in the window. The key is saved.
 
-- Viewers there see the **audience view** and nothing else, 1920×1080 at 30 frames per second, a few seconds later than you.
+- Viewers there see the **audience view** and nothing else, 1920×1080 at 60 pictures a second, a few seconds later than you.
   If the audience view is closed, it opens. Scenes, pen, cards, whiteboard and break work as always.
 - **Viewers hear** your microphone. Tick **What this computer plays** for music, videos and games too; calls and the sounds
   of notifications are then heard as well, so it is off at first. Turning Windows' volume down
@@ -225,8 +225,12 @@ ShowBright sends the stream itself. No other program is needed.
   before closing the audience view or the panel would end the stream.
 - You can record at the same time.
 - The microphone is the one chosen in **Settings**, *Recording*.
-- Without a video encoder on the graphics card (rare), the stream is 1280×720, so that the processor is not overloaded.
-- Not included: alerts for new followers and subscribers, and more than 30 frames per second.
+- When the computer is too busy for 60 pictures a second, or the internet too slow, viewers get 30 even ones for a while
+  instead of 60 with gaps. ShowBright goes back to 60 by itself. Playing a game that uses the graphics card fully? Limit
+  the game's own frame rate (in its settings, or in the NVIDIA or AMD program), so that something is left for the stream.
+- Without a video encoder on the graphics card (rare), the stream is 1280×720 at 30 pictures a second, so that the
+  processor is not overloaded.
+- Not included: alerts for new followers and subscribers.
 
 ---
 
@@ -570,7 +574,7 @@ Change the three texts in **Settings**, *Viewers' picture*.
 ### Recording
 
 **Record** (top right, next to *Open audience view*) saves the session as an MP4 file: exactly what viewers see,
-1920×1080 at 30 frames per second, with your microphone. Click it again (or press **Ctrl+Alt+Shift+R**) to stop; the
+1920×1080 at 60 pictures a second (30 without a video encoder on the graphics card), with your microphone. Click it again (or press **Ctrl+Alt+Shift+R**) to stop; the
 file is then saved in **Videos\ShowBright** as *Session 2026-12-20 18-05.mp4*, or with the name of the session. An existing file is never
 overwritten.
 
@@ -936,7 +940,7 @@ How the built-in engine works:
 
 - **Windows**: Windows Graphics Capture, the API OBS's window capture uses. It captures each window on its own
   (never the desktop or notifications), cropped to its content like OBS's *client area* option, also while other
-  windows cover it. A window that is on air is read every time it changes; the others at most once a second.
+  windows cover it. A window that is on air is read when it changes, up to some 65 times a second; the others at most once a second.
 - **Camera**: Media Foundation's source reader, which decodes the camera's own format (MJPG, NV12, YUY2). It picks
   the largest format up to 1080 lines at 25 fps or more, runs only while a live scene shows the camera, and is
   released three seconds after. Virtual cameras (OBS's) are never chosen. Background blur takes about 10 ms per
@@ -955,7 +959,8 @@ Measured on an RTX 3060 / 8 threads, 5120×1440 screen:
 |---|---|
 | A 1920×1080 window shared in Meet | the same pixels as the stage (1:1) |
 | A slide that doesn't move | no measurable cost beyond the open windows |
-| A window animating on air | every change captured and drawn |
+| A window animating on air | every change captured and drawn, up to some 60 a second |
+| A Full HD window that changes all the time, streamed at 60 | 57–59 new pictures a second arrive; 1.5 of the 8 threads busy, 2.2 with recording at the same time |
 | Zoom, spotlight and circle on | no clear difference: 17–43 % of one core with them, 21–29 % without (a window animating at 30 fps) |
 | Scene switch | the new scene is drawn in the same frame, never an empty one |
 

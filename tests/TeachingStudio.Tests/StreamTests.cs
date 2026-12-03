@@ -136,6 +136,108 @@ public static class StreamTests
     }
 
     [Test]
+    public static unsafe void AVideoGetsEveryPictureOneAfterTheOther()
+    {
+        foreach (var (kept, expected) in new[] { (1, "5|"), (3, "3,4,5|") })
+        {
+            var slot = new FrameSlot(kept);
+            long seen = 0;
+            var read = new List<int>();
+            void Write(int value)
+            {
+                var pixels = stackalloc byte[4];
+                pixels[0] = (byte)value;
+                slot.Write(pixels, 4, 1, 1);
+            }
+            bool Read() => slot.TryRead(ref seen, (pixels, _, _) => read.Add(pixels[0]));
+
+            for (var i = 1; i <= 5; i++) Write(i);
+            while (Read()) { }
+            Check.Equal(expected, string.Join(",", read) + "|", $"with {kept} kept");
+            Check.That(!Read(), "a picture is read twice");
+            Write(6);
+            Check.That(Read() && read[^1] == 6 && seen == slot.Sequence, "the next picture");
+        }
+    }
+
+    [Test]
+    public static void ABusyComputerGetsARestAndTriesAgain()
+    {
+        var pace = new Pace(60);
+        var seconds = 0;
+        void Pass(int count, int missed)
+        {
+            for (var i = 0; i < count; i++, seconds++)
+            {
+                pace.Miss(missed);
+                pace.EndSecond();
+            }
+        }
+        int UntilItChanges(int missed)
+        {
+            var (was, since) = (pace.IsHalved, seconds);
+            while (pace.IsHalved == was && seconds - since < 2000) Pass(1, missed);
+            return seconds - since;
+        }
+
+        Pass(3, 60); // the start says nothing
+        Pass(100, 3);
+        for (var i = 0; i < 20; i++) // a hiccup now and then is none either
+        {
+            Pass(1, 30);
+            Pass(4, 0);
+        }
+        Check.Equal(60, pace.PicturesPerSecond, "it goes down for nothing");
+        Check.Equal(3, UntilItChanges(10), "seconds until it goes down");
+        Check.Equal(30, pace.PicturesPerSecond);
+        Check.Sequence([true, false, true, false], new long[] { 0, 1, 2, 3 }.Select(pace.IsNew), "every second picture is new");
+        Check.Equal(60, UntilItChanges(0), "seconds until it tries again");
+        Check.Sequence([true, true], new long[] { 0, 1 }.Select(pace.IsNew));
+        // Still too much: it does not go up and down all the time.
+        UntilItChanges(10);
+        Check.Equal(120, UntilItChanges(0), "the second rest");
+        UntilItChanges(10);
+        Check.Equal(240, UntilItChanges(0), "the third rest");
+        // It went well for long: what comes later is something new.
+        Pass(100, 0);
+        UntilItChanges(10);
+        Check.Equal(60, UntilItChanges(0), "the rest after a good time");
+
+        var slow = new Pace(30);
+        for (var i = 0; i < 50; i++)
+        {
+            slow.Miss(20);
+            slow.EndSecond();
+        }
+        Check.Equal(30, slow.PicturesPerSecond, "30 is never halved");
+    }
+
+    [Test]
+    public static void ABusyComputerStillSendsAnEvenPicture() => WithWindow(async window =>
+    {
+        await using var server = new LiveServer();
+        using var stream = Stream(window, server);
+        var busy = true;
+        stream.BeforePicture = () => { if (busy) Thread.Sleep(90); };
+        await stream.StartAsync();
+        Check.Equal(60, stream.PicturesPerSecond);
+        await Until(() => stream.PicturesPerSecond == 30, 12, "it goes down to 30", stream);
+        busy = false;
+        await Task.Delay(500);
+        var (from, changed, at) = (stream.Elapsed, stream.PicturesChanged, server.Pieces.Last(p => p.IsPicture).Time);
+        await Task.Delay(4500);
+        var changes = (stream.PicturesChanged - changed) / (stream.Elapsed - from).TotalSeconds;
+        await stream.StopAsync();
+        Check.Equal(null, stream.Error);
+        Check.That(changes is > 28 and < 31, $"{changes:0.0} new pictures a second");
+        var pictures = server.Pieces.Where(p => p.IsPicture).ToList();
+        var later = pictures.Where(p => p.Time > at).ToList();
+        Check.That(later.Zip(later.Skip(1)).All(p => p.Second.Time - p.First.Time <= 34), "the pictures do not come evenly");
+        var keys = pictures.Where(p => p.IsKey).Select(p => p.Time).ToList();
+        Check.That(keys.Zip(keys.Skip(1)).All(k => k.Second - k.First < 2500), "key pictures at " + string.Join(", ", keys));
+    });
+
+    [Test]
     public static void AStreamArrivesAsTheServicesWantIt() => WithWindow(async window =>
     {
         await using var server = new LiveServer();
@@ -168,8 +270,10 @@ public static class StreamTests
             Check.That(sounds.Zip(sounds.Skip(1)).All(p => p.Second.Time - p.First.Time is 21 or 22), "the sound has gaps");
             Check.That(Math.Abs(sounds[^1].Time - pictures[^1].Time) < 200, "picture and sound end apart");
             Check.That(pictures.Skip(10).Average(p => p.Body.Length) > 2000, "the picture does not move. It is not the window's, or the screen is off");
-            Check.That(pictures.Count > pictures[^1].Time * 28 / 1000, $"only {pictures.Count} pictures in {pictures[^1].Time} ms");
+            Check.That(pictures.Count > pictures[^1].Time * 57 / 1000, $"only {pictures.Count} pictures in {pictures[^1].Time} ms");
         }
+        Check.Equal(60.0, server.Description["framerate"]);
+        Check.That(stream.PicturesChanged > stream.Elapsed.TotalSeconds * 50, $"only {stream.PicturesChanged} new pictures in {stream.Elapsed.TotalSeconds:0.0} s");
     });
 
     [Test]
@@ -189,7 +293,8 @@ public static class StreamTests
         {
             LiveStreamer.UseGraphicsCard = true;
         }
-        Check.Equal("1280×720", $"{server.Description!["width"]}×{server.Description["height"]}");
+        Check.Equal("1280×720 at 30", $"{server.Description!["width"]}×{server.Description["height"]} at {server.Description["framerate"]}");
+        Check.That(server.Pieces.Count(p => p.IsPicture) is > 110 and < 150, "pictures: " + server.Pieces.Count(p => p.IsPicture));
         var keys = server.Pieces.Where(p => p.IsKey).Select(p => p.Time).ToList();
         Check.That(keys.Count >= 3 && keys.Zip(keys.Skip(1)).All(k => k.Second - k.First is > 1900 and < 2300), "key pictures at " + string.Join(", ", keys));
         Check.That(server.Pieces.Where(p => p.IsPicture).Average(p => p.Body.Length) is > 1000 and < 30_000, "the size of the pictures");
@@ -207,7 +312,7 @@ public static class StreamTests
                 await Until(() => recorder.Elapsed.TotalSeconds > 3, 10, "three seconds of recording");
                 await recorder.StopAsync();
                 Check.Equal(null, recorder.Error);
-                Check.That(recorder.FramesWritten is > 80 and < 100, "pictures written: " + recorder.FramesWritten);
+                Check.That(recorder.FramesWritten is > 165 and < 200, "pictures written: " + recorder.FramesWritten);
                 var (pictures, length) = Mp4Index(System.IO.File.ReadAllBytes(file));
                 Check.That(pictures == recorder.FramesWritten && length is > 2.7 and < 3.5,
                     $"{recorder.FramesWritten} pictures were written and {recorder.FramesDropped} left out, but the file has {pictures} in {length:0.00} s");
@@ -226,6 +331,29 @@ public static class StreamTests
         {
             await Task.Delay(200);
             System.IO.Directory.Delete(System.IO.Path.GetDirectoryName(file)!, recursive: true);
+        }
+    });
+
+    [Test]
+    public static void WithoutAnEncoderOnTheGraphicsCardARecordingIsLighter() => WithWindow(async window =>
+    {
+        var folder = System.IO.Directory.CreateTempSubdirectory("ts-record").FullName;
+        LiveStreamer.UseGraphicsCard = false;
+        try
+        {
+            using var recorder = new LectureRecorder(window, System.IO.Path.Combine(folder, "test.mp4"), 1280, 720, microphone: null);
+            await recorder.StartAsync();
+            await Until(() => recorder.Elapsed.TotalSeconds > 2, 10, "two seconds of recording");
+            await recorder.StopAsync();
+            Check.Equal(null, recorder.Error);
+            var (pictures, length) = Mp4Index(System.IO.File.ReadAllBytes(recorder.Path));
+            Check.That(pictures == recorder.FramesWritten && pictures is > 50 and < 80 && length is > 1.8 and < 2.6, $"{pictures} pictures in {length:0.00} s");
+        }
+        finally
+        {
+            LiveStreamer.UseGraphicsCard = true;
+            await Task.Delay(200);
+            System.IO.Directory.Delete(folder, recursive: true);
         }
     });
 
@@ -293,13 +421,14 @@ public static class StreamTests
         using var stream = Stream(window, server);
         await stream.StartAsync();
         await Until(() => stream.VideoBitrate < 3_000_000, 25, "the bitrate goes down", stream);
+        Check.Equal(30, stream.PicturesPerSecond, "fewer bits are for fewer pictures");
         var destination = stream.Destinations[0];
         await Until(() => destination.Waiting.TotalSeconds < 0.5, 20, "the stream is up to date again", stream);
         await Task.Delay(3000);
         var leftOut = destination.Dropped;
         await Task.Delay(6000);
         Check.Equal(leftOut, destination.Dropped, "pictures are still left out: " + Problem(stream));
-        Check.That(leftOut < 200 && destination.Waiting.TotalSeconds < 1, "it did not settle: " + Problem(stream));
+        Check.That(leftOut < 300 && destination.Waiting.TotalSeconds < 1, "it did not settle: " + Problem(stream));
         Check.Equal(StreamState.Live, destination.State);
         Check.That(stream.VideoBitrate is > 1_000_000 and < 2_000_000, "bits per second for a connection of 2 Mbit/s: " + stream.VideoBitrate);
         Console.WriteLine($"        {stream.VideoBitrate / 1e6:0.0} Mbit/s after {stream.Elapsed.TotalSeconds:0} s, {leftOut} pictures left out");
@@ -354,7 +483,7 @@ public static class StreamTests
 internal sealed class MovingWindow : IDisposable
 {
     private readonly Window _window;
-    private readonly DispatcherTimer _tick;
+    private readonly EventHandler _tick;
 
     /// <param name="noise">Clouds that change all the time: they cost all the bits there are.</param>
     public MovingWindow(bool noise = false)
@@ -374,20 +503,24 @@ internal sealed class MovingWindow : IDisposable
         ToTheBack();
         SetThreadExecutionState(0x80000003);
         var frames = 0;
-        _tick = new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Render, (_, _) =>
+        var clock = Stopwatch.StartNew();
+        CompositionTarget.Rendering += _tick = (_, _) =>
         {
-            (turn.Angle, text.Text) = (++frames * 3 % 360, "Picture " + frames);
+            // More than 60 times a second also when the screen is drawn 240 times.
+            if (clock.ElapsedMilliseconds < 11) return;
+            clock.Restart();
+            (turn.Angle, text.Text) = (++frames * 1.5 % 360, "Picture " + frames);
             if (!noise) return;
             Random.Shared.NextBytes(colours);
             clouds.WritePixels(new Int32Rect(0, 0, 20, 12), colours, 20 * 4, 0);
-        }, Dispatcher.CurrentDispatcher);
+        };
     }
 
     public IntPtr Handle => new WindowInteropHelper(_window).Handle;
 
     public void Dispose()
     {
-        _tick.Stop();
+        CompositionTarget.Rendering -= _tick;
         _window.Close();
         SetThreadExecutionState(0x80000000);
     }

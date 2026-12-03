@@ -9,15 +9,17 @@ namespace TeachingStudio.Engine;
 /// <param name="Microphone">Empty: Windows' default microphone. Otherwise its id, or a part of its name.</param>
 /// <param name="UseMicrophone">Viewers hear the microphone from the start.</param>
 /// <param name="UseComputerSound">Viewers hear what the computer plays from the start.</param>
-/// <param name="FramesPerSecond">Pictures per second.</param>
+/// <param name="FramesPerSecond">Pictures per second at best. A busy computer sends half as many new ones for a while, and one whose graphics card can't encode never more than 30.</param>
 /// <param name="VideoBitrate">Bits per second of the picture at best. A slow internet connection gets fewer.</param>
-public sealed record StreamOptions(int Width, int Height, string Microphone, bool UseMicrophone, bool UseComputerSound, int FramesPerSecond = 30, int VideoBitrate = StreamOptions.StandardVideoBitrate)
+public sealed record StreamOptions(int Width, int Height, string Microphone, bool UseMicrophone, bool UseComputerSound, int FramesPerSecond = 60, int VideoBitrate = StreamOptions.StandardVideoBitrate)
 {
     public const int AudioBitrate = 160_000;
-    /// <summary>The most Twitch takes; good for Full HD.</summary>
+    /// <summary>The most Twitch takes, and what it asks for with Full HD at 60 pictures a second.</summary>
     public const int StandardVideoBitrate = 6_000_000;
     /// <summary>The picture is still readable; with less, it is better to leave pictures out.</summary>
     public const int LeastVideoBitrate = 1_200_000;
+    /// <summary>With less, 30 pictures a second look better than 60: each one gets twice the bits.</summary>
+    public const int LeastBitrateFor60 = 3_500_000;
 }
 
 /// <summary>
@@ -40,6 +42,7 @@ public sealed class LiveStreamer : IDisposable
     private Task[] _sending = [];
     private readonly Queue<long[]> _sentBefore = [];
     private long _changedAt = -60 * 10_000_000L;
+    private Pace? _pace;
     private volatile bool _useMicrophone, _useComputerSound;
 
     public LiveStreamer(IntPtr window, StreamOptions options, IReadOnlyList<StreamTarget> targets)
@@ -49,7 +52,7 @@ public sealed class LiveStreamer : IDisposable
         VideoBitrate = options.VideoBitrate;
         (_useMicrophone, _useComputerSound) = (options.UseMicrophone, options.UseComputerSound);
         Destinations = [.. targets.Select(t => new StreamDestination(t, Describe, () => _encoder?.VideoHeader))];
-        _thread = new Thread(Run) { IsBackground = true, Name = "Live stream" };
+        _thread = new Thread(Run) { IsBackground = true, Name = "Live stream", Priority = ThreadPriority.AboveNormal };
         _thread.SetApartmentState(ApartmentState.MTA);
     }
 
@@ -90,9 +93,17 @@ public sealed class LiveStreamer : IDisposable
     public float Level => _mixer?.Level ?? 0;
     /// <summary>Pictures left out because the computer could not keep up.</summary>
     public long FramesDropped { get; private set; }
+    /// <summary>Pictures that were sent and differ from the one before: what a viewer sees move.</summary>
+    public long PicturesChanged { get; private set; }
+    /// <summary>Pictures of the window that were read, for tests.</summary>
+    internal long PicturesRead { get; private set; }
 
     /// <summary>The best this stream has: what <see cref="VideoBitrate"/> is on a good connection.</summary>
     public int BestVideoBitrate => _options.VideoBitrate;
+    /// <summary>Pictures per second at best: 30 when the graphics card can't encode.</summary>
+    public int BestPicturesPerSecond => _options.FramesPerSecond;
+    /// <summary>Pictures per second just now: fewer while the computer is too busy.</summary>
+    public int PicturesPerSecond => _pace?.PicturesPerSecond ?? _options.FramesPerSecond;
     /// <summary>Height of the video: smaller when the graphics card can't encode.</summary>
     public int VideoHeight => _options.Height;
 
@@ -123,14 +134,14 @@ public sealed class LiveStreamer : IDisposable
     {
         WindowCapture? capture = null;
         Thread? sound = null;
-        timeBeginPeriod(1);
+        FineTimer.Begin();
         try
         {
             WinRT.InitializeThread();
             Com.Check(MF.MFStartup(MF.Version, 0), "Starting Media Foundation");
             try
             {
-                capture = new WindowCapture(_window, showCursor: false) { Active = true };
+                capture = new WindowCapture(_window, showCursor: false, forVideo: true) { Active = true };
                 capture.Start();
                 OpenEncoder();
                 _clock.Start();
@@ -160,14 +171,14 @@ public sealed class LiveStreamer : IDisposable
         }
         finally
         {
-            timeEndPeriod(1);
+            FineTimer.End();
             _finished.TrySetResult();
         }
     }
 
     /// <summary>
-    /// The graphics card's encoder costs next to nothing. Without one the processor does it, and gets a smaller picture:
-    /// Full HD would take most of a usual processor.
+    /// The graphics card's encoder costs next to nothing. Without one the processor does it, and gets a smaller picture,
+    /// half as often: Full HD would take most of a usual processor.
     /// </summary>
     private void OpenEncoder()
     {
@@ -185,6 +196,7 @@ public sealed class LiveStreamer : IDisposable
         _options = _options with
         {
             Width = (int)(_options.Width * scale) & ~1, Height = (int)(_options.Height * scale) & ~1, VideoBitrate = Math.Min(_options.VideoBitrate, 3_500_000),
+            FramesPerSecond = Math.Min(_options.FramesPerSecond, 30),
         };
         VideoBitrate = _options.VideoBitrate;
         _encoder = Open(hardware: false);
@@ -205,22 +217,28 @@ public sealed class LiveStreamer : IDisposable
 
     // ------------------------------------------------------------------ picture
 
+    /// <summary>Runs before each picture; a test makes the computer busy with it.</summary>
+    internal Action? BeforePicture { get; set; }
+
     private void SendPictures(WindowCapture capture)
     {
         var period = 10_000_000L / _options.FramesPerSecond;
         var frame = new byte[_options.Width * _options.Height * 4];
         var converted = new byte[Nv12.Size(_options.Width, _options.Height)];
         Nv12.FromRgb(frame, _options.Width, _options.Height, converted); // black until the first picture
-        long seen = 0, index = 0;
+        var pace = _pace = new Pace(_options.FramesPerSecond);
+        var late = Math.Max(2, _options.FramesPerSecond / 15);
+        long seen = 0, index = 0, second = 0;
         while (!_stop.IsCancellationRequested)
         {
             var due = index * period;
             while (!_stop.IsCancellationRequested && _clock.Elapsed.Ticks < due) Thread.Sleep(1);
-            // Behind by more than two pictures (a busy computer): skip to now. The picture before stays meanwhile.
+            BeforePicture?.Invoke();
+            // Behind by more than 1/15 second (a busy computer): skip to now. The picture before stays meanwhile.
             var now = _clock.Elapsed.Ticks / period;
-            if (now > index + 2)
+            if (now > index + late)
             {
-                FramesDropped += now - index;
+                LeaveOut(now - index);
                 index = now;
             }
             if (capture.Error is { } error)
@@ -233,12 +251,23 @@ public sealed class LiveStreamer : IDisposable
                 Error = broken + " The stream ended.";
                 return;
             }
-            if (capture.Frames.TryRead(ref seen, (pixels, w, h) => PictureFit.Fit(pixels, w, h, frame, _options.Width, _options.Height)))
-                Nv12.FromRgb(frame, _options.Width, _options.Height, converted);
-            _encoder.WriteVideo(converted, index * period);
-            index++;
-            if (index % _options.FramesPerSecond == 0)
+            capture.IsHalved = pace.IsHalved;
+            var isNew = pace.IsNew(index);
+            if (isNew && capture.Frames.TryRead(ref seen, (pixels, w, h) => PictureFit.Fit(pixels, w, h, frame, _options.Width, _options.Height)))
             {
+                Nv12.FromRgb(frame, _options.Width, _options.Height, converted);
+                PicturesChanged++;
+            }
+            // An encoder that can't keep up would collect pictures without an end. The first to go are those that repeat the one before.
+            var behind = _encoder.Behind(index * period).TotalSeconds;
+            if (behind > 0.5) LeaveOut(1);
+            else if (isNew || behind < 0.1) _encoder.WriteVideo(converted, index * period);
+            PicturesRead = capture.Frames.Sequence;
+            index++;
+            if (index / _options.FramesPerSecond is var passed && passed != second)
+            {
+                second = passed;
+                pace.EndSecond();
                 Adapt();
                 if (Destinations.All(d => d.State == StreamState.Failed))
                 {
@@ -247,6 +276,12 @@ public sealed class LiveStreamer : IDisposable
                 }
             }
         }
+    }
+
+    private void LeaveOut(long pictures)
+    {
+        FramesDropped += pictures;
+        _pace!.Miss(pictures);
     }
 
     /// <summary>Fewer bits while the internet can't take them, and slowly back up when it can.</summary>
@@ -276,6 +311,7 @@ public sealed class LiveStreamer : IDisposable
         }
         if (wanted == VideoBitrate || !_encoder!.SetVideoBitrate(wanted)) return;
         VideoBitrate = wanted;
+        _pace!.HasFewBits = wanted < StreamOptions.LeastBitrateFor60;
         _changedAt = _clock.Elapsed.Ticks;
     }
 
@@ -328,6 +364,4 @@ public sealed class LiveStreamer : IDisposable
         }
     }
 
-    [DllImport("winmm.dll")] private static extern uint timeBeginPeriod(uint period);
-    [DllImport("winmm.dll")] private static extern uint timeEndPeriod(uint period);
 }

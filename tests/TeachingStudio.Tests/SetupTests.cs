@@ -94,8 +94,8 @@ public static class SetupTests
     public static void OnlyWhatIsNewSinceTheInstalledVersionIsNews()
     {
         Check.Equal(0, Product.NewsSince("99.0.0").Count);
-        Check.That(Product.NewsSince("2.7.1") is [var one] && one.StartsWith("Nothing else has to be installed", StringComparison.Ordinal), "from 2.7.1");
-        Check.Equal(2, Product.NewsSince("2.6.0").Count);
+        Check.That(Product.NewsSince("2.8.0") is [var one] && one.StartsWith("Streams and recordings", StringComparison.Ordinal), "from 2.8.0");
+        Check.Equal(2, Product.NewsSince("2.7.1").Count);
         Check.Equal(3, Product.NewsSince("1.4.0").Count, "more than fits");
         Check.Equal(3, Product.NewsSince("").Count, "a version that can't be read");
     }

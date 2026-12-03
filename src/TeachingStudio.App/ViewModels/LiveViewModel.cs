@@ -209,7 +209,7 @@ public sealed class LiveViewModel : ObservableObject
         var now = DateTime.Now;
         if (now - _framesLookedAt > TimeSpan.FromSeconds(5))
         {
-            if (streamer.FramesDropped - _framesDropped > 15) _computerBusyUntil = now.AddSeconds(15);
+            if (streamer.FramesDropped - _framesDropped > streamer.BestPicturesPerSecond / 2) _computerBusyUntil = now.AddSeconds(15);
             (_framesDropped, _framesLookedAt) = (streamer.FramesDropped, now);
         }
 
@@ -224,6 +224,8 @@ public sealed class LiveViewModel : ObservableObject
             : !IsOnAir ? ("", "Info")
             : streamer.VideoBitrate < streamer.BestVideoBitrate * 7 / 10 ? ("The internet is slow just now, so the picture has less detail. It gets better by itself.", "Warning")
             : now < _computerBusyUntil ? ("This computer is very busy, so the picture may stutter. Closing other programs helps.", "Warning")
+            : streamer.PicturesPerSecond < streamer.BestPicturesPerSecond
+                ? ($"This computer is busy, so viewers get {streamer.PicturesPerSecond} pictures a second just now instead of {streamer.BestPicturesPerSecond}. It goes back by itself.", "Info")
             : !UseMicrophone && !UseComputerSound ? ("The stream has no sound: the microphone and the computer are both off.", "Warning")
             : ("The connection is good.", "Good");
         if (text == Health && state == HealthState) return;

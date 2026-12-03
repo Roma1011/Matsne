@@ -9,6 +9,7 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>TeachingStudio.Tests</RootNamespace>
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\TeachingStudio.App\TeachingStudio.App.csproj" />

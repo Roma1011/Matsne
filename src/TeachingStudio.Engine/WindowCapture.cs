@@ -11,7 +11,7 @@ namespace TeachingStudio.Engine;
 /// <see cref="SetCrop"/> (PowerPoint's black bars, for example).
 /// <para>
 /// Every new frame is first copied on the GPU, which costs the CPU nothing. Only while <see cref="Active"/> (the
-/// window is on air) is it also read back into <see cref="Frames"/> at full rate; otherwise at most once a second.
+/// window is on air) is it also read back into <see cref="Frames"/>, up to some 70 times a second; otherwise at most once a second.
 /// Switching a window on air therefore shows its newest picture at once, even when it has not changed since.
 /// </para>
 /// </summary>
@@ -22,10 +22,20 @@ public sealed unsafe class WindowCapture : IDisposable
     private static readonly Guid IID_IDirect3D11CaptureFramePoolStatics2 = new("589b103f-6bbc-5df5-a991-02e28b3b66d5");
     private static readonly Guid IID_IGraphicsCaptureSession2 = new("2c39ae40-7d2e-5044-804e-8b6799d4cf9e");
     private static readonly Guid IID_IGraphicsCaptureSession3 = new("f2cdd966-22ae-5ea1-9596-3a289344c3be");
+    private static readonly Guid IID_IGraphicsCaptureSession5 = new("67c0ea62-1f85-5061-925a-239be0ac09cb");
     private static readonly Guid IID_IClosable = new("30d5a829-7fa4-4026-83bb-d75bae4ea99e");
     private static readonly Guid IID_IDirect3DDxgiInterfaceAccess = new("a9b3d012-3df2-4ee3-b8d1-8695f457d3c1");
     private static readonly Guid IID_ID3D11Texture2D = new("6f15aaf2-d208-4e89-9ab4-489535d34f9c");
 
+    /// <summary>
+    /// Newer versions of Windows leave out every picture that comes less than 1/60 second after the one before, so that of a
+    /// window drawn 60 times a second only some 45 arrive. This is the shortest time between two pictures instead, in 100 ns units.
+    /// </summary>
+    private const long ShortestInterval = 10_000;
+    /// <summary>On air, a window is read back at most this often: a little more than 60 times a second, however fast it is drawn.</summary>
+    private const long OnAirReadMilliseconds = 14;
+    /// <summary>For a video, which takes the pictures one after the other, however unevenly they come.</summary>
+    private const long VideoReadMilliseconds = 7, HalvedVideoReadMilliseconds = 28;
     /// <summary>A window that is not on air is read back at most this often.</summary>
     private const long IdleReadMilliseconds = 1000;
     /// <summary>
@@ -37,20 +47,34 @@ public sealed unsafe class WindowCapture : IDisposable
     private const int FreshPictureAttempts = 3;
 
     private readonly Thread _thread;
+    private readonly bool _forVideo;
     private volatile bool _stop;
     private volatile bool _active = true;
+    private volatile bool _isHalved;
     private volatile CropValues _crop = new(0, 0, 0, 0);
 
     private sealed record CropValues(int Left, int Top, int Right, int Bottom);
 
-    public WindowCapture(IntPtr window, bool showCursor = true, bool clientAreaOnly = true)
+    /// <param name="window">The window.</param>
+    /// <param name="showCursor">The mouse pointer is in the picture.</param>
+    /// <param name="clientAreaOnly">Without its title bar and borders.</param>
+    /// <param name="forVideo">Every picture counts, not only the newest: <see cref="Frames"/> keeps three.</param>
+    public WindowCapture(IntPtr window, bool showCursor = true, bool clientAreaOnly = true, bool forVideo = false)
     {
+        Frames = new FrameSlot(forVideo ? 3 : 1);
+        _forVideo = forVideo;
         Window = window;
         ShowCursor = showCursor;
         ClientAreaOnly = clientAreaOnly;
-        _thread = new Thread(Run) { IsBackground = true, Name = "Window capture" };
+        _thread = new Thread(Run) { IsBackground = true, Name = "Window capture", Priority = forVideo ? ThreadPriority.AboveNormal : ThreadPriority.Normal };
         _thread.SetApartmentState(ApartmentState.MTA);
     }
+
+    private long ReadMilliseconds =>
+        !_active ? IdleReadMilliseconds : !_forVideo ? OnAirReadMilliseconds : IsHalved ? HalvedVideoReadMilliseconds : VideoReadMilliseconds;
+
+    /// <summary>The video takes only every second picture just now (see <see cref="Pace"/>), so fewer are read.</summary>
+    internal bool IsHalved { get => _isHalved; set => _isHalved = value; }
 
     /// <summary>The window is on air: every new frame is read into <see cref="Frames"/> at once.</summary>
     public bool Active
@@ -72,7 +96,7 @@ public sealed unsafe class WindowCapture : IDisposable
     public IntPtr Window { get; }
     public bool ShowCursor { get; }
     public bool ClientAreaOnly { get; }
-    public FrameSlot Frames { get; } = new();
+    public FrameSlot Frames { get; }
 
     /// <summary>Why capturing stopped, in words; null while it runs.</summary>
     public string? Error { get; private set; }
@@ -106,7 +130,7 @@ public sealed unsafe class WindowCapture : IDisposable
         var (device, context) = D3D11.CreateDevice();
         IntPtr winrtDevice = 0, item = 0, pool = 0, session = 0, staging = 0, latest = 0;
         uint stagingWidth = 0, stagingHeight = 0, latestWidth = 0, latestHeight = 0;
-        timeBeginPeriod(1); // sleep in 1 ms steps instead of 15.6 ms while waiting for frames
+        FineTimer.Begin(); // sleep in 1 ms steps instead of 15.6 ms while waiting for frames
         try
         {
             winrtDevice = D3D11.ToWinRTDevice(device);
@@ -205,7 +229,7 @@ public sealed unsafe class WindowCapture : IDisposable
                 // Read the newest picture back for the screen: at once while on air (or when the crop changed),
                 // otherwise at most once a second.
                 var crop = _crop;
-                var due = (dirty && (_active || clock.ElapsedMilliseconds - lastRead >= IdleReadMilliseconds)) || (latest != 0 && crop != readCrop);
+                var due = (dirty && clock.ElapsedMilliseconds - lastRead >= ReadMilliseconds) || (latest != 0 && crop != readCrop);
                 if (due && latest != 0)
                 {
                     var left = (uint)Math.Min(crop.Left, (int)latestWidth - 1);
@@ -215,6 +239,7 @@ public sealed unsafe class WindowCapture : IDisposable
                     var w = right - left;
                     var h = bottom - top;
                     watch.Restart();
+                    lastRead = clock.ElapsedMilliseconds;
                     if (staging == 0 || stagingWidth != w || stagingHeight != h)
                     {
                         Com.Release(ref staging);
@@ -233,7 +258,6 @@ public sealed unsafe class WindowCapture : IDisposable
                     }
                     dirty = false;
                     readCrop = crop;
-                    lastRead = clock.ElapsedMilliseconds;
                     copyTimes.Enqueue(watch.Elapsed.TotalMilliseconds);
                     if (copyTimes.Count > 30) copyTimes.Dequeue();
                     CopyMilliseconds = copyTimes.Average();
@@ -245,7 +269,7 @@ public sealed unsafe class WindowCapture : IDisposable
         }
         finally
         {
-            timeEndPeriod(1);
+            FineTimer.End();
             CloseSession(ref item, ref pool, ref session);
             Com.Release(ref staging);
             Com.Release(ref latest);
@@ -290,6 +314,11 @@ public sealed unsafe class WindowCapture : IDisposable
             Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr*, int>)Com.Vtbl(newPool)[10])(newPool, newItem, &newSession), "Starting a capture session");
             SetFlag(newSession, IID_IGraphicsCaptureSession2, ShowCursor); // IsCursorCaptureEnabled
             SetFlag(newSession, IID_IGraphicsCaptureSession3, false);      // IsBorderRequired: no yellow frame on the teacher's screen
+            if (Com.TryQuery(newSession, IID_IGraphicsCaptureSession5) is var pace && pace != 0) // MinUpdateInterval; older versions of Windows have no limit
+            {
+                ((delegate* unmanaged[Stdcall]<IntPtr, long, int>)Com.Vtbl(pace)[7])(pace, ShortestInterval);
+                Marshal.Release(pace);
+            }
             Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, int>)Com.Vtbl(newSession)[6])(newSession), "Starting the capture");
         }
         catch
@@ -367,6 +396,4 @@ public sealed unsafe class WindowCapture : IDisposable
     [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr hWnd, out Rect rect);
     [DllImport("user32.dll")] private static extern bool ClientToScreen(IntPtr hWnd, ref Point point);
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr hWnd, int attribute, out Rect value, int size);
-    [DllImport("winmm.dll")] private static extern uint timeBeginPeriod(uint period);
-    [DllImport("winmm.dll")] private static extern uint timeEndPeriod(uint period);
 }
