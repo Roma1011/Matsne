@@ -19,13 +19,18 @@ internal sealed class SoundMixer : IDisposable
     private readonly SoundTrack _voice = new(), _computer = new();
     private volatile bool _stop, _useMicrophone, _useComputer;
     private volatile float _level;
+    private volatile IReadOnlyList<string>? _programs;
+    /// <summary>One for each program that is heard on its own.</summary>
+    private volatile SoundTrack[] _programTracks = [];
 
     /// <param name="microphone">Empty: Windows' default one. Otherwise its id, or a part of its name.</param>
     /// <param name="useMicrophone">The microphone is heard from the start.</param>
     /// <param name="useComputer">What the computer plays is heard from the start.</param>
+    /// <param name="programs">Of the computer only these programs are heard, by their file names; null: everything it plays.</param>
     /// <param name="clock">The stream's clock.</param>
-    public SoundMixer(string microphone, bool useMicrophone, bool useComputer, Stopwatch clock)
+    public SoundMixer(string microphone, bool useMicrophone, bool useComputer, IReadOnlyList<string>? programs, Stopwatch clock)
     {
+        _programs = programs;
         _clock = clock;
         _wanted = microphone;
         (_useMicrophone, _useComputer) = (useMicrophone, useComputer);
@@ -36,6 +41,8 @@ internal sealed class SoundMixer : IDisposable
     public bool UseMicrophone { get => _useMicrophone; set => _useMicrophone = value; }
     /// <summary>What the computer plays is heard.</summary>
     public bool UseComputer { get => _useComputer; set => _useComputer = value; }
+    /// <summary>Only these programs are heard, by their file names; null: everything the computer plays.</summary>
+    public IReadOnlyList<string>? Programs { get => _programs; set => _programs = value; }
 
     /// <summary>The microphone that is heard; null while there is none.</summary>
     public string? MicrophoneName { get; private set; }
@@ -52,7 +59,8 @@ internal sealed class SoundMixer : IDisposable
         Span<float> mix = stackalloc float[target.Length];
         mix.Clear();
         _voice.AddTo(from, mix, _useMicrophone);
-        _computer.AddTo(from, mix, _useComputer);
+        _computer.AddTo(from, mix, _useComputer && _programs is null);
+        foreach (var program in _programTracks) program.AddTo(from, mix, _useComputer && _programs is not null);
         var peak = 0f;
         for (var i = 0; i < mix.Length; i++)
         {
@@ -121,11 +129,16 @@ internal sealed class SoundMixer : IDisposable
                 Wait(50);
                 continue;
             }
+            if (_programs is not null)
+            {
+                ListenToPrograms();
+                continue;
+            }
             try
             {
                 using var speakers = new ComputerSound();
                 ComputerError = null;
-                for (var i = 1; !_stop && _useComputer; i++)
+                for (var i = 1; !_stop && _useComputer && _programs is null; i++)
                 {
                     if (speakers.Read() is { Count: > 0 } sound) _computer.Add(sound, Now);
                     Thread.Sleep(10);
@@ -139,6 +152,69 @@ internal sealed class SoundMixer : IDisposable
             }
         }
     }
+
+    /// <summary>Each chosen program on its own, also one that is opened, closed or chosen meanwhile.</summary>
+    private void ListenToPrograms()
+    {
+        var heard = new Dictionary<int, (ProgramSound Sound, SoundTrack Track)>();
+        var failed = new Dictionary<int, long>();
+        ComputerError = null;
+        try
+        {
+            for (var i = 0; !_stop && _useComputer && _programs is { } programs; i++)
+            {
+                if (i % 50 == 0) Look(programs);
+                foreach (var (process, (program, track)) in heard.ToList())
+                {
+                    try
+                    {
+                        if (program.Read() is { Count: > 0 } sound) track.Add(sound, Now);
+                    }
+                    catch (CaptureException)
+                    {
+                        Forget(process); // looked for again in half a second
+                    }
+                }
+                Thread.Sleep(10);
+            }
+        }
+        finally
+        {
+            foreach (var process in heard.Keys.ToList()) Forget(process);
+        }
+
+        void Look(IReadOnlyList<string> programs)
+        {
+            var roots = SoundPrograms.Roots(programs);
+            foreach (var gone in heard.Keys.Except(roots).ToList()) Forget(gone);
+            string? problem = null;
+            foreach (var root in roots.Where(r => !heard.ContainsKey(r) && Environment.TickCount64 - failed.GetValueOrDefault(r, -60_000) > 5000).Take(MostPrograms - heard.Count))
+            {
+                try
+                {
+                    heard[root] = (new ProgramSound(root), new SoundTrack());
+                    failed.Remove(root);
+                }
+                catch (Exception e)
+                {
+                    failed[root] = Environment.TickCount64;
+                    problem = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041) ? e.Message : "Windows can hear single programs from version 2004 on. Choose everything the computer plays, or update Windows.";
+                }
+            }
+            if (problem is not null || failed.Count == 0) ComputerError = problem;
+            _programTracks = [.. heard.Values.Select(h => h.Track)];
+        }
+
+        void Forget(int process)
+        {
+            if (!heard.Remove(process, out var program)) return;
+            program.Sound.Dispose();
+            _programTracks = [.. heard.Values.Select(h => h.Track)];
+        }
+    }
+
+    /// <summary>More processes than this are never listened to at once: some programs run dozens.</summary>
+    private const int MostPrograms = 16;
 
     private void Wait(int milliseconds)
     {

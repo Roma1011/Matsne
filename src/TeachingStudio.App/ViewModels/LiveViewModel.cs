@@ -45,6 +45,10 @@ public sealed class LiveViewModel : ObservableObject
                 "The button opens YouTube Studio. Copy the stream key there and paste it here. You do this only once. If this channel was never live before, YouTube may need up to 24 hours to allow it.",
                 () => settings.YouTube, on => settings.YouTube = on),
         ];
+        Sound = new LiveSoundViewModel(_studio, () =>
+        {
+            if (_streamer is { } s) s.SoundPrograms = Sound!.Wanted;
+        });
         OpenCommand = new RelayCommand(() => OpenRequested?.Invoke(), () => !_studio.UsesObs);
         StartCommand = new AsyncCommand(StartAsync, _main.OnError, () => !_busy && !IsRunning && !_studio.UsesObs && _main.IsStudioReady && Services.Any(s => s.IsOn));
         StopCommand = new AsyncCommand(StopAsync, _main.OnError, () => !_busy && IsRunning);
@@ -121,6 +125,8 @@ public sealed class LiveViewModel : ObservableObject
         }
     }
 
+    /// <summary>Which programs of the computer viewers hear.</summary>
+    public LiveSoundViewModel Sound { get; }
     /// <summary>Which microphone it is.</summary>
     public string MicrophoneText => _streamer?.MicrophoneName
         ?? (_studio.Config.Recording.Microphone.Length > 0 ? _studio.Config.Recording.MicrophoneName ?? "The one chosen in Settings, Recording" : "Windows' default microphone");

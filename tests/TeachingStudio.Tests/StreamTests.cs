@@ -277,6 +277,67 @@ public static class StreamTests
     });
 
     [Test]
+    public static void AProgramIsHeardWithWhatItStartedAndOnlyOnce()
+    {
+        var running = new Dictionary<int, (int Parent, string File)>
+        {
+            [10] = (1, "chrome.exe"), [11] = (10, "chrome.exe"), [12] = (10, "chrome.exe"), [20] = (1, "steam.exe"), [21] = (20, "game.exe"), [30] = (31, "a.exe"), [31] = (30, "b.exe"),
+        };
+        Check.Sequence([10], SoundPrograms.Roots(["Chrome.exe"], running));
+        Check.Sequence([21], SoundPrograms.Roots(["game.exe"], running), "a game without the program that started it");
+        Check.Sequence([20], SoundPrograms.Roots(["game.exe", "steam.exe"], running), "the game is heard with Steam already");
+        Check.Sequence([30], SoundPrograms.Roots(["a.exe"], running), "process numbers that were used again");
+        Check.Sequence(Array.Empty<int>(), SoundPrograms.Roots(["other.exe"], running));
+    }
+
+    [Test]
+    public static void ViewersHearOneProgramAndNotAnother() => Task.Run(async () =>
+    {
+        // Two programs play tones that are quiet and so high that hardly anybody hears them.
+        const int wanted = 17000, other = 19000;
+        using var one = TestProgram.WithTone(wanted);
+        using var two = TestProgram.WithTone(other);
+        var (first, second) = (System.IO.Path.GetFileName(one.File), System.IO.Path.GetFileName(two.File));
+        await Until(() => SoundPrograms.List().Count(p => p.IsPlaying && (p.File == first || p.File == second)) == 2, 10, "both programs play");
+
+        var clock = Stopwatch.StartNew();
+        using var mixer = new SoundMixer("", useMicrophone: false, useComputer: true, [first], clock);
+        await Task.Delay(1500);
+        var heard = await LoudnessAsync();
+        Check.Equal(null, mixer.ComputerError);
+        Check.That(heard.Wanted > 0.005 && heard.Other < heard.Wanted / 50, $"the chosen program {heard.Wanted:0.00000}, the other one {heard.Other:0.00000}");
+        mixer.Programs = [second];
+        await Task.Delay(1500);
+        heard = await LoudnessAsync();
+        Check.That(heard.Other > 0.005 && heard.Wanted < heard.Other / 50, $"after the change: {heard.Wanted:0.00000} and {heard.Other:0.00000}");
+        mixer.Programs = [];
+        await Task.Delay(800);
+        heard = await LoudnessAsync();
+        Check.That(heard is { Wanted: < 0.0001, Other: < 0.0001 }, "nothing is chosen, but something is heard");
+
+        async Task<(double Wanted, double Other)> LoudnessAsync()
+        {
+            const int length = 9600;
+            var samples = new short[length * 2];
+            var from = clock.ElapsedTicks * 48000 / Stopwatch.Frequency - SoundMixer.DelayFrames;
+            await Task.Delay(300);
+            mixer.Mix(from, samples);
+            return (Of(wanted), Of(other));
+
+            double Of(int hertz)
+            {
+                double re = 0, im = 0;
+                for (var i = 0; i < length; i++)
+                {
+                    var (sin, cos) = Math.SinCos(2 * Math.PI * hertz * i / 48000);
+                    re += samples[i * 2] / 32768.0 * cos;
+                    im += samples[i * 2] / 32768.0 * sin;
+                }
+                return Math.Sqrt(re * re + im * im) * 2 / length;
+            }
+        }
+    }).GetAwaiter().GetResult();
+    [Test]
     public static void WithoutAnEncoderOnTheGraphicsCardItIsSmaller() => WithWindow(async window =>
     {
         await using var server = new LiveServer();

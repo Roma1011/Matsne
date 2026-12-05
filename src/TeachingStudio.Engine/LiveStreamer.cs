@@ -10,8 +10,10 @@ namespace TeachingStudio.Engine;
 /// <param name="UseMicrophone">Viewers hear the microphone from the start.</param>
 /// <param name="UseComputerSound">Viewers hear what the computer plays from the start.</param>
 /// <param name="FramesPerSecond">Pictures per second at best. A busy computer sends half as many new ones for a while, and one whose graphics card can't encode never more than 30.</param>
-/// <param name="VideoBitrate">Bits per second of the picture at best. A slow internet connection gets fewer.</param>
-public sealed record StreamOptions(int Width, int Height, string Microphone, bool UseMicrophone, bool UseComputerSound, int FramesPerSecond = 60, int VideoBitrate = StreamOptions.StandardVideoBitrate)
+/// <param name="VideoBitrate">Bits per second of the picture at best, up to Full HD. A slow internet connection gets fewer, a larger picture more.</param>
+/// <param name="SoundPrograms">The programs viewers hear of the computer's sound, by their file names; null: everything it plays.</param>
+public sealed record StreamOptions(int Width, int Height, string Microphone, bool UseMicrophone, bool UseComputerSound, int FramesPerSecond = 60, int VideoBitrate = StreamOptions.StandardVideoBitrate,
+    IReadOnlyList<string>? SoundPrograms = null)
 {
     public const int AudioBitrate = 160_000;
     /// <summary>The most Twitch takes, and what it asks for with Full HD at 60 pictures a second.</summary>
@@ -44,13 +46,14 @@ public sealed class LiveStreamer : IDisposable
     private long _changedAt = -60 * 10_000_000L;
     private Pace? _pace;
     private volatile bool _useMicrophone, _useComputerSound;
+    private volatile IReadOnlyList<string>? _soundPrograms;
 
     public LiveStreamer(IntPtr window, StreamOptions options, IReadOnlyList<StreamTarget> targets)
     {
         _window = window;
         _options = options with { Width = options.Width & ~1, Height = options.Height & ~1 };
         VideoBitrate = options.VideoBitrate;
-        (_useMicrophone, _useComputerSound) = (options.UseMicrophone, options.UseComputerSound);
+        (_useMicrophone, _useComputerSound, _soundPrograms) = (options.UseMicrophone, options.UseComputerSound, options.SoundPrograms);
         Destinations = [.. targets.Select(t => new StreamDestination(t, Describe, () => _encoder?.VideoHeader))];
         _thread = new Thread(Run) { IsBackground = true, Name = "Live stream", Priority = ThreadPriority.AboveNormal };
         _thread.SetApartmentState(ApartmentState.MTA);
@@ -83,6 +86,17 @@ public sealed class LiveStreamer : IDisposable
         {
             _useComputerSound = value;
             if (_mixer is { } mixer) mixer.UseComputer = value;
+        }
+    }
+
+    /// <summary>The programs viewers hear, by their file names; null: everything the computer plays. Can be changed while live.</summary>
+    public IReadOnlyList<string>? SoundPrograms
+    {
+        get => _soundPrograms;
+        set
+        {
+            _soundPrograms = value;
+            if (_mixer is { } mixer) mixer.Programs = value;
         }
     }
 
@@ -145,7 +159,7 @@ public sealed class LiveStreamer : IDisposable
                 capture.Start();
                 OpenEncoder();
                 _clock.Start();
-                _mixer = new SoundMixer(_options.Microphone, _useMicrophone, _useComputerSound, _clock);
+                _mixer = new SoundMixer(_options.Microphone, _useMicrophone, _useComputerSound, _soundPrograms, _clock);
                 sound = new Thread(SendSound) { IsBackground = true, Name = "Live stream sound", Priority = ThreadPriority.AboveNormal };
                 sound.SetApartmentState(ApartmentState.MTA);
                 sound.Start();

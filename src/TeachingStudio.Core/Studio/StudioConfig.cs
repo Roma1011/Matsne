@@ -254,6 +254,26 @@ public sealed class LiveSettings
     public bool Microphone { get; set; } = true;
     /// <summary>Viewers hear what the computer plays: also calls and notifications, so only when it is wanted.</summary>
     public bool ComputerSound { get; set; }
+    /// <summary>Only the programs in <see cref="SoundPrograms"/> are heard, not everything the computer plays.</summary>
+    public bool OnlyChosenPrograms { get; set; }
+    /// <summary>The programs viewers hear, by their file names, for example "chrome.exe".</summary>
+    public List<string> SoundPrograms { get; set; } = [];
+    /// <summary>Height of the picture YouTube gets. Twitch takes no more than Full HD.</summary>
+    public int YouTubeHeight { get; set; } = 1080;
+}
+
+/// <summary>Alerts in the picture when somebody follows, subscribes, cheers or raids.</summary>
+public sealed class AlertSettings
+{
+    public bool On { get; set; } = true;
+    /// <summary>Where they are shown, in every scene; null: at the top in the middle.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Box? Box { get; set; }
+    /// <summary>ShowBright's number at Twitch, when it is another one than the one it was built with.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? TwitchClientId { get; set; }
+
+    public Box BoxOn(CanvasSettings canvas) => Box ?? new Box((canvas.Width - 760) / 2.0, 48, 760, 190);
 }
 
 /// <summary>Recording the audience view to an MP4 file (built-in engine).</summary>

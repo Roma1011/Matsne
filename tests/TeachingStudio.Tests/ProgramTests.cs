@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media;
 using TeachingStudio.App.ViewModels;
@@ -247,7 +248,9 @@ internal sealed class TestProgram : IDisposable
     private readonly string _play;
     private readonly List<int> _started = [];
 
-    public TestProgram(MainViewModel main, string play)
+    /// <param name="main">The panel that starts it; null when the test does, with <see cref="StartNow"/>.</param>
+    /// <param name="play">What it does.</param>
+    public TestProgram(MainViewModel? main, string play)
     {
         _play = play;
         File = Path.Combine(Path.GetDirectoryName(Environment.ProcessPath)!, $"{Prefix}{Guid.NewGuid().ToString("N")[..6]}.exe");
@@ -256,7 +259,22 @@ internal sealed class TestProgram : IDisposable
         const int PeHeaderAt = 0x3C, SubsystemAt = 0x5C;
         image[BitConverter.ToInt32(image, PeHeaderAt) + SubsystemAt] = 2;
         System.IO.File.WriteAllBytes(File, image);
-        Start(main, this);
+        if (main is not null) Start(main, this);
+    }
+
+    /// <summary>A program without a window that plays a very quiet tone.</summary>
+    public static TestProgram WithTone(int hertz)
+    {
+        var program = new TestProgram(null, "tone|" + hertz);
+        program.StartNow();
+        return program;
+    }
+
+    private void StartNow()
+    {
+        var start = new ProcessStartInfo(File) { UseShellExecute = false, Environment = { [Variable] = _play } };
+        using var process = Process.Start(start)!;
+        _started.Add(process.Id);
     }
 
     public string File { get; }
@@ -307,6 +325,7 @@ internal sealed class TestProgram : IDisposable
     public static int Run(string play)
     {
         var parts = play.Split('|');
+        if (parts[0] == "tone") return PlayTone(int.Parse(parts[1]));
         int Number(int at) => parts.Length > at ? int.Parse(parts[at]) : 0;
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         app.Startup += async (_, _) =>
@@ -323,4 +342,24 @@ internal sealed class TestProgram : IDisposable
         };
         return app.Run();
     }
+
+    /// <summary>One second that repeats, 40 dB below full.</summary>
+    private static int PlayTone(int hertz)
+    {
+        const int rate = 48000;
+        using var wave = new MemoryStream();
+        using var write = new BinaryWriter(wave);
+        write.Write("RIFF"u8); write.Write(36 + rate * 2); write.Write("WAVEfmt "u8); write.Write(16);
+        write.Write((short)1); write.Write((short)1); write.Write(rate); write.Write(rate * 2); write.Write((short)2); write.Write((short)16);
+        write.Write("data"u8); write.Write(rate * 2);
+        for (var i = 0; i < rate; i++) write.Write((short)(327 * Math.Sin(2 * Math.PI * hertz * i / rate)));
+        var bytes = wave.ToArray();
+        var pinned = GCHandle.Alloc(bytes, GCHandleType.Pinned);
+        const uint async = 1, memory = 4, loop = 8;
+        PlaySound(pinned.AddrOfPinnedObject(), 0, async | memory | loop);
+        Thread.Sleep(TimeSpan.FromMinutes(1)); // never left behind
+        return 0;
+    }
+
+    [DllImport("winmm.dll", EntryPoint = "PlaySoundW")] private static extern bool PlaySound(IntPtr sound, IntPtr module, uint flags);
 }
