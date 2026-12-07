@@ -45,6 +45,7 @@ public sealed class SettingsViewModel : ObservableObject
         RecordFolderHint = $"Leave it empty for {new RecordingSettings().FolderOrDefault}. If Windows Security does not let ShowBright write there, " +
                            $"files go to {RecordingSettings.FallbackFolder}.";
         RecordMicrophone = c.Recording.RecordMicrophone;
+        RecordSize = PictureSize.Named(c.Recording.Height);
         SaveChapters = c.Recording.SaveChapters;
         _theme = c.Panel.Theme;
         _language = StudentTexts.For(c.Tools.StudentLanguage);
@@ -220,6 +221,8 @@ public sealed class SettingsViewModel : ObservableObject
         ? f : Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
     public string RecordFolderHint { get; }
     public bool RecordMicrophone { get; set; }
+    public IReadOnlyList<PictureSize> PictureSizes => PictureSize.All;
+    public PictureSize RecordSize { get; set; }
     public bool SaveChapters { get; set; }
     public ObservableCollection<MicrophoneChoice> Microphones { get; } = [];
     public MicrophoneChoice SelectedMicrophone { get; set; }

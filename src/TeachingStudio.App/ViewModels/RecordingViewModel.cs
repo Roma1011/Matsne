@@ -18,7 +18,7 @@ public sealed class RecordingViewModel : ObservableObject
 {
     private readonly MainViewModel _main;
     private readonly StudioController _studio;
-    private readonly Func<Task<IntPtr>> _studentView;
+    private readonly Func<int, Task<PictureSource>> _picture;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private LectureRecorder? _recorder;
     private bool _busy;
@@ -30,12 +30,12 @@ public sealed class RecordingViewModel : ObservableObject
     public event Action? StateChanged;
 
     /// <param name="main">The control panel.</param>
-    /// <param name="studentView">Opens the audience view if needed and returns its window.</param>
-    public RecordingViewModel(MainViewModel main, Func<Task<IntPtr>> studentView)
+    /// <param name="picture">Returns the window that shows the picture for a video of this height: the audience view, opened if needed, or a larger one.</param>
+    public RecordingViewModel(MainViewModel main, Func<int, Task<PictureSource>> picture)
     {
         _main = main;
         _studio = main.Studio;
-        _studentView = studentView;
+        _picture = picture;
         ToggleCommand = new AsyncCommand(ToggleAsync, _main.OnError, () => !_busy && (IsRecording || (_main.IsStudioReady && !_studio.UsesObs)));
         OpenFolderCommand = new RelayCommand(OpenFolder);
         _timer.Tick += (_, _) => Tick();
@@ -45,6 +45,9 @@ public sealed class RecordingViewModel : ObservableObject
     public ICommand OpenFolderCommand { get; }
 
     public bool IsRecording => _recorder is { IsRecording: true };
+
+    /// <summary>Height of the picture that is recorded; 0 while nothing is.</summary>
+    internal int PictureHeight { get; private set; }
 
     /// <summary>On the button: "Record", or the time recorded so far.</summary>
     public string ButtonText => _recorder is { } r ? $"{r.Elapsed:hh\\:mm\\:ss}" : "Record";
@@ -69,7 +72,7 @@ public sealed class RecordingViewModel : ObservableObject
                        $"\nClick to stop and save{key}.";
             if (_studio.UsesObs) return "With OBS, record in OBS itself (Start Recording). The Record button records the built-in engine's audience view.";
             return $"Record exactly what viewers see, with your microphone, to an MP4 file in {_studio.Config.Recording.FolderOrDefault}. " +
-                   $"Opens the audience view if it is closed{key}. Never your desktop or other windows.";
+                   (_studio.Config.Recording.Height > _studio.Config.Canvas.Height ? $"Click to start{key}." : $"Opens the audience view if it is closed{key}.") + " Never your desktop or other windows.";
         }
     }
 
@@ -87,10 +90,12 @@ public sealed class RecordingViewModel : ObservableObject
         Changed();
         try
         {
-            var window = await _studentView();
             var settings = _studio.Config.Recording;
+            var (width, height) = PictureSize.Of(_studio.Config.Canvas, settings.Height);
+            PictureHeight = height;
+            var window = await _picture(height);
             var path = OutputFiles.New(settings.FolderOrDefault, FileName(DateTime.Now), ".mp4", _main.Log);
-            var recorder = new LectureRecorder(window, path, (int)_studio.Config.Canvas.Width, (int)_studio.Config.Canvas.Height,
+            var recorder = new LectureRecorder(window, path, width, height,
                 settings.RecordMicrophone ? settings.Microphone : null);
             await recorder.StartAsync();
             if (!recorder.IsRecording)
@@ -103,11 +108,13 @@ public sealed class RecordingViewModel : ObservableObject
             _toldAudio = false;
             _main.Log($"Recording to {Path.GetFileName(path)}, " + (recorder.MicrophoneName is { } mic ? $"with sound from {mic}." : "without sound."),
                 LogLevel.Success);
+            if (recorder.Height < height) _main.Log($"This computer's graphics card can't record a picture this large, so it is {recorder.Width}×{recorder.Height}.", LogLevel.Warning);
             TellAudioProblem();
             _timer.Start();
         }
         finally
         {
+            if (_recorder is null) PictureHeight = 0;
             _busy = false;
             Changed();
         }
@@ -147,6 +154,7 @@ public sealed class RecordingViewModel : ObservableObject
     {
         _timer.Stop();
         _recorder = null;
+        PictureHeight = 0;
         recorder.Dispose();
         var size = File.Exists(recorder.Path) ? new FileInfo(recorder.Path).Length : 0;
         if (recorder.Error is { } error) _main.Log(error, LogLevel.Warning);

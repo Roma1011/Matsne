@@ -1,6 +1,9 @@
 using System.IO;
 using System.Text;
+using System.Windows;
 using TeachingStudio.App.ViewModels;
+using TeachingStudio.App.Views;
+using TeachingStudio.Core.Studio;
 using TeachingStudio.Engine;
 
 namespace TeachingStudio.Tests;
@@ -24,20 +27,63 @@ public static class LiveTests
     }
 
     [Test]
-    public static void TheVideoIsNeverLargerThanFullHd()
+    public static void TheVideoIsAsLargeAsChosen()
     {
-        Check.Equal((1920, 1080), LiveViewModel.VideoSize(1920, 1080));
-        Check.Equal((1280, 720), LiveViewModel.VideoSize(1280, 720));
-        Check.Equal((1920, 1080), LiveViewModel.VideoSize(3840, 2160));
-        Check.Equal((1728, 1080), LiveViewModel.VideoSize(2560, 1600));
+        Check.Equal((1920, 1080), SizeOf(1920, 1080, 1080));
+        Check.Equal((1280, 720), SizeOf(1280, 720, 1080), "a small canvas is not enlarged unasked");
+        Check.Equal((1920, 1080), SizeOf(3840, 2160, 1080));
+        Check.Equal((1728, 1080), SizeOf(2560, 1600, 1080));
+        Check.Equal((2560, 1440), SizeOf(1920, 1080, 1440));
+        Check.Equal((3840, 2160), SizeOf(1920, 1080, 2160));
+        Check.Equal((3840, 2160), SizeOf(1280, 720, 2160));
+
+        static (int, int) SizeOf(int width, int height, int chosen) => PictureSize.Of(new CanvasSettings { Width = width, Height = height }, chosen);
     }
+
+    [Test]
+    public static void APictureLargerThanTheScreenIsDrawnInParts()
+    {
+        Check.Equal(1, LargePicture.Split(2560, 1440, 5120, 1440).Count);
+        Check.Sequence(["0,0 3840x1080", "0,1080 3840x1080"], Split(3840, 2160, 5120, 1440));
+        Check.Sequence(["0,0 1280x720", "1280,0 1280x720", "0,720 1280x720", "1280,720 1280x720"], Split(2560, 1440, 1920, 1080));
+        foreach (var (w, h) in new[] { (1366, 768), (1080, 1920), (3440, 1440), (1920, 1200) })
+        {
+            var parts = LargePicture.Split(3840, 2160, w, h);
+            Check.Equal(3840 * 2160, parts.Sum(p => p.Width * p.Height), $"{w}x{h}: all of it");
+            Check.That(parts.All(p => p.Width <= w && p.Height <= h && p.X % 2 == 0 && p.Y % 2 == 0), $"{w}x{h}: a part does not fit");
+        }
+
+        static IEnumerable<string> Split(int width, int height, int screenWidth, int screenHeight) =>
+            LargePicture.Split(width, height, screenWidth, screenHeight).Select(p => $"{p.X},{p.Y} {p.Width}x{p.Height}");
+    }
+
+    [Test]
+    public static void OnlyChosenProgramsAreInTheList() => PanelTests.InPanel((main, _) =>
+    {
+        var sound = main.Live.Sound;
+        Check.That(!sound.OnlyChosen && sound.Wanted is null, "everything is heard at first");
+        sound.OnlyChosen = true;
+        sound.Look([new("spotify.exe", true), new("Discord.exe", false)]);
+        Check.Sequence(["Discord", "spotify"], sound.Programs.Select(p => p.Name).Where(n => n is "Discord" or "spotify"));
+        var spotify = sound.Programs.Single(p => p.File == "spotify.exe");
+        Check.That(spotify.IsPlaying, "it plays");
+        spotify.IsChosen = true;
+        Check.Sequence(["spotify.exe"], sound.Wanted!);
+        sound.Look([new("Discord.exe", true)]);
+        Check.That(sound.Programs.Contains(spotify) && !spotify.IsPlaying, "a chosen program that is closed stays in the list");
+        spotify.IsChosen = false;
+        sound.Look([new("Discord.exe", true)]);
+        Check.That(!sound.Programs.Contains(spotify), "one that is neither chosen nor open leaves it");
+        Check.Equal(0, sound.Wanted!.Count, "nothing is chosen, nothing is heard");
+        return Task.CompletedTask;
+    });
 
     [Test]
     public static void PasteTheKeyOnceAndGoLive() => PanelTests.InPanel(async (main, folder) =>
     {
         await using var server = new LiveServer();
         using var window = new MovingWindow();
-        var live = new LiveViewModel(main, () => Task.FromResult(window.Handle)) { UseMicrophone = false };
+        var live = new LiveViewModel(main, _ => Task.FromResult<PictureSource>(window.Handle)) { UseMicrophone = false };
         var twitch = live.Services[0];
         twitch.Address = server.Address;
         Check.That(!live.StartCommand.CanExecute(null), "Go live without a service");
@@ -63,7 +109,7 @@ public static class LiveTests
         Check.Sequence([], server.Problems, "problems of the receiver");
 
         // The next time everything is there already.
-        var again = new LiveViewModel(main, () => Task.FromResult(window.Handle));
+        var again = new LiveViewModel(main, _ => Task.FromResult<PictureSource>(window.Handle));
         Check.That(again.Services[0] is { IsOn: true, HasSavedKey: true, AsksForKey: false } && !again.UseMicrophone, "it is not remembered");
         Check.That(again.StartCommand.CanExecute(null), "Go live can't be pressed");
 
@@ -81,7 +127,7 @@ public static class LiveTests
     {
         await using var server = new LiveServer { Behaves = LiveServer.Manner.SaysNo };
         using var window = new MovingWindow();
-        var live = new LiveViewModel(main, () => Task.FromResult(window.Handle)) { UseMicrophone = false };
+        var live = new LiveViewModel(main, _ => Task.FromResult<PictureSource>(window.Handle)) { UseMicrophone = false };
         var youTube = live.Services[1];
         (youTube.Address, youTube.IsOn, youTube.TypedKey) = (server.Address, true, YouTubeKey);
         await live.StartAsync();
@@ -102,7 +148,7 @@ public static class LiveTests
     {
         await using var server = new LiveServer();
         using var window = new MovingWindow();
-        var live = new LiveViewModel(main, () => Task.FromResult(window.Handle)) { UseMicrophone = false };
+        var live = new LiveViewModel(main, _ => Task.FromResult<PictureSource>(window.Handle)) { UseMicrophone = false };
         (live.Services[0].Address, live.Services[0].IsOn, live.Services[0].TypedKey) = (server.Address, true, TwitchKey);
         await live.StartAsync();
         await StreamTests.Until(() => live.IsLive, 10, "going live");
@@ -116,4 +162,5 @@ public static class LiveTests
         var sounds = server.Pieces.Where(p => p.IsSound).ToList();
         Check.That(sounds.Zip(sounds.Skip(1)).All(p => p.Second.Time - p.First.Time is 21 or 22), "the sound has gaps");
     });
+
 }

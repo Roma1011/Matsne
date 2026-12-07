@@ -45,13 +45,24 @@ internal static unsafe class D3D11
         if (hr < 0) hr = D3D11CreateDevice(IntPtr.Zero, Warp, IntPtr.Zero, BgraSupport, IntPtr.Zero, 0, SdkVersion, out device, out _, out context);
         Com.Check(hr, "Creating the Direct3D device");
 
-        var multithread = Com.TryQuery(device, IID_ID3D10Multithread);
-        if (multithread != IntPtr.Zero)
-        {
-            ((delegate* unmanaged[Stdcall]<IntPtr, int, int>)Com.Vtbl(multithread)[5])(multithread, 1); // SetMultithreadProtected
-            Marshal.Release(multithread);
-        }
+        Protect(device);
         return (device, context);
+    }
+
+    /// <summary>A device of a real graphics card that can also process video. Throws when there is none.</summary>
+    public static (IntPtr Device, IntPtr Context) CreateVideoDevice()
+    {
+        Com.Check(D3D11CreateDevice(IntPtr.Zero, 1, IntPtr.Zero, 0x20 | 0x800 /* BGRA and video */, IntPtr.Zero, 0, 7, out var device, out _, out var context), "Creating the Direct3D device");
+        Protect(device);
+        return (device, context);
+    }
+
+    private static void Protect(IntPtr device)
+    {
+        var multithread = Com.TryQuery(device, IID_ID3D10Multithread);
+        if (multithread == IntPtr.Zero) return;
+        ((delegate* unmanaged[Stdcall]<IntPtr, int, int>)Com.Vtbl(multithread)[5])(multithread, 1); // SetMultithreadProtected
+        Marshal.Release(multithread);
     }
 
     /// <summary>The same device as the WinRT IDirect3DDevice that Windows.Graphics.Capture takes.</summary>
@@ -84,15 +95,28 @@ internal static unsafe class D3D11
     public static IntPtr CreateGpuTexture(IntPtr device, uint width, uint height) =>
         CreateTexture(device, width, height, usage: 0 /* D3D11_USAGE_DEFAULT */, cpuAccess: 0);
 
-    private static IntPtr CreateTexture(IntPtr device, uint width, uint height, uint usage, uint cpuAccess)
+    /// <summary>A copy of a frame on the GPU that its video processor can read.</summary>
+    public static IntPtr CreateVideoTexture(IntPtr device, uint width, uint height) => CreateTexture(device, width, height, usage: 0, cpuAccess: 0, bind: 0x28);
+
+    /// <summary>A small black picture for the video processor.</summary>
+    public static IntPtr CreateBlackTexture(IntPtr device)
+    {
+        const uint size = 16;
+        var pixels = stackalloc uint[(int)(size * size)];
+        new Span<uint>(pixels, (int)(size * size)).Fill(0xFF000000);
+        var data = new MappedSubresource { Data = (IntPtr)pixels, RowPitch = size * 4 };
+        return CreateTexture(device, size, size, usage: 0, cpuAccess: 0, bind: 0x28, &data);
+    }
+
+    private static IntPtr CreateTexture(IntPtr device, uint width, uint height, uint usage, uint cpuAccess, uint bind = 0, MappedSubresource* data = null)
     {
         var desc = new Texture2DDesc
         {
             Width = width, Height = height, MipLevels = 1, ArraySize = 1, Format = FormatBgra8, SampleCount = 1,
-            Usage = usage, CpuAccessFlags = cpuAccess,
+            Usage = usage, CpuAccessFlags = cpuAccess, BindFlags = bind,
         };
         IntPtr texture;
-        Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, Texture2DDesc*, IntPtr, IntPtr*, int>)Com.Vtbl(device)[5])(device, &desc, IntPtr.Zero, &texture),
+        Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, Texture2DDesc*, MappedSubresource*, IntPtr*, int>)Com.Vtbl(device)[5])(device, &desc, data, &texture),
             "Creating the frame copy");
         return texture;
     }
@@ -104,9 +128,9 @@ internal static unsafe class D3D11
         return desc;
     }
 
-    public static void CopyRegion(IntPtr context, IntPtr destination, IntPtr source, Box box) =>
+    public static void CopyRegion(IntPtr context, IntPtr destination, IntPtr source, Box box, uint toX = 0, uint toY = 0) =>
         ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, uint, uint, uint, uint, IntPtr, uint, Box*, void>)Com.Vtbl(context)[46])(
-            context, destination, 0, 0, 0, 0, source, 0, &box);
+            context, destination, 0, toX, toY, 0, source, 0, &box);
 
     public static MappedSubresource Map(IntPtr context, IntPtr texture)
     {

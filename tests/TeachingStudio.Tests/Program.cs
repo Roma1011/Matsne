@@ -43,9 +43,9 @@ public static class Program
             Showcase.Run(content, results);
             return 0;
         }
-        if (args is ["--rate-window"])
+        if (args is ["--rate-window", var height])
         {
-            Rate.RunWindow();
+            Rate.RunWindow(int.Parse(height));
             return 0;
         }
         if (args is ["--rate", ..])

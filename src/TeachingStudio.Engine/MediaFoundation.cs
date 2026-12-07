@@ -38,6 +38,8 @@ internal static unsafe class MF
     public static readonly Guid AudioBlockAlignment = new("322de230-9eeb-43bd-ab7a-ff412251541d");
 
     public static readonly Guid EnableHardwareTransforms = new("a634a91c-822b-41b9-a494-4de4643612b0");
+    /// <summary>The device the pictures are on, so that they need not leave the graphics card.</summary>
+    public static readonly Guid WriterDevice = new("ec822da2-e1e9-4b29-a0d8-563c719f5269");
     public static readonly Guid ContainerType = new("150ff23f-4abc-478b-ac4f-e1916fba1cca");
     public static readonly Guid ContainerMpeg4 = new("dc6cd05d-b9d0-40ef-bd35-fa622c1ab28a");
 
@@ -200,8 +202,7 @@ internal static unsafe class MF
             Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, uint, int>)Com.Vtbl(buffer)[6])(buffer, (uint)data.Length), "Filling a recording buffer");
             Com.Check(MFCreateSample(out sample), "Preparing a recording sample");
             Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, int>)Com.Vtbl(sample)[42])(sample, buffer), "Preparing a recording sample");
-            Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, long, int>)Com.Vtbl(sample)[36])(sample, time), "Timing a recording sample");
-            Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, long, int>)Com.Vtbl(sample)[38])(sample, duration), "Timing a recording sample");
+            SetTime(sample, time, duration);
             return sample;
         }
         catch
@@ -215,6 +216,17 @@ internal static unsafe class MF
         }
     }
 
+    public static void SetTime(IntPtr sample, long time, long duration)
+    {
+        Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, long, int>)Com.Vtbl(sample)[36])(sample, time), "Timing a recording sample");
+        Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, long, int>)Com.Vtbl(sample)[38])(sample, duration), "Timing a recording sample");
+    }
+
+    public static void SetUnknown(IntPtr attributes, Guid key, IntPtr value) =>
+        Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, Guid*, IntPtr, int>)Com.Vtbl(attributes)[27])(attributes, &key, value), "Setting a media option");
+
+    [DllImport("mfplat.dll")] public static extern int MFCreateDXGIDeviceManager(out uint token, out IntPtr manager);
+    [DllImport("mfplat.dll")] public static extern int MFCreateVideoSampleAllocatorEx(ref Guid iid, out IntPtr allocator);
     [DllImport("mfplat.dll")] public static extern int MFStartup(uint version, uint flags);
     [DllImport("mfplat.dll")] public static extern int MFShutdown();
     [DllImport("mfplat.dll")] private static extern int MFCreateAttributes(out IntPtr attributes, uint initialSize);

@@ -14,6 +14,7 @@ using TeachingStudio.Core.Lessons;
 using TeachingStudio.Core.Obs;
 using TeachingStudio.Core.Studio;
 using TeachingStudio.Core.Windowing;
+using TeachingStudio.Engine;
 
 namespace TeachingStudio.App.ViewModels;
 
@@ -116,10 +117,10 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
             if (Tools.CoverName is not null) ForgetOpening();
             UpdateLiveScene();
         };
-        Recording = new RecordingViewModel(this, StudentViewForRecordingAsync);
-        Recording.StateChanged += KeepScreenOn;
-        Live = new LiveViewModel(this, StudentViewForRecordingAsync);
-        Live.StateChanged += KeepScreenOn;
+        Recording = new RecordingViewModel(this, PictureForVideoAsync);
+        Recording.StateChanged += OnVideoChanged;
+        Live = new LiveViewModel(this, PictureForVideoAsync);
+        Live.StateChanged += OnVideoChanged;
         Lesson = new LessonViewModel(this, Journal);
         Cards = new CardsViewModel(this, _compositor, Journal);
         Corner = new CameraCornerViewModel(this);
@@ -1331,13 +1332,40 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         Log(placed, LogLevel.Success);
     }
 
-    /// <summary>The audience view to record: opened first when it is closed.</summary>
-    private async Task<IntPtr> StudentViewForRecordingAsync()
+    /// <summary>The windows that draw the picture larger than Full HD, by their height, while a stream or a recording needs them.</summary>
+    private readonly Dictionary<int, LargePicture> _largePictures = [];
+    /// <summary>
+    /// The window to stream or record: up to Full HD the audience view, opened first when it is closed; for a larger
+    /// picture one of its own, which nobody sees.
+    /// </summary>
+    /// <param name="height">Height of the video in pixels.</param>
+    internal async Task<PictureSource> PictureForVideoAsync(int height)
     {
+        if (height > _studio.Config.Canvas.Height)
+        {
+            if (!_largePictures.TryGetValue(height, out var large))
+            {
+                var width = (int)Math.Round(_studio.Config.Canvas.Width * (double)height / _studio.Config.Canvas.Height) & ~1;
+                large = _largePictures[height] = new LargePicture(_compositor.Stage, width, height);
+                await Application.Current.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle); // until it is drawn
+            }
+            return large.Source;
+        }
         if (_output is not { IsLoaded: true }) await OpenStudentViewAsync();
         return _output?.Handle is { } handle && handle != IntPtr.Zero
             ? handle
             : throw new InvalidOperationException("The audience view could not be opened, so there is nothing to show.");
+    }
+
+    private void OnVideoChanged()
+    {
+        KeepScreenOn();
+        foreach (var (height, large) in _largePictures.ToList())
+        {
+            if (Live.PictureHeight == height || Recording.PictureHeight == height) continue;
+            _largePictures.Remove(height);
+            large.Close();
+        }
     }
 
     private bool _closingStudentView;

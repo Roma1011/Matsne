@@ -17,7 +17,7 @@ public sealed unsafe class LectureRecorder : IDisposable
 {
     private const int SampleRate = Microphone.Rate, Channels = Microphone.Channels;
 
-    private readonly IntPtr _window;
+    private readonly PictureSource _source;
     private readonly string? _microphone;
     private readonly Thread _thread;
     private readonly TaskCompletionSource _finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -29,33 +29,35 @@ public sealed unsafe class LectureRecorder : IDisposable
     private uint _audioStream = uint.MaxValue;
     private long _lastAudioEnd;
     private volatile float _level;
+    private GraphicsCard? _card;
+    private CardConverter? _converter;
 
-    /// <param name="window">The window to record (the audience view).</param>
+    /// <param name="source">The window to record (the audience view).</param>
     /// <param name="path">The MP4 file; its folder is created.</param>
     /// <param name="width">Width of the video, in pixels (even).</param>
     /// <param name="height">Height of the video, in pixels (even).</param>
     /// <param name="microphone">Null: no sound. Empty: the default microphone. Otherwise its id, or a part of its name.</param>
     /// <param name="framesPerSecond">Frames per second of the video; never more than 30 when the graphics card can't encode.</param>
-    /// <param name="videoBitrate">Bits per second of the video.</param>
-    public LectureRecorder(IntPtr window, string path, int width, int height, string? microphone,
-        int framesPerSecond = 60, int videoBitrate = 6_000_000)
+    /// <param name="videoBitrate">Bits per second of the video; 0: what suits its size.</param>
+    public LectureRecorder(PictureSource source, string path, int width, int height, string? microphone,
+        int framesPerSecond = 60, int videoBitrate = 0)
     {
-        _window = window;
+        _source = source;
         Path = path;
         Width = width & ~1;
         Height = height & ~1;
         _microphone = microphone;
         FramesPerSecond = framesPerSecond;
-        VideoBitrate = videoBitrate;
+        VideoBitrate = videoBitrate > 0 ? videoBitrate : StreamOptions.BitrateOf(Width, Height);
         _thread = new Thread(Run) { IsBackground = true, Name = "Recorder", Priority = ThreadPriority.AboveNormal };
         _thread.SetApartmentState(ApartmentState.MTA);
     }
 
     public string Path { get; }
-    public int Width { get; }
-    public int Height { get; }
+    public int Width { get; private set; }
+    public int Height { get; private set; }
     public int FramesPerSecond { get; private set; }
-    public int VideoBitrate { get; }
+    public int VideoBitrate { get; private set; }
 
     /// <summary>The microphone being recorded; null without sound.</summary>
     public string? MicrophoneName { get; private set; }
@@ -107,7 +109,7 @@ public sealed unsafe class LectureRecorder : IDisposable
     private void Run()
     {
         Microphone? microphone = null;
-        WindowCapture? capture = null;
+        PictureCapture? capture = null;
         Thread? audio = null;
         FineTimer.Begin();
         try
@@ -130,16 +132,8 @@ public sealed unsafe class LectureRecorder : IDisposable
                 }
 
                 Directory.CreateDirectory(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Path))!);
-                OpenWriter(withAudio: microphone is not null);
-                if (FramesPerSecond > 30 && !(LiveStreamer.UseGraphicsCard && StreamEncoder.IsHardware(_writer)))
-                {
-                    // Without the graphics card's encoder the processor does it: half as often, so that it has time for the rest.
-                    Com.Release(ref _writer);
-                    FramesPerSecond = 30;
-                    OpenWriter(withAudio: microphone is not null);
-                }
-
-                capture = new WindowCapture(_window, showCursor: false, forVideo: true) { Active = true };
+                OpenBestWriter(withAudio: microphone is not null);
+                capture = new PictureCapture(_source, _card);
                 capture.Start();
 
                 _clock.Start();
@@ -169,6 +163,8 @@ public sealed unsafe class LectureRecorder : IDisposable
                         Com.Release(ref _writer);
                     }
                 }
+                _converter?.Dispose();
+                _card?.Dispose();
                 _clock.Stop();
                 microphone?.Dispose();
                 MF.MFShutdown();
@@ -186,13 +182,47 @@ public sealed unsafe class LectureRecorder : IDisposable
         }
     }
 
+    /// <summary>
+    /// The pictures stay on the graphics card when it can do all of it. Otherwise the processor converts them, up to Full HD;
+    /// and when it has to encode them as well, half as often, so that it has time for the rest.
+    /// </summary>
+    private void OpenBestWriter(bool withAudio)
+    {
+        if (LiveStreamer.UseGraphicsCard)
+        {
+            try
+            {
+                _card = new GraphicsCard();
+                _converter = new CardConverter(_card, Width, Height, FramesPerSecond);
+                OpenWriter(withAudio);
+                if (StreamEncoder.IsHardware(_writer)) return;
+            }
+            catch (CaptureException) { /* its driver can't do this */ }
+            Com.Release(ref _writer);
+            _converter?.Dispose();
+            _card?.Dispose();
+            (_converter, _card) = (null, null);
+        }
+        if (Height > 1080)
+        {
+            var bitrate = VideoBitrate / StreamOptions.TimesFullHd(Width, Height);
+            (Width, Height, VideoBitrate) = ((int)(Width * 1080.0 / Height) & ~1, 1080, (int)Math.Min(bitrate, StreamOptions.StandardVideoBitrate));
+        }
+        OpenWriter(withAudio);
+        if (FramesPerSecond <= 30 || (LiveStreamer.UseGraphicsCard && StreamEncoder.IsHardware(_writer))) return;
+        Com.Release(ref _writer);
+        FramesPerSecond = 30;
+        OpenWriter(withAudio);
+    }
+
     private void OpenWriter(bool withAudio)
     {
-        var attributes = MF.CreateAttributes(2);
+        var attributes = MF.CreateAttributes(3);
         try
         {
             MF.SetUInt32(attributes, MF.EnableHardwareTransforms, 1);
             MF.SetGuid(attributes, MF.ContainerType, MF.ContainerMpeg4);
+            if (_card is not null) MF.SetUnknown(attributes, MF.WriterDevice, _card.Manager);
             var hr = MF.MFCreateSinkWriterFromURL(Path, 0, attributes, out _writer);
             if (hr is unchecked((int)0x80070002) or unchecked((int)0x80070003) or unchecked((int)0x80070005))
                 throw new InvalidOperationException($"Windows did not let ShowBright create {Path} (0x{hr:X8}). " +
@@ -259,15 +289,16 @@ public sealed unsafe class LectureRecorder : IDisposable
 
     // ------------------------------------------------------------------ video
 
-    private void RecordVideo(WindowCapture capture)
+    private void RecordVideo(PictureCapture capture)
     {
         var period = 10_000_000L / FramesPerSecond;
-        var frame = new byte[Width * Height * 4];
-        var converted = new byte[Nv12.Size(Width, Height)];
-        Nv12.FromRgb(frame, Width, Height, converted); // black
+        var onCard = capture.IsOnCard;
+        var frame = new byte[onCard ? 0 : Width * Height * 4];
+        var converted = new byte[onCard ? 0 : Nv12.Size(Width, Height)];
+        if (!onCard) Nv12.FromRgb(frame, Width, Height, converted); // black
         var pace = new Pace(FramesPerSecond);
         var late = Math.Max(2, FramesPerSecond / 15);
-        long seen = 0, index = 0, second = 0;
+        long index = 0, second = 0;
         var gotPicture = false;
         while (!_stop)
         {
@@ -291,23 +322,31 @@ public sealed unsafe class LectureRecorder : IDisposable
                 break;
             }
             capture.IsHalved = pace.IsHalved;
-            if (pace.IsNew(index) && capture.Frames.TryRead(ref seen, (pixels, w, h) => PictureFit.Fit(pixels, w, h, frame, Width, Height)))
+            if (pace.IsNew(index) && (onCard ? capture.TryTake() : capture.TryRead((pixels, w, h) => PictureFit.Fit(pixels, w, h, frame, Width, Height))))
             {
                 gotPicture = true;
-                Nv12.FromRgb(frame, Width, Height, converted);
+                if (!onCard) Nv12.FromRgb(frame, Width, Height, converted);
             }
 
             // Until the first picture arrives, the video starts black.
-            var sample = MF.CreateSample(converted, index * period, period);
-            try
+            var sample = !onCard ? MF.CreateSample(converted, index * period, period) : _converter!.Convert(capture.Current, index * period, period);
+            if (sample == 0) // the encoder still works on all the pictures it has
             {
-                Write(0, sample);
+                FramesDropped++;
+                pace.Miss(1);
             }
-            finally
+            else
             {
-                Marshal.Release(sample);
+                try
+                {
+                    Write(0, sample);
+                }
+                finally
+                {
+                    Marshal.Release(sample);
+                }
+                FramesWritten++;
             }
-            FramesWritten++;
             index++;
             if (index / FramesPerSecond == second) continue;
             second = index / FramesPerSecond;

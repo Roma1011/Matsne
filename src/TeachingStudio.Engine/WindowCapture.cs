@@ -59,8 +59,17 @@ public sealed unsafe class WindowCapture : IDisposable
     /// <param name="showCursor">The mouse pointer is in the picture.</param>
     /// <param name="clientAreaOnly">Without its title bar and borders.</param>
     /// <param name="forVideo">Every picture counts, not only the newest: <see cref="Frames"/> keeps three.</param>
-    public WindowCapture(IntPtr window, bool showCursor = true, bool clientAreaOnly = true, bool forVideo = false)
+    public WindowCapture(IntPtr window, bool showCursor = true, bool clientAreaOnly = true, bool forVideo = false) : this(window, showCursor, clientAreaOnly, forVideo, null) { }
+
+    /// <param name="card">The pictures stay on this graphics card, in <see cref="CardPictures"/>, and <see cref="Frames"/> stays empty.</param>
+    /// <param name="isPart">The window is one part of a larger picture: every picture is kept, with its time, so that it can be matched with the others.</param>
+    internal WindowCapture(IntPtr window, GraphicsCard card, bool isPart = false) : this(window, showCursor: false, clientAreaOnly: true, forVideo: true, card, isPart) { }
+
+    private WindowCapture(IntPtr window, bool showCursor, bool clientAreaOnly, bool forVideo, GraphicsCard? card, bool isPart = false)
     {
+        _card = card;
+        _isPart = isPart;
+        CardPictures = card is null ? null : new CardPictures(card, isPart ? 8 : 3);
         Frames = new FrameSlot(forVideo ? 3 : 1);
         _forVideo = forVideo;
         Window = window;
@@ -70,8 +79,14 @@ public sealed unsafe class WindowCapture : IDisposable
         _thread.SetApartmentState(ApartmentState.MTA);
     }
 
+    private readonly GraphicsCard? _card;
+    private readonly bool _isPart;
+
+    /// <summary>The newest pictures, when they stay on the graphics card.</summary>
+    internal CardPictures? CardPictures { get; }
+
     private long ReadMilliseconds =>
-        !_active ? IdleReadMilliseconds : !_forVideo ? OnAirReadMilliseconds : IsHalved ? HalvedVideoReadMilliseconds : VideoReadMilliseconds;
+        _isPart ? 0 : !_active ? IdleReadMilliseconds : !_forVideo ? OnAirReadMilliseconds : IsHalved ? HalvedVideoReadMilliseconds : VideoReadMilliseconds;
 
     /// <summary>The video takes only every second picture just now (see <see cref="Pace"/>), so fewer are read.</summary>
     internal bool IsHalved { get => _isHalved; set => _isHalved = value; }
@@ -110,6 +125,7 @@ public sealed unsafe class WindowCapture : IDisposable
     {
         _stop = true;
         if (_thread.IsAlive) _thread.Join(2000);
+        CardPictures?.Dispose();
     }
 
     private void Run()
@@ -127,7 +143,7 @@ public sealed unsafe class WindowCapture : IDisposable
     private void Capture()
     {
         WinRT.InitializeThread();
-        var (device, context) = D3D11.CreateDevice();
+        var (device, context) = _card is null ? D3D11.CreateDevice() : (_card.Device, _card.Context);
         IntPtr winrtDevice = 0, item = 0, pool = 0, session = 0, staging = 0, latest = 0;
         uint stagingWidth = 0, stagingHeight = 0, latestWidth = 0, latestHeight = 0;
         FineTimer.Begin(); // sleep in 1 ms steps instead of 15.6 ms while waiting for frames
@@ -143,6 +159,7 @@ public sealed unsafe class WindowCapture : IDisposable
             var clock = Stopwatch.StartNew();
             var lastRead = long.MinValue / 2;
             var dirty = false;
+            long drawnAt = 0;
             CropValues? readCrop = null;
             while (!_stop)
             {
@@ -207,6 +224,9 @@ public sealed unsafe class WindowCapture : IDisposable
                             }
                             D3D11.CopyRegion(context, latest, texture, box);
                             dirty = true;
+                            long time = 0; // SystemRelativeTime
+                            _ = ((delegate* unmanaged[Stdcall]<IntPtr, long*, int>)Com.Vtbl(frame)[7])(frame, &time);
+                            drawnAt = time;
                         }
                     }
                     finally
@@ -240,6 +260,12 @@ public sealed unsafe class WindowCapture : IDisposable
                     var h = bottom - top;
                     watch.Restart();
                     lastRead = clock.ElapsedMilliseconds;
+                    if (CardPictures is { } onCard)
+                    {
+                        onCard.Write(latest, new Box { Left = left, Top = top, Right = right, Bottom = bottom, Back = 1 }, drawnAt);
+                        (dirty, readCrop) = (false, crop);
+                        continue;
+                    }
                     if (staging == 0 || stagingWidth != w || stagingHeight != h)
                     {
                         Com.Release(ref staging);
@@ -274,8 +300,11 @@ public sealed unsafe class WindowCapture : IDisposable
             Com.Release(ref staging);
             Com.Release(ref latest);
             Com.Release(ref winrtDevice);
-            Com.Release(ref context);
-            Com.Release(ref device);
+            if (_card is null)
+            {
+                Com.Release(ref context);
+                Com.Release(ref device);
+            }
         }
     }
 

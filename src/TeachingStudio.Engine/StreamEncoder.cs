@@ -37,7 +37,8 @@ internal sealed unsafe class StreamEncoder : IDisposable
     /// <param name="audioBitrate">Bits per second of the sound.</param>
     /// <param name="output">Gets every piece as soon as it is encoded, on a thread of Windows.</param>
     /// <param name="hardware">The graphics card's encoder, when it has one.</param>
-    public StreamEncoder(int width, int height, int framesPerSecond, int videoBitrate, int audioBitrate, Action<StreamPacket> output, bool hardware = true)
+    /// <param name="card">The pictures come from here and are never read back.</param>
+    public StreamEncoder(int width, int height, int framesPerSecond, int videoBitrate, int audioBitrate, Action<StreamPacket> output, bool hardware = true, GraphicsCard? card = null)
     {
         _output = output;
         _framesPerSecond = framesPerSecond;
@@ -55,7 +56,7 @@ internal sealed unsafe class StreamEncoder : IDisposable
             MF.SetUInt32(options, MF.GopSize, (uint)framesPerSecond * 2);
             MF.SetUInt32(options, MF.BPictureCount, 0);
             MF.SetUInt32(options, MF.LowLatency, 1);
-            _video = new Grabber(encoded, raw, options, OnVideo, hardware);
+            _video = new Grabber(encoded, raw, options, OnVideo, hardware, card);
             IsOnGraphicsCard = hardware && _video.IsHardware;
         }
         finally
@@ -98,14 +99,25 @@ internal sealed unsafe class StreamEncoder : IDisposable
     /// <param name="time">Its place in the stream, in 100 ns units.</param>
     public void WriteVideo(byte[] picture, long time)
     {
+        AskForKey(time);
+        _video.Write(picture, time, 10_000_000L / _framesPerSecond);
+    }
+
+    /// <param name="sample">As <see cref="CardConverter"/> makes it. It stays the caller's.</param>
+    /// <param name="time">Its place in the stream, in 100 ns units.</param>
+    public void WriteVideo(IntPtr sample, long time)
+    {
+        AskForKey(time);
+        _video.Write(sample);
+    }
+
+    private void AskForKey(long time)
+    {
         // Not every encoder keeps to the two seconds it was asked for: then each key picture is asked for.
         var period = 10_000_000L / _framesPerSecond;
-        if (!_askedForKey && time - Interlocked.Read(ref _keyAt) >= 20_000_000 + 5 * period)
-        {
-            _askedForKey = true;
-            _video.SetOption(MF.ForceKeyFrame, 1);
-        }
-        _video.Write(picture, time, period);
+        if (_askedForKey || time - Interlocked.Read(ref _keyAt) < 20_000_000 + 5 * period) return;
+        _askedForKey = true;
+        _video.SetOption(MF.ForceKeyFrame, 1);
     }
 
     public void WriteAudio(ReadOnlySpan<byte> pcm, long time, long duration) => _audio.Write(pcm, time, duration);
@@ -199,11 +211,11 @@ internal sealed unsafe class StreamEncoder : IDisposable
         private readonly Callback _callback; // Windows holds only a pointer to it
         private IntPtr _writer, _sink, _activate;
 
-        public Grabber(IntPtr encoded, IntPtr raw, IntPtr options, Action<byte[], long> output, bool hardware)
+        public Grabber(IntPtr encoded, IntPtr raw, IntPtr options, Action<byte[], long> output, bool hardware, GraphicsCard? card = null)
         {
             _callback = new Callback(output, e => Error ??= e.Message);
             var callback = Marshal.GetComInterfaceForObject<Callback, IMFSampleGrabberSinkCallback>(_callback);
-            var attributes = MF.CreateAttributes(3);
+            var attributes = MF.CreateAttributes(4);
             try
             {
                 Com.Check(MF.MFCreateSampleGrabberSinkActivate(encoded, callback, out _activate), "Preparing the live stream");
@@ -214,6 +226,7 @@ internal sealed unsafe class StreamEncoder : IDisposable
                 MF.SetUInt32(attributes, MF.EnableHardwareTransforms, hardware ? 1u : 0u);
                 MF.SetUInt32(attributes, MF.DisableThrottling, 1);
                 MF.SetUInt32(attributes, MF.LowLatency, 1);
+                if (card is not null) MF.SetUnknown(attributes, MF.WriterDevice, card.Manager);
                 Com.Check(MF.MFCreateSinkWriterFromMediaSink(_sink, attributes, out _writer), "Preparing the live stream");
                 Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, uint, IntPtr, IntPtr, int>)Com.Vtbl(_writer)[4])(_writer, 0, raw, options), "Preparing the encoder");
                 Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, int>)Com.Vtbl(_writer)[5])(_writer), "Starting the encoder");
@@ -237,16 +250,15 @@ internal sealed unsafe class StreamEncoder : IDisposable
         public void Write(ReadOnlySpan<byte> data, long time, long duration)
         {
             var sample = MF.CreateSample(data, time, duration);
-            try
-            {
-                lock (_lock)
-                    if (_writer != 0)
-                        Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, uint, IntPtr, int>)Com.Vtbl(_writer)[6])(_writer, 0, sample), "Encoding the live stream");
-            }
-            finally
-            {
-                Marshal.Release(sample);
-            }
+            try { Write(sample); }
+            finally { Marshal.Release(sample); }
+        }
+
+        public void Write(IntPtr sample)
+        {
+            lock (_lock)
+                if (_writer != 0)
+                    Com.Check(((delegate* unmanaged[Stdcall]<IntPtr, uint, IntPtr, int>)Com.Vtbl(_writer)[6])(_writer, 0, sample), "Encoding the live stream");
         }
 
         public bool SetOption(Guid option, uint value)

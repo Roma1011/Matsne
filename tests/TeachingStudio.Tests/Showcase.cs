@@ -14,6 +14,7 @@ using TeachingStudio.App.ViewModels;
 using TeachingStudio.App.Views;
 using TeachingStudio.Core.Lessons;
 using TeachingStudio.Core.Studio;
+using TeachingStudio.Engine;
 using TeachingStudio.Core.Windowing;
 using WindowInfo = TeachingStudio.Core.Windowing.WindowInfo;
 
@@ -246,7 +247,7 @@ internal static class Showcase
         await using (var youTube = new LiveServer())
         using (var moving = new MovingWindow())
         {
-            var live = new LiveViewModel(main, () => Task.FromResult(moving.Handle));
+            var live = new LiveViewModel(main, _ => Task.FromResult<PictureSource>(moving.Handle));
             foreach (var service in live.Services) service.IsOn = true;
             live.Services[0].TypedKey = "live_123456789_example";
             live.Services[1].TypedKey = "abcd-efgh-ijkl-mnop-qrst";

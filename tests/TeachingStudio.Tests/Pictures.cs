@@ -9,6 +9,7 @@ using TeachingStudio.App.ViewModels;
 using TeachingStudio.App.Views;
 using TeachingStudio.Core.Lessons;
 using TeachingStudio.Core.Studio;
+using TeachingStudio.Engine;
 
 namespace TeachingStudio.Tests;
 
@@ -165,7 +166,7 @@ internal static class Pictures
                     await using var server = new LiveServer();
                     await using var refuses = new LiveServer { Behaves = LiveServer.Manner.SaysNo };
                     using var moving = new MovingWindow();
-                    var streaming = new LiveViewModel(main, () => Task.FromResult(moving.Handle));
+                    var streaming = new LiveViewModel(main, _ => Task.FromResult<PictureSource>(moving.Handle));
                     (streaming.Services[0].Address, streaming.Services[1].Address) = (server.Address, refuses.Address);
                     live.DataContext = streaming;
                     await streaming.StartAsync();

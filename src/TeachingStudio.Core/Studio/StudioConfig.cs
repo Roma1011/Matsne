@@ -281,6 +281,8 @@ public sealed class RecordingSettings
 {
     /// <summary>Where recordings are saved; empty: Videos\ShowBright.</summary>
     public string Folder { get; set; } = "";
+    /// <summary>Height of the picture: 1080 for Full HD, 1440, or 2160 for 4K.</summary>
+    public int Height { get; set; } = 1080;
     /// <summary>The microphone is recorded with the picture.</summary>
     public bool RecordMicrophone { get; set; } = true;
     /// <summary>A text file with the chapters is saved beside each recording.</summary>

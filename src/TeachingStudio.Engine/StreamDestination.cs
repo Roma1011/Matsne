@@ -8,7 +8,8 @@ namespace TeachingStudio.Engine;
 /// <param name="Name">For people: "Twitch".</param>
 /// <param name="Address">rtmps://host/app</param>
 /// <param name="Key">The stream key. Never written to a log.</param>
-public sealed record StreamTarget(string Name, string Address, string Key)
+/// <param name="Height">The largest picture this service takes, by its height; 0: as large as it is made.</param>
+public sealed record StreamTarget(string Name, string Address, string Key, int Height = 0)
 {
     public override string ToString() => Name;
 }

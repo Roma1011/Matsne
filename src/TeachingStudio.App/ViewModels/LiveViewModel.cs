@@ -15,7 +15,7 @@ public sealed class LiveViewModel : ObservableObject
 {
     private readonly MainViewModel _main;
     private readonly StudioController _studio;
-    private readonly Func<Task<IntPtr>> _audienceView;
+    private readonly Func<int, Task<PictureSource>> _picture;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private LiveStreamer? _streamer;
     private bool _busy, _wasLive;
@@ -27,12 +27,12 @@ public sealed class LiveViewModel : ObservableObject
     public event Action? StateChanged;
 
     /// <param name="main">The control panel.</param>
-    /// <param name="audienceView">Opens the audience view if needed and returns its window.</param>
-    public LiveViewModel(MainViewModel main, Func<Task<IntPtr>> audienceView)
+    /// <param name="picture">Returns the window that shows the picture for a video of this height: the audience view, opened if needed, or a larger one.</param>
+    public LiveViewModel(MainViewModel main, Func<int, Task<PictureSource>> picture)
     {
         _main = main;
         _studio = main.Studio;
-        _audienceView = audienceView;
+        _picture = picture;
         var settings = _studio.Config.Live;
         Services =
         [
@@ -43,7 +43,10 @@ public sealed class LiveViewModel : ObservableObject
             new LiveServiceViewModel(this, "YouTube", "rtmps://a.rtmps.youtube.com:443/live2",
                 "https://www.youtube.com/live_dashboard", "https://www.youtube.com/live_dashboard",
                 "The button opens YouTube Studio. Copy the stream key there and paste it here. You do this only once. If this channel was never live before, YouTube may need up to 24 hours to allow it.",
-                () => settings.YouTube, on => settings.YouTube = on),
+                () => settings.YouTube, on => settings.YouTube = on)
+            {
+                Heights = (() => settings.YouTubeHeight, height => settings.YouTubeHeight = height),
+            },
         ];
         Sound = new LiveSoundViewModel(_studio, () =>
         {
@@ -71,6 +74,12 @@ public sealed class LiveViewModel : ObservableObject
 
     /// <summary>Viewers can see it.</summary>
     public bool IsLive => IsRunning && _wasLive;
+
+    /// <summary>Height of the largest picture that is sent; 0 while nothing is.</summary>
+    internal int PictureHeight { get; private set; }
+
+    /// <summary>The stream is made from the audience view and ends with it. A larger picture has a window of its own.</summary>
+    public bool UsesAudienceView => IsRunning && PictureHeight <= _studio.Config.Canvas.Height;
 
     /// <summary>On the button of the panel: "Go live", or how long the stream runs.</summary>
     public string ButtonText => _streamer is not { } s ? "Go live" : _wasLive ? $"{s.Elapsed:hh\\:mm\\:ss}" : "Connecting…";
@@ -127,6 +136,7 @@ public sealed class LiveViewModel : ObservableObject
 
     /// <summary>Which programs of the computer viewers hear.</summary>
     public LiveSoundViewModel Sound { get; }
+
     /// <summary>Which microphone it is.</summary>
     public string MicrophoneText => _streamer?.MicrophoneName
         ?? (_studio.Config.Recording.Microphone.Length > 0 ? _studio.Config.Recording.MicrophoneName ?? "The one chosen in Settings, Recording" : "Windows' default microphone");
@@ -147,10 +157,11 @@ public sealed class LiveViewModel : ObservableObject
         Changed();
         try
         {
-            var window = await _audienceView();
-            var (width, height) = VideoSize(_studio.Config.Canvas.Width, _studio.Config.Canvas.Height);
-            var streamer = new LiveStreamer(window, new StreamOptions(width, height, _studio.Config.Recording.Microphone, UseMicrophone, UseComputerSound),
-                [.. chosen.Select(s => new StreamTarget(s.Name, s.Address, s.Key!))]);
+            var (width, height) = PictureSize.Of(_studio.Config.Canvas, chosen.Max(s => s.Height));
+            PictureHeight = height;
+            var window = await _picture(height);
+            var streamer = new LiveStreamer(window, new StreamOptions(width, height, _studio.Config.Recording.Microphone, UseMicrophone, UseComputerSound, SoundPrograms: Sound.Wanted),
+                [.. chosen.Select(s => new StreamTarget(s.Name, s.Address, s.Key!, PictureSize.Of(_studio.Config.Canvas, s.Height).Height))]);
             _streamer = streamer;
             (_wasLive, _toldSound, _framesDropped, _framesLookedAt, _computerBusyUntil) = (false, null, 0, DateTime.Now, default);
             foreach (var (service, destination) in chosen.Zip(streamer.Destinations)) service.Follow(destination);
@@ -159,6 +170,7 @@ public sealed class LiveViewModel : ObservableObject
         }
         finally
         {
+            if (_streamer is null) PictureHeight = 0;
             _busy = false;
             Changed();
         }
@@ -179,13 +191,6 @@ public sealed class LiveViewModel : ObservableObject
             _busy = false;
             Changed();
         }
-    }
-
-    /// <summary>Full HD at most: more is not taken, or not shown better.</summary>
-    internal static (int Width, int Height) VideoSize(double width, double height)
-    {
-        var scale = Math.Min(1, Math.Min(1920 / width, 1080 / height));
-        return ((int)(width * scale) & ~1, (int)(height * scale) & ~1);
     }
 
     private void Tick()
@@ -232,6 +237,8 @@ public sealed class LiveViewModel : ObservableObject
             : now < _computerBusyUntil ? ("This computer is very busy, so the picture may stutter. Closing other programs helps.", "Warning")
             : streamer.PicturesPerSecond < streamer.BestPicturesPerSecond
                 ? ($"This computer is busy, so viewers get {streamer.PicturesPerSecond} pictures a second just now instead of {streamer.BestPicturesPerSecond}. It goes back by itself.", "Info")
+            : streamer.VideoHeight < PictureHeight && PictureHeight > 1080
+                ? ($"This computer's graphics card can't send a picture this large, so viewers get {streamer.VideoHeight}p.", "Warning")
             : !UseMicrophone && !UseComputerSound ? ("The stream has no sound: the microphone and the computer are both off.", "Warning")
             : ("The connection is good.", "Good");
         if (text == Health && state == HealthState) return;
@@ -246,6 +253,7 @@ public sealed class LiveViewModel : ObservableObject
         foreach (var service in Services) service.Look();
         var lasted = _wasLive ? $" It was {streamer.Elapsed:hh\\:mm\\:ss} long." : "";
         _streamer = null;
+        PictureHeight = 0;
         streamer.Dispose();
         foreach (var service in Services) service.Leave();
         if (!byUser && streamer.Error is { } error)
@@ -336,6 +344,36 @@ public sealed class LiveServiceViewModel : ObservableObject
             _live.OnServiceChanged();
         }
     }
+
+    /// <summary>Where the size of this service's picture is kept; null when it takes no more than Full HD.</summary>
+    internal (Func<int> Get, Action<int> Set)? Heights { private get; init; }
+
+    internal int Height => Heights?.Get() ?? 1080;
+
+    /// <summary>The picture's size can be chosen.</summary>
+    public bool HasSizes => Heights is not null && IsOn && !_live.IsRunning;
+    public IReadOnlyList<PictureSize> Sizes => PictureSize.All;
+
+    public PictureSize Size
+    {
+        get => PictureSize.Named(Height);
+        set
+        {
+            if (value is null || value == Size) return;
+            Heights?.Set(value.Height);
+            _live.Studio.SaveConfig();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(SizeHint));
+        }
+    }
+
+    /// <summary>What a larger picture needs.</summary>
+    public string SizeHint => Size.Height switch
+    {
+        <= 1080 => "Right for nearly everyone.",
+        <= 1440 => "Needs a good graphics card and about 20 Mbit/s of upload. Games and windows larger than Full HD keep their detail.",
+        _ => "Needs a strong graphics card and about 45 Mbit/s of upload. Games and windows larger than Full HD keep their detail.",
+    };
 
     public bool CanChoose => !_live.IsRunning;
     public bool AsksForKey => IsOn && !_live.IsRunning && (Key is null || _changing);
@@ -445,7 +483,7 @@ public sealed class LiveServiceViewModel : ObservableObject
 
     internal void Refresh()
     {
-        foreach (var name in new[] { nameof(IsOn), nameof(CanChoose), nameof(AsksForKey), nameof(HasSavedKey), nameof(IsUsed), nameof(IsShown), nameof(StateText), nameof(State) })
+        foreach (var name in new[] { nameof(IsOn), nameof(CanChoose), nameof(AsksForKey), nameof(HasSavedKey), nameof(IsUsed), nameof(IsShown), nameof(HasSizes), nameof(StateText), nameof(State) })
             OnPropertyChanged(name);
     }
 }

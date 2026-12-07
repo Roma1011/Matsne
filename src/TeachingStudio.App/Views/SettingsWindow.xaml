@@ -154,6 +154,9 @@
                         </DockPanel>
                         <TextBlock Text="{Binding RecordFolderHint}" Style="{StaticResource Hint}" />
                         <TextBlock Style="{StaticResource Hint}" Text="Snapshots and summary pages go to the same folder." />
+                        <TextBlock Text="Picture" Style="{StaticResource Label}" />
+                        <ComboBox ItemsSource="{Binding PictureSizes}" SelectedItem="{Binding RecordSize, Mode=TwoWay}" DisplayMemberPath="Name" Width="160" HorizontalAlignment="Left" AutomationProperties.Name="Size of the picture" />
+                        <TextBlock Style="{StaticResource Hint}" Text="1440p and 4K need a strong graphics card and more room on the disk, about 7 and 16 GB an hour. Games and windows larger than Full HD keep their detail." />
                         <TextBlock Text="Sound" Style="{StaticResource Group}" />
                         <CheckBox Content="Record the microphone" IsChecked="{Binding RecordMicrophone, Mode=TwoWay}" />
                         <ComboBox ItemsSource="{Binding Microphones}" SelectedItem="{Binding SelectedMicrophone}" DisplayMemberPath="Name" Margin="28,8,0,0" Width="420" HorizontalAlignment="Left"
