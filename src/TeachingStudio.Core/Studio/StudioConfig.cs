@@ -439,6 +439,7 @@ public sealed class StudioConfig
     public string CompactHotkey { get; set; } = StudioDefaults.CompactHotkey;
     public RecordingSettings Recording { get; set; } = new();
     public LiveSettings Live { get; set; } = new();
+    public AlertSettings Alerts { get; set; } = new();
     public AssistantSettings Assistants { get; set; } = new();
     public PanelSettings Panel { get; set; } = new();
     public CardSettings Cards { get; set; } = new();

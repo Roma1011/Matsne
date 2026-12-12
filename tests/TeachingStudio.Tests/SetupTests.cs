@@ -94,8 +94,11 @@ public static class SetupTests
     public static void OnlyWhatIsNewSinceTheInstalledVersionIsNews()
     {
         Check.Equal(0, Product.NewsSince("99.0.0").Count);
-        Check.That(Product.NewsSince("2.8.0") is [var one] && one.StartsWith("Streams and recordings", StringComparison.Ordinal), "from 2.8.0");
-        Check.Equal(2, Product.NewsSince("2.7.1").Count);
+        // 2.10 is newer than 2.9, though not in the alphabet.
+        Check.Equal(0, Product.NewsSince("2.11.0").Count);
+        Check.Equal(1, Product.NewsSince("2.10.0").Count);
+        Check.That(Product.NewsSince("2.9.0") is [var one, _, _] && one.StartsWith("Alerts", StringComparison.Ordinal), "from 2.9.0");
+        Check.Equal(3, Product.NewsSince("2.8.0").Count);
         Check.Equal(3, Product.NewsSince("1.4.0").Count, "more than fits");
         Check.Equal(3, Product.NewsSince("").Count, "a version that can't be read");
     }

@@ -40,6 +40,7 @@ public sealed class StageCompositor
     /// <summary>Camera corners: they keep their place and size while the scene is enlarged.</summary>
     private readonly Canvas _corners = new() { IsHitTestVisible = false };
     private readonly MatrixTransform _cornersMove = new();
+    private readonly AlertsLayer _alerts = new();
     private readonly ScaleTransform _worldScale = new();
     private readonly TranslateTransform _worldMove = new();
     private readonly ZoomCamera _zoom = new();
@@ -75,7 +76,7 @@ public sealed class StageCompositor
         _corners.RenderTransform = _cornersMove;
         _world.Children.Add(_scene);
         _world.Children.Add(_board);
-        foreach (var layer in new[] { _world, _pointer.Element, _corners, _keys.Element, _cards.Element, _break.Element }) _stage.Children.Add(layer);
+        foreach (var layer in new[] { _world, _pointer.Element, _corners, _keys.Element, _cards.Element, _break.Element, _alerts.Element }) _stage.Children.Add(layer);
         // The whole stage, exactly: not the bounds of whatever it shows at the moment.
         _previewBrush = new VisualBrush(_stage) { Stretch = Stretch.Fill, ViewboxUnits = BrushMappingMode.Absolute };
         _previewArea = new RectangleGeometry();
@@ -176,6 +177,12 @@ public sealed class StageCompositor
     /// <summary>A picked name in the middle of the picture, or null for none.</summary>
     public void ShowName(string? name, string title) => _cards.ShowName(name, title);
 
+    /// <summary>Tells viewers about a new follower, a subscription and the like; one after the other when several come.</summary>
+    public void ShowAlert(AlertCard card) => _alerts.Show(card);
+    /// <summary>An alert that stays, to see where alerts are; null takes it away.</summary>
+    public void ShowSampleAlert(AlertCard? card) => _alerts.ShowSample(card);
+    /// <summary>The alert on show, for tests; null when there is none.</summary>
+    public AlertCard? AlertShown => _alerts.Shown;
     /// <summary>The cards on show, for tests.</summary>
     public string CardsShown => _cards.Shown;
 
@@ -210,6 +217,7 @@ public sealed class StageCompositor
         ResetView();
         _keys.Clear();
         _cards.Clear();
+        _alerts.Clear();
         Cover = StageCover.None;
     }
 
@@ -390,6 +398,7 @@ public sealed class StageCompositor
         _pointer.Size(_stage.Width, _stage.Height);
         _keys.Size(_stage.Width, _stage.Height);
         _cards.Size(_stage.Width, _stage.Height);
+        _alerts.Place(_studio.Config.Alerts.BoxOn(canvas), canvas.Width);
         _break.Size(_stage.Width, _stage.Height);
         var area = new Rect(0, 0, _stage.Width, _stage.Height);
         if (_previewBrush.Viewbox != area) _previewBrush.Viewbox = area;

@@ -25,6 +25,9 @@ public static class Product
     /// <summary>What the last versions brought, the newest first.</summary>
     private static readonly (string Version, string Text)[] News =
     [
+        ("2.11.0", "Alerts for new followers, subscribers and donations, from Twitch and YouTube, drawn by ShowBright over your picture."),
+        ("2.10.0", "Move and size everything in a scene with the mouse, and put a logo, a text or the chat over it."),
+        ("2.10.0", "Stream to YouTube in up to 4K, and choose which programs viewers hear."),
         ("2.9.0", "Streams and recordings now have 60 pictures a second, so games and videos move smoothly."),
         ("2.8.0", "Nothing else has to be installed: ShowBright now brings everything it needs, also to a new computer."),
         ("2.7.0", "Connect an AI program such as Claude and tell it what you need: it adds scenes and prepares sessions. ShowBright asks you first."),

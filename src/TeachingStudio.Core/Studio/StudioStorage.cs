@@ -112,6 +112,12 @@ public sealed class SecretStore(string folder)
     public string? LoadStreamKey(string service) => Load(StreamKeyPath(service));
     public void SaveStreamKey(string service, string? key) => Save(StreamKeyPath(service), key);
 
+    /// <summary>The permission to read what happens on the user's Twitch channel.</summary>
+    public string? LoadTwitch() => Load(Path.Combine(folder, "twitch-alerts.secret"));
+    public void SaveTwitch(string? permission) => Save(Path.Combine(folder, "twitch-alerts.secret"), permission);
+    /// <summary>The token that tells what happens on the user's channels, from their Streamlabs account.</summary>
+    public string? LoadStreamlabs() => Load(Path.Combine(folder, "streamlabs-alerts.secret"));
+    public void SaveStreamlabs(string? token) => Save(Path.Combine(folder, "streamlabs-alerts.secret"), token);
     private string StreamKeyPath(string service) => Path.Combine(folder, $"stream-{service.ToLowerInvariant()}.secret");
 
     private static string? Load(string path)

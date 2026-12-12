@@ -213,6 +213,9 @@ ShowBright sends the stream itself. No other program is needed.
 
 - Viewers there see the **audience view** and nothing else, 1920×1080 at 60 pictures a second, a few seconds later than you.
   If the audience view is closed, it opens. Scenes, pen, cards, whiteboard and break work as always.
+- **More than Full HD:** YouTube also takes **1440p** and **4K**; choose it under *Picture* in the YouTube card. Windows and
+  games that are larger than Full HD then keep their detail. It needs a video encoder on the graphics card, and 20 (1440p) or 45 (4K) Mbit/s
+  of upload. Twitch gets Full HD at the same time.
 - **Viewers hear** your microphone. Tick **What this computer plays** for music, videos and games too; calls and the sounds
   of notifications are then heard as well, so it is off at first. Turning Windows' volume down
   usually makes it quieter for viewers too. Both can be switched while you are live.
@@ -230,7 +233,17 @@ ShowBright sends the stream itself. No other program is needed.
   the game's own frame rate (in its settings, or in the NVIDIA or AMD program), so that something is left for the stream.
 - Without a video encoder on the graphics card (rare), the stream is 1280×720 at 30 pictures a second, so that the
   processor is not overloaded.
-- Not included: alerts for new followers and subscribers.
+- **Alerts** for Twitch and YouTube: new followers and subscribers, members, presents, bits, Super Chats, donations and
+  raids appear in the viewers' picture while you are live, one after the other, in the viewers' language. **Place…** moves
+  them, and **Test** shows one. What happens on your channels comes from your own Streamlabs account (free); ShowBright draws it itself.
+
+  1. Under *Alerts* click **Connect…**, then **Get the token**. Streamlabs opens in your browser; sign in there with Twitch or YouTube.
+  2. Under *API Tokens* copy **Your Socket API Token** and paste it into ShowBright. It is tried at once.
+
+  For both services, add both to the same Streamlabs account. YouTube tells only of people whose subscriptions are
+  public, and sometimes later. The **Test** buttons on Streamlabs' own pages work too, while you are live.
+  A ShowBright that is registered at Twitch also offers **Sign in to Twitch**, without Streamlabs (see
+  [Building from source](#building-from-source)).
 
 ---
 
@@ -702,6 +715,8 @@ What to keep in mind:
 | Pressed keys | Off until you switch **Keys** on. Plain typing is dropped before anything sees it; only combinations and F-keys pressed in a window viewers see are shown. Nothing is stored or sent. |
 | Your plan, notes, marks and the list of names | They are only in the panel, which is hidden from every capture. A picked name is shown because you click for it. |
 | Going live | Only the audience view is sent, never a display or another window, and only to the services you ticked, encrypted on the way. Nothing is sent before you press **Go live** or after **End stream**. The computer's sound is off until you tick it. |
+| Your Streamlabs account | Only if you connect it for alerts, and only while you are live. ShowBright listens to what happens on your channels, and changes nothing. The token is encrypted for your Windows account and sent only to Streamlabs; **Disconnect** deletes it. |
+| Your Twitch channel | Only if you sign in for alerts. ShowBright can read followers, subscriptions and bits, and change nothing. It never sees your password. The permission is encrypted for your Windows account, and **Disconnect** gives it back. |
 | Files you send afterwards | The summary holds only what viewers saw. A problem report leaves out sessions, names, messages and passwords. |
 | Mouse, zoom, whiteboard, break | Drawn only into the audience view. The whiteboard's window is hidden from every capture like the control panel; viewers get only the board. |
 | Another window instead of the shared one | Free share shows one window, held by its own identity, not by its name. Nothing takes its place when it closes. |
@@ -841,6 +856,8 @@ document it) and `--data <folder>` (it keeps its settings there and leaves your 
 | Recordings, snapshots, summaries | `Videos\ShowBright`, or the folder chosen in Settings |
 | Encrypted password (optional) | `%APPDATA%\ShowBright\obs-websocket.secret` |
 | Encrypted stream keys | `%APPDATA%\ShowBright\stream-twitch.secret`, `stream-youtube.secret` |
+| Encrypted Streamlabs token for alerts | `%APPDATA%\ShowBright\streamlabs-alerts.secret` |
+| Encrypted permission for Twitch alerts | `%APPDATA%\ShowBright\twitch-alerts.secret` |
 | Settings of an AI program before it was connected | beside its settings file, ending in `.before-showbright` |
 | Profile of the clean browser | `%LOCALAPPDATA%\TeachingStudio\DemoBrowserProfile` |
 | OBS backups | `%APPDATA%\obs-studio-backups\` |
@@ -914,6 +931,11 @@ The solution has six projects:
 - **TeachingStudio.Engine**: the built-in engine's capture: windows (Windows Graphics Capture) and cameras
   (Media Foundation), recording, and the live stream (H.264 and AAC over RTMPS), through COM directly, with no NuGet packages.
 - **TeachingStudio.Tests**: the tests, and the pictures of the windows.
+
+**Alerts from Twitch.** Every program that lets people sign in to Twitch has to be registered there once: at
+<https://dev.twitch.tv/console>, *Register Your Application*, with the client type **Public**. Put the *Client ID* it shows into
+`ShowBright` in `src/TeachingStudio.Core/Alerts/TwitchAccount.cs`, or, to try it, into `studio.json` as `"TwitchClientId"` under `"Alerts"`.
+The Client ID is no secret. Without one, *Go live* does not offer the sign-in.
 
 ---
 

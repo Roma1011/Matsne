@@ -52,6 +52,7 @@ public sealed class LiveViewModel : ObservableObject
         {
             if (_streamer is { } s) s.SoundPrograms = Sound!.Wanted;
         });
+        Alerts = new AlertsViewModel(main, () => _main.Compositor);
         OpenCommand = new RelayCommand(() => OpenRequested?.Invoke(), () => !_studio.UsesObs);
         StartCommand = new AsyncCommand(StartAsync, _main.OnError, () => !_busy && !IsRunning && !_studio.UsesObs && _main.IsStudioReady && Services.Any(s => s.IsOn));
         StopCommand = new AsyncCommand(StopAsync, _main.OnError, () => !_busy && IsRunning);
@@ -133,6 +134,9 @@ public sealed class LiveViewModel : ObservableObject
             OnPropertyChanged();
         }
     }
+
+    /// <summary>Who follows, subscribes and so on, in the picture.</summary>
+    public AlertsViewModel Alerts { get; }
 
     /// <summary>Which programs of the computer viewers hear.</summary>
     public LiveSoundViewModel Sound { get; }
@@ -289,6 +293,7 @@ public sealed class LiveViewModel : ObservableObject
                  })
             OnPropertyChanged(name);
         foreach (var service in Services) service.Refresh();
+        Alerts.Follow(IsRunning);
         StateChanged?.Invoke();
         CommandManager.InvalidateRequerySuggested();
     }

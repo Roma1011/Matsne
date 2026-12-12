@@ -157,8 +157,42 @@ internal static class Pictures
                 main.Live.Services[1].TypedKey = "abcd-efgh-ijkl-mnop-qrst";
                 main.Live.KeepTypedKeys();
                 await Draw(live, $"live-ready-{name}");
+                main.Live.Services[1].Size = main.Live.Services[1].Sizes[1];
+                (main.Live.UseComputerSound, main.Live.Sound.OnlyChosen) = (true, true);
+                main.Live.Sound.Look([new("chrome.exe", true), new("Discord.exe", false), new("Spotify.exe", true)]);
+                foreach (var program in main.Live.Sound.Programs) program.IsChosen = program.Name is "Spotify";
+                await Draw(live, $"live-chosen-{name}");
+                (main.Live.UseComputerSound, main.Live.Sound.OnlyChosen) = (false, false);
+                if (only is null || only.StartsWith("live")) await DrawAlertsAsync();
                 if (only is null || only.StartsWith("live")) await DrawLive();
                 live.Close();
+                async Task DrawAlertsAsync()
+                {
+                    await using var twitch = new TwitchServer { YesAfter = 1 };
+                    await using var streamlabs = new StreamlabsServer();
+                    var alerts = main.Live.Alerts;
+                    alerts.StreamlabsAddress = streamlabs.Address;
+                    alerts.ConnectCommand.Execute(null);
+                    await Draw(live, $"live-alerts-token-{name}");
+                    await alerts.TryTokenAsync("wrong");
+                    await Draw(live, $"live-alerts-refused-{name}");
+                    var high = live.MaxHeight;
+                    live.MaxHeight = 620;
+                    await Draw(live, $"live-small-{name}");
+                    live.MaxHeight = high;
+                    await alerts.TryTokenAsync(streamlabs.Good);
+                    await Draw(live, $"live-alerts-connected-{name}");
+                    alerts.SignOutCommand.Execute(null);
+                    alerts.Use(twitch.Addresses, "test");
+                    await Draw(live, $"live-alerts-{name}");
+                    var opened = new TaskCompletionSource();
+                    alerts.OpenPage = _ => opened.SetResult();
+                    var signing = alerts.SignInAsync();
+                    await opened.Task;
+                    await Draw(live, $"live-alerts-code-{name}");
+                    await signing;
+                    await Draw(live, $"live-alerts-in-{name}");
+                }
 
                 // While live: to a service on this computer, and one that does not take the key.
                 async Task DrawLive()

@@ -58,6 +58,33 @@ public static class LiveTests
     }
 
     [Test]
+    public static void YouTubeGetsALargerPictureThanTwitch() => PanelTests.InPanel(async (main, _) =>
+    {
+        await using var small = new LiveServer();
+        await using var large = new LiveServer();
+        var live = main.Live;
+        (live.UseMicrophone, live.UseComputerSound) = (false, false);
+        var (twitch, youTube) = (live.Services[0], live.Services[1]);
+        (twitch.Address, twitch.IsOn, twitch.TypedKey) = (small.Address, true, TwitchKey);
+        (youTube.Address, youTube.IsOn, youTube.TypedKey) = (large.Address, true, YouTubeKey);
+        Check.That(!twitch.HasSizes && youTube.HasSizes, "Twitch takes Full HD only");
+        Check.Equal("Full HD", youTube.Size.Name);
+        youTube.Size = youTube.Sizes.Single(s => s.Name == "1440p");
+        Check.Equal(1440, main.Studio.Config.Live.YouTubeHeight);
+
+        await live.StartAsync();
+        await StreamTests.Until(() => large.Pieces.Count(p => p.IsPicture) > 60 && small.Pieces.Count(p => p.IsPicture) > 60, 20, "a second of both streams");
+        Check.Equal("2560×1440", $"{large.Description!["width"]}×{large.Description["height"]}");
+        Check.Equal("1920×1080", $"{small.Description!["width"]}×{small.Description["height"]}");
+        Check.That(!live.UsesAudienceView && !main.IsStudentViewOpen, "a larger picture does not need the audience view");
+        Check.Equal(1, Application.Current.Windows.OfType<Window>().Count(w => w.Title.Contains("picture for the video")), "windows for the large picture on this screen");
+
+        await live.StopAsync();
+        Check.Equal(null, live.Problem);
+        Check.Equal(0, Application.Current.Windows.OfType<Window>().Count(w => w.Title.Contains("picture for the video")), "windows left behind");
+    });
+
+    [Test]
     public static void OnlyChosenProgramsAreInTheList() => PanelTests.InPanel((main, _) =>
     {
         var sound = main.Live.Sound;
@@ -163,4 +190,39 @@ public static class LiveTests
         Check.That(sounds.Zip(sounds.Skip(1)).All(p => p.Second.Time - p.First.Time is 21 or 22), "the sound has gaps");
     });
 
+    [Test]
+    public static void TheGoLiveButtonIsAlwaysInSight() => PanelTests.InPanel(async (main, _) =>
+    {
+        var work = System.Windows.SystemParameters.WorkArea;
+        var window = new GoLiveWindow(main.Live) { ShowActivated = false, WindowStartupLocation = System.Windows.WindowStartupLocation.Manual, Left = work.Left + 80, Top = work.Top + 80 };
+        window.Show();
+        try
+        {
+            Check.Equal(work.Height, window.MaxHeight, "it can be higher than the screen");
+            // Near the lower edge something opens in it: it goes up as far as it has grown.
+            window.Top = work.Bottom - window.ActualHeight - 4;
+            var (top, height) = (window.Top, window.ActualHeight);
+            main.Live.Alerts.ConnectCommand.Execute(null);
+            await SceneTests.Until(() => window.ActualHeight > height + 20, "nothing opens");
+            await SceneTests.Until(() => window.Top < top && window.Top + window.ActualHeight <= work.Bottom + 1, "it goes beyond the lower edge");
+
+            // On a small screen the middle scrolls, and the button stays below it.
+            window.MaxHeight = 420;
+            await SceneTests.Until(() => window.ActualHeight <= 420 && window.Middle.ScrollableHeight > 50, "the middle does not scroll");
+            var button = Find(window).Single(b => b.IsDefault);
+            var at = button.TransformToAncestor(window).Transform(new System.Windows.Point(0, button.ActualHeight));
+            Check.That(button.IsVisible && at.Y < window.ActualHeight, $"the button ends at {at.Y} of {window.ActualHeight}");
+        }
+        finally { window.Close(); }
+
+        static IEnumerable<System.Windows.Controls.Button> Find(System.Windows.DependencyObject parent)
+        {
+            for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, i);
+                if (child is System.Windows.Controls.Button button) yield return button;
+                foreach (var below in Find(child)) yield return below;
+            }
+        }
+    });
 }

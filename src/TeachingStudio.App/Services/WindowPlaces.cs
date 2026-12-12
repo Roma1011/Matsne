@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Media;
 using TeachingStudio.Core.Studio;
 using TeachingStudio.Core.Windowing;
 
@@ -65,7 +66,33 @@ public static class WindowPlaces
         return new ScreenRect(area.X + (area.Width - w) / 2, area.Y + (area.Height - h) / 2, w, h);
     }
 
-    private const uint NoZOrder = 0x4, NoActivate = 0x10;
+    /// <summary>
+    /// For a window that is as high as what is in it: it is never higher than the screen it is on, and what opens in it
+    /// later pushes it up instead of out of sight.
+    /// </summary>
+    public static void KeepOnScreen(Window window)
+    {
+        var limit = window.MaxHeight = SystemParameters.WorkArea.Height; // until it is on a screen
+        window.Loaded += (_, _) => Keep();
+        // Windows learns the new size only after this event.
+        window.SizeChanged += (_, _) => window.Dispatcher.InvokeAsync(Keep, System.Windows.Threading.DispatcherPriority.Loaded);
+
+        void Keep()
+        {
+            var handle = new WindowInteropHelper(window).Handle;
+            if (handle == IntPtr.Zero || window.WindowState != WindowState.Normal) return;
+            var rect = WindowGeometry.GetWindowRect(handle);
+            var (x, y) = (rect.X + rect.Width / 2, rect.Y + 20);
+            var monitors = DisplayMonitors.GetAll();
+            if ((monitors.FirstOrDefault(m => x >= m.Bounds.X && x < m.Bounds.Right && y >= m.Bounds.Y && y < m.Bounds.Bottom) ?? monitors.FirstOrDefault(m => m.IsPrimary)) is not { } on) return;
+            var here = on.WorkArea.Height / VisualTreeHelper.GetDpi(window).DpiScaleY;
+            if (Math.Abs(here - limit) > 0.5) window.MaxHeight = limit = here;
+            if (rect.Bottom > on.WorkArea.Bottom)
+                SetWindowPos(handle, IntPtr.Zero, rect.X, Math.Max(on.WorkArea.Y, on.WorkArea.Bottom - rect.Height), 0, 0, NoSize | NoZOrder | NoActivate);
+        }
+    }
+
+    private const uint NoSize = 0x1, NoZOrder = 0x4, NoActivate = 0x10;
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool SetWindowPos(IntPtr hWnd, IntPtr insertAfter, int x, int y, int cx, int cy, uint flags);

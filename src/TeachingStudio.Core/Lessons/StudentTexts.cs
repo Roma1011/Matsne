@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
+using TeachingStudio.Core.Alerts;
 
 namespace TeachingStudio.Core.Lessons;
 
@@ -14,6 +15,9 @@ public sealed record StudentTexts(
     string LinkTitle, string PickTitle,
     string SummaryPlan, string SummaryPictures, string SummaryLinks, string SummaryMessages, string SummaryMinutes)
 {
+    /// <summary>What viewers read when somebody follows, subscribes and the like.</summary>
+    public AlertTexts Alerts { get; init; } = AlertTexts.English;
+
     public static readonly StudentTexts English = new("en", "English",
         "Break", "Back at {time}", "We are about to start",
         "Time left", "Time is up", "Scan or open", "Your turn",
@@ -25,19 +29,35 @@ public sealed record StudentTexts(
         new("ka", "ქართული",
             "შესვენება", "დავბრუნდებით {time}-ზე", "ახლავე ვიწყებთ",
             "დარჩენილი დრო", "დრო ამოიწურა", "დაასკანერე ან გახსენი", "შენი ჯერია",
-            "რა გავიარეთ", "სურათები", "ბმულები", "ჩანიშვნები", "წთ"),
+            "რა გავიარეთ", "სურათები", "ბმულები", "ჩანიშვნები", "წთ")
+        {
+            Alerts = new("შემოგვიერთდა", "გამოიწერა არხი", "უკვე {n} თვეა გამომწერია", "გააჩუქა გამოწერა|გააჩუქა {n} გამოწერა", "გამოგზავნა {n} ბიტი", "მოგვიყვანა {n} მაყურებელი",
+                "არხის წევრი გახდა", "უკვე {n} თვეა არხის წევრია", "გააჩუქა წევრობა|გააჩუქა {n} წევრობა", "გამოგზავნა {money}", "ვიღაცამ"),
+        },
         new("de", "Deutsch",
             "Pause", "Weiter um {time}", "Gleich geht es weiter",
             "Verbleibende Zeit", "Die Zeit ist um", "Scannen oder öffnen", "Du bist dran",
-            "Was wir gemacht haben", "Bilder", "Links", "Notizen", "Min."),
+            "Was wir gemacht haben", "Bilder", "Links", "Notizen", "Min.")
+        {
+            Alerts = new("folgt jetzt", "hat abonniert", "ist seit 1 Monat dabei|ist seit {n} Monaten dabei", "hat ein Abo verschenkt|hat {n} Abos verschenkt", "hat {n} Bits geschickt", "kommt mit einem Zuschauer vorbei|kommt mit {n} Zuschauern vorbei",
+                "ist jetzt Kanalmitglied", "ist seit 1 Monat Mitglied|ist seit {n} Monaten Mitglied", "hat eine Mitgliedschaft verschenkt|hat {n} Mitgliedschaften verschenkt", "hat {money} geschickt", "Jemand"),
+        },
         new("es", "Español",
             "Descanso", "Volvemos a las {time}", "Empezamos enseguida",
             "Tiempo restante", "Se acabó el tiempo", "Escanea o abre", "Te toca",
-            "Lo que hemos visto", "Imágenes", "Enlaces", "Notas", "min"),
+            "Lo que hemos visto", "Imágenes", "Enlaces", "Notas", "min")
+        {
+            Alerts = new("ahora sigue el canal", "se ha suscrito", "lleva 1 mes en el canal|lleva {n} meses en el canal", "ha regalado una suscripción|ha regalado {n} suscripciones", "ha enviado 1 bit|ha enviado {n} bits", "llega con 1 espectador|llega con {n} espectadores",
+                "ya es miembro del canal", "es miembro desde hace 1 mes|es miembro desde hace {n} meses", "ha regalado una membresía|ha regalado {n} membresías", "ha enviado {money}", "Alguien"),
+        },
         new("fr", "Français",
             "Pause", "Reprise à {time}", "Nous reprenons tout de suite",
             "Temps restant", "Le temps est écoulé", "Scannez ou ouvrez", "À vous",
-            "Ce que nous avons vu", "Images", "Liens", "Notes", "min"),
+            "Ce que nous avons vu", "Images", "Liens", "Notes", "min")
+        {
+            Alerts = new("suit maintenant la chaîne", "vient de s’abonner", "est là depuis 1 mois|est là depuis {n} mois", "a offert un abonnement|a offert {n} abonnements", "a envoyé 1 bit|a envoyé {n} bits", "arrive avec 1 spectateur|arrive avec {n} spectateurs",
+                "a rejoint les membres de la chaîne", "est membre depuis 1 mois|est membre depuis {n} mois", "a offert une souscription|a offert {n} souscriptions", "a envoyé {money}", "Quelqu’un"),
+        },
     ];
 
     public static StudentTexts For(string? code) =>
