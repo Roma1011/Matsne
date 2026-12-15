@@ -18,6 +18,9 @@ internal sealed class PaletteItems(MainViewModel main)
         Add("Add a scene", "Panel", "\uE710", main.AddSceneCommand, "", "new tile card window program picture camera slides");
         foreach (var tile in main.Scenes)
             items.Add(new PaletteItem($"Change {tile.DisplayName}", "Panel", "\uE70F", new RelayCommand(() => main.EditTile(tile.Key)), null, "", "edit rename hotkey window"));
+        if (!main.UsesObs)
+            foreach (var tile in main.Scenes)
+                items.Add(new PaletteItem($"Arrange {tile.DisplayName}", "Panel", "\uF246", new RelayCommand(() => main.ArrangeTile(tile.Key)), null, "", "layout logo text overlay move size place picture over"));
         items.Add(new PaletteItem("Free share: choose a window", "Show", main.Share.Tile.Icon, main.Share.ChooseCommand, null, main.Share.Tile.Hotkey, "share any app program"));
         if (!main.UsesObs)
         {

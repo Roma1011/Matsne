@@ -654,6 +654,7 @@
                                         <Grid.ContextMenu>
                                             <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
                                                 <MenuItem Header="Change…" Command="{Binding EditCommand}" Visibility="{Binding CanEdit, Converter={StaticResource BoolToVisibility}}" />
+                                                <MenuItem Header="Arrange the picture…" Command="{Binding ArrangeCommand}" Visibility="{Binding CanArrange, Converter={StaticResource BoolToVisibility}}" />
                                                 <MenuItem Header="Move back" Command="{Binding EarlierCommand}" />
                                                 <MenuItem Header="Move forward" Command="{Binding LaterCommand}" />
                                                 <Separator />

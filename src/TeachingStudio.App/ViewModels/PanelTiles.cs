@@ -60,6 +60,8 @@ public sealed class PanelTileViewModel(MainViewModel main, string key, object co
     public string MenuName => $"Change {Name}";
     public ICommand EditCommand { get; } = new RelayCommand(() => main.EditTile(key), () => content is SceneTileViewModel);
     public bool CanEdit => Content is SceneTileViewModel;
+    public ICommand ArrangeCommand { get; } = new RelayCommand(() => main.ArrangeTile(key));
+    public bool CanArrange => CanEdit && !main.UsesObs;
     public ICommand EarlierCommand { get; } = new RelayCommand(() => main.MoveTile(key, -1), () => main.CanMoveTile(key, -1));
     public ICommand LaterCommand { get; } = new RelayCommand(() => main.MoveTile(key, 1), () => main.CanMoveTile(key, 1));
     public ICommand RemoveCommand { get; } = new AsyncCommand(() => main.RemoveTileAsync(key), main.OnError);

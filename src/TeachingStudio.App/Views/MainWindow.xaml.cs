@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     private LessonWindow? _lessons;
     private ReadyCheckWindow? _ready;
     private GoLiveWindow? _goLive;
+    private ArrangeWindow? _arrange;
     private CompactWindow? _compact;
     private IInputElement? _beforeSearch;
 
@@ -38,6 +39,7 @@ public partial class MainWindow : Window
             vm.Share.ChooseRequested += () => ShowSharePicker(vm);
             vm.SplitChooseRequested += () => ShowSplitPicker(vm);
             vm.AddSceneRequested += scene => ShowAddScene(vm, scene);
+            vm.ArrangeRequested += (scene, alerts) => ShowArrange(vm, scene, alerts);
             vm.Tiles.CollectionChanged += (_, _) => FitTiles();
             vm.Lesson.EditRequested += () => ShowLessons(vm);
             vm.ReadyCheckRequested += () => ShowReadyCheck(vm);
@@ -260,6 +262,13 @@ public partial class MainWindow : Window
         if (IsClosed) return;
         if (_addScene is { IsLoaded: true } open && open.Edited != scene) open.Close();
         _addScene = Open(_addScene, () => new AddSceneWindow(vm, new AddSceneViewModel(vm, scene)));
+    }
+
+    private void ShowArrange(MainViewModel vm, Core.Studio.SceneDefinition scene, bool alerts)
+    {
+        if (IsClosed) return;
+        if (_arrange is { IsLoaded: true } open && (open.SceneKey != scene.Key || alerts)) open.Close();
+        _arrange = Open(_arrange, () => new ArrangeWindow(new ArrangeViewModel(vm, scene, alerts)));
     }
 
     private void ShowSplitPicker(MainViewModel vm)

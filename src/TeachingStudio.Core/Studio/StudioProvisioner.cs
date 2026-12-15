@@ -179,7 +179,8 @@ public sealed class StudioProvisioner(ObsApi api, StudioConfig config, WindowEnu
         var relinked = SceneItemLinker.Link(config, scene, obsItems);
         if (relinked > 0) report($"{scene.ObsName}: reusing {relinked} items OBS already has");
 
-        foreach (var item in scene.Items)
+        // What the user put over a scene is drawn by the built-in engine only.
+        foreach (var item in scene.Items.Where(i => !i.Extra))
         {
             var source = config.FindSource(item.SourceId)
                          ?? throw new InvalidOperationException($"Scene {scene.ObsName} uses unknown source '{item.SourceId}'.");

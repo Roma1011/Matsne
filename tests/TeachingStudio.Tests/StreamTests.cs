@@ -337,6 +337,7 @@ public static class StreamTests
             }
         }
     }).GetAwaiter().GetResult();
+
     [Test]
     public static void WithoutAnEncoderOnTheGraphicsCardItIsSmaller() => WithWindow(async window =>
     {

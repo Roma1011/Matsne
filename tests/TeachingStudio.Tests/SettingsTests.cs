@@ -1,3 +1,6 @@
+using TeachingStudio.App.Services;
+using TeachingStudio.App.ViewModels;
+using TeachingStudio.App.Views;
 using System.IO;
 using System.Text.Json;
 using TeachingStudio.Core.Lessons;
@@ -180,4 +183,5 @@ public static class SettingsTests
             Check.That(text.Length > 0 && !text.Contains("Private") && !text.Contains("not-in-the-report"), $"{entry.FullName} is empty or holds something private");
         }
     }
+
 }

@@ -309,6 +309,7 @@ public sealed class SettingsViewModel : ObservableObject
         c.DemoBrowser.AppMode = AppMode;
         c.Recording.Folder = RecordFolder.Trim();
         c.Recording.RecordMicrophone = RecordMicrophone;
+        c.Recording.Height = RecordSize.Height;
         c.Recording.SaveChapters = SaveChapters;
         c.Panel.Theme = _theme;
         c.Tools.StudentLanguage = Language.Code;

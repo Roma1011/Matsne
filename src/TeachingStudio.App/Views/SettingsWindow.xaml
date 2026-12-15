@@ -145,7 +145,7 @@
                     <!-- Recording -->
                     <StackPanel Visibility="{Binding IsChecked, ElementName=RecordingPage, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="Recording" Style="{StaticResource Title}" />
-                        <TextBlock Style="{StaticResource Muted}" Text="A recording holds exactly what viewers see, as a 1920×1080 MP4 file with your voice. Never your desktop, other windows or notifications." />
+                        <TextBlock Style="{StaticResource Muted}" Text="A recording holds exactly what viewers see, as an MP4 file with your voice. Never your desktop, other windows or notifications." />
                         <TextBlock Text="Folder" Style="{StaticResource Label}" Margin="0,18,0,5" />
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Content="Open" Command="{Binding OpenRecordingsCommand}" AutomationProperties.Name="Open the folder" />

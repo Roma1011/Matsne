@@ -6,7 +6,7 @@ using TeachingStudio.Core.Windowing;
 namespace TeachingStudio.Core.Studio;
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
-public enum SourceKind { Window, Camera, Color, Picture }
+public enum SourceKind { Window, Camera, Color, Picture, Text }
 
 /// <summary>What OBS does when the exact window title is not found (values match OBS's window_capture "priority").</summary>
 [JsonConverter(typeof(JsonStringEnumConverter))]
@@ -100,6 +100,13 @@ public sealed class SourceDefinition
     // Color
     public string Color { get; set; } = "#0B1020";
 
+    // Text (its colour is Color)
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Text { get; set; }
+    /// <summary>The text lies on a dark card, so it can be read over anything.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool OnCard { get; set; }
+
     // Picture
     /// <summary>A copy of the chosen picture in ShowBright's own folder, so the scene stays when the original is moved.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -160,6 +167,12 @@ public sealed class SceneItemDefinition
     /// <summary>The user put the corner exactly here with the mouse, so it stays here even over a small picture.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool PlacedByHand { get; set; }
+
+    /// <summary>Something the user put over the scene: a logo, a text, one more window. Changing what the scene shows leaves it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Extra { get; set; }
+
+    public SceneItemDefinition Copy() => (SceneItemDefinition)MemberwiseClone();
 }
 
 public sealed class SceneDefinition
@@ -459,8 +472,16 @@ public sealed class StudioConfig
     /// <see cref="LessonPlan.Whiteboard"/> and <see cref="LessonPlan.Break"/>. Empty in a new studio.
     /// </summary>
     public List<string> Tiles { get; set; } = [];
+    /// <summary>What lies over every scene: a logo, a name, a text (built-in engine).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<SceneItemDefinition>? Everywhere { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public EarlierPanel? Earlier { get; set; }
+
+    /// <summary>Everything a scene shows, back to front: its own items, then what lies over every scene.</summary>
+    public IEnumerable<SceneItemDefinition> ItemsOf(SceneDefinition scene) => UsesObs || Everywhere is null ? scene.Items : scene.Items.Concat(Everywhere);
+
+    private bool UsesObs => Engine == OutputEngine.Obs;
 
     /// <summary>
     /// <see cref="Tiles"/> without what is gone, and with every scene: one that got into the file some other way must not
@@ -477,7 +498,7 @@ public sealed class StudioConfig
     /// <summary>The sources that some scene shows. The others are neither looked for nor captured.</summary>
     public IEnumerable<SourceDefinition> UsedSources()
     {
-        var used = Scenes.SelectMany(s => s.Items).Select(i => i.SourceId).ToHashSet();
+        var used = Scenes.SelectMany(ItemsOf).Select(i => i.SourceId).ToHashSet();
         return Sources.Where(s => used.Contains(s.Id));
     }
 
@@ -489,6 +510,9 @@ public sealed class StudioConfig
     public SceneDefinition? FindScene(string keyOrName) => Scenes.FirstOrDefault(s =>
         string.Equals(s.Key, keyOrName, StringComparison.OrdinalIgnoreCase) ||
         string.Equals(s.ObsName, keyOrName, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Some scene, or all of them, show this source.</summary>
+    public bool IsUsed(string sourceId) => UsagesOf(sourceId).Any() || Everywhere?.Any(i => i.SourceId == sourceId) == true;
 
     public IEnumerable<(SceneDefinition Scene, SceneItemDefinition Item)> UsagesOf(string sourceId) =>
         Scenes.SelectMany(s => s.Items.Where(i => i.SourceId == sourceId).Select(i => (s, i)));

@@ -193,7 +193,7 @@ public sealed partial class StudioController : IAsyncDisposable
         var scene = LiveScene;
         var onAir = scene is null
             ? new HashSet<string>()
-            : scene.Items.Where(scene.IsItemVisible).Select(i => i.SourceId).ToHashSet();
+            : Config.ItemsOf(scene).Where(scene.IsItemVisible).Select(i => i.SourceId).ToHashSet();
         Live.SetOnAir(onAir);
         foreach (var camera in Config.Sources.Where(s => s.Kind == SourceKind.Camera))
         {
@@ -1250,11 +1250,12 @@ public sealed partial class StudioController : IAsyncDisposable
     /// Put there with the mouse: in the live scene it stays exactly there. In a scene the user does not see now, it still
     /// makes room for a small picture it would cover.
     /// </param>
-    public async Task SetCameraCornersAsync(Box box, bool byHand = false)
+    /// <param name="seenIn">The scene the user put it down in; the live one when left out.</param>
+    public async Task SetCameraCornersAsync(Box box, bool byHand = false, SceneDefinition? seenIn = null)
     {
         foreach (var (scene, corner) in Config.Scenes.SelectMany(s => s.Items.Where(i => i.CameraCorner).Select(i => (s, i))).ToList())
         {
-            var exactly = byHand && ReferenceEquals(scene, LiveScene);
+            var exactly = byHand && ReferenceEquals(scene, seenIn ?? LiveScene);
             if (corner.Box == box && corner.PlacedByHand == exactly) continue;
             (corner.Box, corner.PlacedByHand) = (box, exactly);
             if (IsConnected && IsStudioCollectionActive && corner.ObsItemId is { } id)

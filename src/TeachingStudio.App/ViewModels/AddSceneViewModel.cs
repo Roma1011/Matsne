@@ -310,14 +310,16 @@ public sealed class AddSceneViewModel : ObservableObject
     public ICommand ConfirmCommand { get; }
 
     /// <summary>Asks for the file of a picture (tests answer it themselves).</summary>
-    internal Func<string?> AskForPicture { get; set; } = () =>
+    internal Func<string?> AskForPicture { get; set; } = ChooseAPicture;
+
+    internal static string? ChooseAPicture()
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
             Title = "Choose a picture", Filter = PictureFiles.Filter, InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),
         };
         return dialog.ShowDialog() == true ? dialog.FileName : null;
-    };
+    }
 
     /// <summary>
     /// Asks for the file of a program. It opens at the programs of the Start menu: there everybody finds them by name.

@@ -60,12 +60,12 @@ public sealed class SceneThumbnails(StudioController studio)
     {
         var text = new StringBuilder(FormattableString.Invariant($"{config.Canvas.Width}x{config.Canvas.Height}:{config.CameraShape}"));
         foreach (var (source, item, box) in Items(config, scene))
-            text.Append(FormattableString.Invariant($"|{source.Id}:{box.X},{box.Y},{box.W},{box.H}:{item.CameraCorner}:{source.Color}:{source.PictureFile}:{_pictures.GetValueOrDefault(source.Id)?.Version ?? 0}"));
+            text.Append(FormattableString.Invariant($"|{source.Id}:{box.X},{box.Y},{box.W},{box.H}:{item.CameraCorner}:{source.Color}:{source.PictureFile}:{source.Text}:{source.OnCard}:{_pictures.GetValueOrDefault(source.Id)?.Version ?? 0}"));
         return text.ToString();
     }
 
     private static IEnumerable<(SourceDefinition Source, SceneItemDefinition Item, Box Box)> Items(StudioConfig config, SceneDefinition scene) =>
-        from item in scene.Items
+        from item in config.ItemsOf(scene).OrderBy(i => i.Extra)
         where scene.IsItemVisible(item)
         let source = config.FindSource(item.SourceId)
         where source is { Enabled: true } && source.Adapter != SourceAdapter.ScreenOverlay
@@ -93,8 +93,11 @@ public sealed class SceneThumbnails(StudioController studio)
                         DrawWhole(draw, place, picture);
                         break;
                     case SourceKind.Picture when PictureFiles.Of(source.PictureFile) is { } file:
-                        open = true;
+                        open |= !item.Extra;
                         DrawWhole(draw, place, file);
+                        break;
+                    case SourceKind.Text:
+                        DrawText(draw, place, source);
                         break;
                     case SourceKind.Camera:
                         open |= !item.CameraCorner && picture is not null;
@@ -105,6 +108,17 @@ public sealed class SceneThumbnails(StudioController studio)
         }
         if (!open) return null;
         return new DrawingImage(group);
+    }
+
+    private static void DrawText(DrawingContext draw, Rect place, SourceDefinition source)
+    {
+        var text = StageText.Draw(source.Text ?? "", source.Color, source.OnCard);
+        var size = StageText.SizeOf(source.Text ?? "", source.OnCard);
+        text.Measure(size);
+        text.Arrange(new Rect(size));
+        var scale = Math.Min(place.Width / size.Width, place.Height / size.Height);
+        var drawn = new Size(size.Width * scale, size.Height * scale);
+        draw.DrawRectangle(new VisualBrush(text) { Stretch = Stretch.Fill }, null, new Rect(new Point(place.X + (place.Width - drawn.Width) / 2, place.Y + (place.Height - drawn.Height) / 2), drawn));
     }
 
     private static void DrawWhole(DrawingContext draw, Rect place, BitmapSource picture)

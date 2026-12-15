@@ -246,4 +246,25 @@ public static class AlertTests
         alerts.SignOutCommand.Execute(null);
         await SceneTests.Until(() => !alerts.IsSignedIn && main.Studio.Secrets.LoadTwitch() is null, "it is not signed out");
     });
+
+    [Test]
+    public static void AlertsAreWhereTheUserPutThem() => PanelTests.InPanel(async (main, _) =>
+    {
+        await Task.Yield();
+        var asked = 0;
+        main.ArrangeRequested += (_, alerts) => asked += alerts ? 1 : 0;
+        main.Live.Alerts.PlaceCommand.Execute(null);
+        Check.Equal(1, asked);
+        var vm = new ArrangeViewModel(main, main.Studio.LiveScene!, alerts: true);
+        vm.Stage.Start();
+        Check.Equal("Alerts", vm.Selected?.Name);
+        Check.That(vm.Stage.AlertShown is not null && main.Compositor.AlertShown is null, "viewers see the sample, or nobody does");
+        Check.Equal(new Box(580, 48, 760, 190), vm.BoxOf(vm.Selected!));
+        vm.Remember();
+        await vm.PutDownAsync(vm.Selected!, new Box(40, 40, 380, 95));
+        Check.Equal(new Box(40, 40, 380, 95), new Core.Studio.StudioConfigStore(main.Studio.Store.Folder).LoadOrCreate().Alerts.Box);
+        vm.UndoCommand.Execute(null);
+        Check.That(main.Studio.Config.Alerts.Box is null, "Undo does not put them back");
+        vm.Close();
+    });
 }

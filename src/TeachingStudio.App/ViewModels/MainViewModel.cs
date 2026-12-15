@@ -765,7 +765,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     {
         if (UsesObs && !IsConnected) return "ShowBright is not connected to OBS.";
         if (Tools.CoverName is not null || _studio.LiveScene is not { } scene) return null;
-        var windows = scene.Items.Where(scene.IsItemVisible)
+        var windows = _studio.Config.ItemsOf(scene).Where(scene.IsItemVisible)
             .Select(i => (Source: _studio.Config.FindSource(i.SourceId), Status: _studio.LastStatuses.FirstOrDefault(s => s.SourceId == i.SourceId)))
             .Where(x => x is { Source: { Enabled: true, Kind: SourceKind.Window } s, Status: not null } && s.Adapter != SourceAdapter.ScreenOverlay)
             .ToList();
@@ -1013,6 +1013,23 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         PanelChanged();
         Log($"{scene.DisplayName} is changed.", LogLevel.Success);
     }
+
+    /// <summary>The window to arrange a scene is wanted; with true, to show where alerts are.</summary>
+    public event Action<SceneDefinition, bool>? ArrangeRequested;
+
+    internal void ArrangeTile(string key)
+    {
+        if (!UsesObs && _studio.Config.FindScene(key) is { } scene) ArrangeRequested?.Invoke(scene, false);
+    }
+
+    /// <summary>Shows where alerts are in the picture, over the live scene or the first one.</summary>
+    internal void ArrangeAlerts()
+    {
+        if ((_studio.LiveScene ?? _studio.Config.PanelScenes().FirstOrDefault()) is { } scene) ArrangeRequested?.Invoke(scene, true);
+    }
+
+    /// <summary>A stage of its own for a scene, for windows that show one before viewers see it.</summary>
+    internal StageCompositor StageOf(string sceneKey) => new(_studio, _inkLayer, () => _studio.Config.FindScene(sceneKey));
 
     internal void EditTile(string key)
     {
@@ -1316,7 +1333,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
                 _warnedMinimized = false;
                 UpdateBuiltInStatus();
             };
-            output.Closing += (_, e) => e.Cancel = !_closingStudentView && !MayEndLive("Closing the audience view ends your live stream.");
+            output.Closing += (_, e) => e.Cancel = !_closingStudentView && Live.UsesAudienceView && !MayEndLive("Closing the audience view ends your live stream.");
             output.PutBehind += () => Log("Audience view put behind your other windows instead of minimized: Meet keeps showing it live. Its taskbar button brings it back.");
             output.Closed += (_, _) =>
             {
@@ -1334,6 +1351,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 
     /// <summary>The windows that draw the picture larger than Full HD, by their height, while a stream or a recording needs them.</summary>
     private readonly Dictionary<int, LargePicture> _largePictures = [];
+
     /// <summary>
     /// The window to stream or record: up to Full HD the audience view, opened first when it is closed; for a larger
     /// picture one of its own, which nobody sees.
@@ -1445,7 +1463,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         {
             var config = _studio.Config;
             var onAir = _studio.LiveScene is { } live && Tools.CoverName is null
-                ? live.Items.Where(live.IsItemVisible).Select(i => i.SourceId).ToHashSet()
+                ? config.ItemsOf(live).Where(live.IsItemVisible).Select(i => i.SourceId).ToHashSet()
                 : [];
             // A background colour has nothing to open or to go wrong, and the pen has its own row of buttons.
             var statuses = (await _studio.SyncAsync(force))

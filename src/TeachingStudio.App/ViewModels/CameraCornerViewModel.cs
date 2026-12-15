@@ -93,7 +93,7 @@ public sealed class CameraCornerViewModel : ObservableObject
     /// <summary>The nearest place where all of the camera is in the picture.</summary>
     public Box Inside(Box box) => Inside(box, Canvas.W, Canvas.H);
 
-    private static Box Inside(Box box, double canvasWidth, double canvasHeight) => box with
+    internal static Box Inside(Box box, double canvasWidth, double canvasHeight) => box with
     {
         X = Math.Round(Math.Clamp(box.X, 0, Math.Max(0, canvasWidth - box.W))),
         Y = Math.Round(Math.Clamp(box.Y, 0, Math.Max(0, canvasHeight - box.H))),
@@ -117,7 +117,8 @@ public sealed class CameraCornerViewModel : ObservableObject
     /// </summary>
     /// <param name="gripX">-1 for the left edge, 1 for the right one, 0 for neither.</param>
     /// <param name="gripY">-1 for the top edge, 1 for the bottom one, 0 for neither; a corner has both.</param>
-    internal static Box Stretch(Box from, int gripX, int gripY, double x, double y, double aspect, double canvasWidth, double canvasHeight)
+    /// <param name="minHeight">It gets no smaller than this.</param>
+    internal static Box Stretch(Box from, int gripX, int gripY, double x, double y, double aspect, double canvasWidth, double canvasHeight, double minHeight = MinHeight)
     {
         var (wider, taller) = (gripX * x, gripY * y);
         var width = gripX == 0 ? (from.H + taller) * aspect
@@ -126,7 +127,7 @@ public sealed class CameraCornerViewModel : ObservableObject
         var room = Math.Min(canvasWidth, canvasHeight * aspect);
         if (gripX != 0) room = Math.Min(room, gripX > 0 ? canvasWidth - from.X : from.X + from.W);
         if (gripY != 0) room = Math.Min(room, (gripY > 0 ? canvasHeight - from.Y : from.Y + from.H) * aspect);
-        width = Math.Max(Math.Min(width, room), Math.Min(MinHeight * aspect, room));
+        width = Math.Max(Math.Min(width, room), Math.Min(minHeight * aspect, room));
         var (w, h) = (Math.Round(width), Math.Round(width / aspect));
         return Inside(new Box(
             gripX > 0 ? from.X : gripX < 0 ? from.X + from.W - w : from.X + (from.W - w) / 2,

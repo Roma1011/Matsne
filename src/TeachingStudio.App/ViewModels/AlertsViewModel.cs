@@ -39,6 +39,7 @@ public sealed class AlertsViewModel : ObservableObject
         });
         SignOutCommand = new AsyncCommand(SignOutAsync, _main.OnError);
         TestCommand = new RelayCommand(() => _stage().ShowAlert(Sample));
+        PlaceCommand = new RelayCommand(_main.ArrangeAlerts);
     }
 
     /// <summary>Takes this Twitch; tests have one of their own.</summary>
@@ -59,6 +60,8 @@ public sealed class AlertsViewModel : ObservableObject
     public ICommand SignOutCommand { get; }
     /// <summary>Shows viewers an alert, as it will look.</summary>
     public ICommand TestCommand { get; }
+    /// <summary>Opens the picture to say where alerts are.</summary>
+    public ICommand PlaceCommand { get; }
 
     /// <summary>Something tells what happens on the channel.</summary>
     public bool IsConnected => HasStreamlabs || IsSignedIn;

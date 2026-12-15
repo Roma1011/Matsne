@@ -405,7 +405,7 @@ public static class SceneTests
     }
 
     /// <summary>Clicks a tile, and waits until its picture is there.</summary>
-    private static async Task ShowAsync(MainViewModel main, string name)
+    internal static async Task ShowAsync(MainViewModel main, string name)
     {
         var tile = main.Scenes.Single(s => s.DisplayName == name);
         tile.SwitchCommand.Execute(tile.Key);
@@ -414,7 +414,7 @@ public static class SceneTests
         await Task.Delay(700); // it fades in
     }
 
-    private static Func<IReadOnlyList<WindowInfo>> Open(MainViewModel main, params TestWindow[] windows) =>
+    internal static Func<IReadOnlyList<WindowInfo>> Open(MainViewModel main, params TestWindow[] windows) =>
         () => [.. windows.Select(w => main.Studio.Windows.Describe(w.Handle)).OfType<WindowInfo>()];
 
     internal static async Task<Color> ColorAsync(MainViewModel main, string folder, int x, int y)
@@ -432,7 +432,7 @@ public static class SceneTests
         Check.That(isSo(), otherwise);
     }
 
-    private static void SavePicture(string file, Color color, int width, int height)
+    internal static void SavePicture(string file, Color color, int width, int height)
     {
         var picture = new WriteableBitmap(width, height, 96, 96, PixelFormats.Bgr32, null);
         picture.WritePixels(new Int32Rect(0, 0, width, height), Enumerable.Repeat(color.R << 16 | color.G << 8 | color.B, width * height).ToArray(), width * 4, 0);

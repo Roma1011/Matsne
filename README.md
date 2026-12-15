@@ -9,6 +9,7 @@ clean browser, your camera, a picture, a whiteboard or a break with a countdown.
 - **Sessions with a plan**: parts with their minutes, the picture that belongs to each, and notes only you see.
 - **Cards over the picture**: a timer, a message, a link with its QR code, a name picked at random.
 - **A pen for every window**, zoom, spotlight, pressed keys, and a whiteboard with pages.
+- **A layout of your own**: move and size everything with the mouse, and put a logo, a text or the chat over a scene.
 - **Live on Twitch and YouTube** with one button: paste the stream key once, and nothing else has to be set up.
 - **AI assistants** such as Claude can fill the panel for you: connect one, and say what you need.
 - **Recording** of exactly what viewers see, with chapters, snapshots, and a summary page to send afterwards.
@@ -219,6 +220,8 @@ ShowBright sends the stream itself. No other program is needed.
 - **Viewers hear** your microphone. Tick **What this computer plays** for music, videos and games too; calls and the sounds
   of notifications are then heard as well, so it is off at first. Turning Windows' volume down
   usually makes it quieter for viewers too. Both can be switched while you are live.
+- **Only the programs I choose** lists what is running: tick the game and the music, and viewers don't hear the call beside
+  them. A program that is closed stays in the list, and is heard again when it is back.
 - The title, the category, the chat and who may watch are set on the service's own page: **Open Twitch**, **Open YouTube**.
   For a first try on YouTube, set the visibility to *Private* there.
 - YouTube asks new channels to confirm a phone number, and may need up to 24 hours before the very first live stream.
@@ -274,6 +277,7 @@ Adding something never changes what viewers see. They see it when you click its 
 **Change the panel** at any time. Point at a tile and click **…**, or right-click it:
 
 - **Change…**: another window or picture, another name, another hotkey. The camera corner of the scene stays as it was.
+- **Arrange the picture…**: [move and size](#arrange-the-picture) everything in it.
 - **Move back** and **Move forward**, or drag the tile with the mouse to another place. The compact bar has the same order.
 - **Remove from the panel**. **Undo** puts it back for twenty seconds, with its hotkey and everything else. The program or
   file itself is not touched.
@@ -332,6 +336,23 @@ off over your editor. A scene that already shows the camera, large or in one hal
   the whole picture. A click on one of the four corners keeps your size; *Small*, *Medium* and *Large* replace it.
 - No new **Set up studio** is needed: the first time you switch a scene's camera on, ShowBright adds the
   corner to that scene (with the OBS engine, in OBS, after backing up OBS's settings once).
+
+### Arrange the picture
+
+Point at a tile, click **…** and choose **Arrange the picture…**. The window shows the scene as viewers see it. If the scene is
+live, they see every change at once; otherwise you arrange it in peace.
+
+- **Move** something by taking it with the mouse, and pull an edge or a corner to **change its size**. It keeps its proportions and holds
+  at the edges and the middle of the picture and of other things (not while you press **Alt**). The arrow keys move it a little,
+  with **Shift** a little more.
+- **Put over the scene:** a *Picture* (a logo or a frame; transparent parts stay transparent), a *Text* in a colour of your choice,
+  with or without a dark card, or one more *Window*, such as the chat.
+- **In every scene** keeps it over all of them, also over the whiteboard and over scenes you add later.
+- **Forward**, **Back** and **Take off** (or **Delete**) are for what you put over the scene. Its own windows are chosen with *Change…*.
+- **Undo** (Ctrl+Z) goes back step by step while the window is open. **Reset** puts the scene's windows where they were at first.
+- The camera is there while it is on in the scene; its place is the same in all scenes.
+- Everything is saved as you do it. Changing the scene's program keeps the places and what lies over it.
+- Only with the built-in engine.
 
 ### Free share: any one window
 
@@ -587,7 +608,8 @@ Change the three texts in **Settings**, *Viewers' picture*.
 ### Recording
 
 **Record** (top right, next to *Open audience view*) saves the session as an MP4 file: exactly what viewers see,
-1920×1080 at 60 pictures a second (30 without a video encoder on the graphics card), with your microphone. Click it again (or press **Ctrl+Alt+Shift+R**) to stop; the
+1920×1080 at 60 pictures a second (30 without a video encoder on the graphics card), with your microphone. **Settings**, *Recording*,
+*Picture* makes it 1440p or 4K. Click it again (or press **Ctrl+Alt+Shift+R**) to stop; the
 file is then saved in **Videos\ShowBright** as *Session 2026-12-20 18-05.mp4*, or with the name of the session. An existing file is never
 overwritten.
 
@@ -952,6 +974,7 @@ the camera corner and the pen are the same with both, and switching takes effect
 | Tools, cards, snapshots, live pictures on the tiles | yes | no |
 | Background blur | NVIDIA RTX, with NVIDIA's Video Effects runtime | the same, as an OBS filter |
 | Recording | yes, with chapters | in OBS itself |
+| Arrange the picture; a logo, a text or a window over a scene | yes | in OBS itself |
 | Twitch and YouTube | yes, **Go live** in the panel | in OBS itself |
 | Command line | `windows` and `password` only | every command |
 
@@ -971,7 +994,7 @@ How the built-in engine works:
   them ("scale to inner bounds", centred), so a window of exactly the item's size is drawn 1:1.
 - **Pen**: the ink over a window that is on air is drawn into the picture, scaled and cropped with that window.
 - **Tools**: layers of the same picture. From back to front: the scene or the whiteboard (enlarged by zoom),
-  the spotlight and the circle, the camera corner, the keys, the break screen. The keys come from Windows' Raw Input, which
+  the spotlight and the circle, the camera corner, what you put over the scene, the keys, the cards, the break screen, the alerts. The keys come from Windows' Raw Input, which
   hands over a copy; unlike a keyboard hook it cannot slow typing down.
 - The live scene is remembered: the next start shows it again.
 
@@ -982,7 +1005,9 @@ Measured on an RTX 3060 / 8 threads, 5120×1440 screen:
 | A 1920×1080 window shared in Meet | the same pixels as the stage (1:1) |
 | A slide that doesn't move | no measurable cost beyond the open windows |
 | A window animating on air | every change captured and drawn, up to some 60 a second |
-| A Full HD window that changes all the time, streamed at 60 | 57–59 new pictures a second arrive; 1.5 of the 8 threads busy, 2.2 with recording at the same time |
+| A window that changes all the time, streamed in Full HD and recorded at once | 59 new pictures a second arrive; one of the 8 threads busy |
+| The same in 1440p, with a Full HD stream beside it | 59–60 new pictures a second; 1.6 of the 8 threads busy |
+| The same in 4K, with a Full HD stream beside it | 58 new pictures a second; 1.6 of the 8 threads busy; 16 GB an hour on the disk |
 | Zoom, spotlight and circle on | no clear difference: 17–43 % of one core with them, 21–29 % without (a window animating at 30 fps) |
 | Scene switch | the new scene is drawn in the same frame, never an empty one |
 
@@ -991,4 +1016,6 @@ Limits:
 - A window must be **on a screen** to update. It may be covered by other windows, but a window that is minimized
   or moved off every monitor stops updating, as in OBS.
 - Most cameras serve one app at a time: close OBS (or Meet's own camera) while a scene shows the camera.
-- Frames pass through the CPU once (GPU → memory → GPU).
+- Frames of the windows pass through the CPU once (GPU → memory → GPU). What is sent and recorded stays on the graphics card.
+- A picture larger than the screen is drawn in parts beside each other. When everything in it moves, about one picture in a hundred can be
+  a frame apart at the seam. On a screen as large as the picture there is no seam.

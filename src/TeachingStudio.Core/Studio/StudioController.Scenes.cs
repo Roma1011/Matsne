@@ -53,6 +53,11 @@ public sealed partial class StudioController
         var items = StudioDefaults.Layout(Config, sources);
         // The corner stays the same item, with everything the user set on it.
         if (before.FirstOrDefault(i => i.CameraCorner) is { } corner && items.FindIndex(i => i.CameraCorner) is >= 0 and var at) items[at] = corner;
+        // So do the places the user gave the windows, and what lies over them.
+        var (places, windows) = (before.Where(IsMain).ToList(), items.Where(IsMain).ToList());
+        if (places.Count == windows.Count)
+            foreach (var (was, now) in places.Zip(windows).Where(p => p.First.PlacedByHand)) (now.Box, now.PlacedByHand) = (was.Box, true);
+        items.AddRange(before.Where(i => i.Extra));
         scene.Items = items;
         scene.Description = Describe(type, sources);
         var orphans = TakeOrphans(before);
@@ -88,7 +93,10 @@ public sealed partial class StudioController
 
     /// <summary>The ids of what fills the picture of a scene the user added: one source, or the left and the right one.</summary>
     public IReadOnlyList<string> PartsOf(SceneDefinition scene) =>
-        [.. scene.Items.Where(i => i.OverlayOf is null && !i.CameraCorner && i.SourceId != StudioDefaults.Background).Select(i => i.SourceId)];
+        [.. scene.Items.Where(IsMain).Select(i => i.SourceId)];
+
+    /// <summary>What the scene is there for: not its backdrop, the ink, the camera corner or what the user put over it.</summary>
+    private static bool IsMain(SceneItemDefinition item) => item.OverlayOf is null && !item.CameraCorner && !item.Extra && item.SourceId != StudioDefaults.Background;
 
     /// <summary>The window a source shows, as it was at the last look; null when it shows none.</summary>
     public WindowInfo? WindowNow(string sourceId) => LastStatuses.FirstOrDefault(s => s.SourceId == sourceId)?.Window;
@@ -267,7 +275,7 @@ public sealed partial class StudioController
     private List<SourceDefinition> TakeOrphans(IEnumerable<SceneItemDefinition> items)
     {
         var orphans = items.Select(i => i.SourceId).Distinct().Select(Config.FindSource).OfType<SourceDefinition>()
-            .Where(s => (s.OneWindow || s.Kind == SourceKind.Picture) && !Config.UsagesOf(s.Id).Any()).ToList();
+            .Where(s => (s.OneWindow || s.Kind is SourceKind.Picture or SourceKind.Text) && !Config.IsUsed(s.Id)).ToList();
         foreach (var source in orphans)
         {
             Config.Sources.Remove(source);

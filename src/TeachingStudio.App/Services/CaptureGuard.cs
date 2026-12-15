@@ -26,8 +26,10 @@ public static class CaptureGuard
         if (handle != IntPtr.Zero) WindowGeometry.ExcludeFromCapture(handle, Enabled);
     }
 
-    public static void ApplyToAll()
+    /// <summary>Hides all windows of ShowBright from now on, or shows them, also in those that are open.</summary>
+    public static void Hide(bool hide)
     {
+        Enabled = hide;
         foreach (Window window in Application.Current.Windows) Apply(window);
     }
 }

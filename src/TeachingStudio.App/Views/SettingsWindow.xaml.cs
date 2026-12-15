@@ -67,8 +67,7 @@ public partial class SettingsWindow : Window
             ShowPage(_vm.ErrorPage);
             return;
         }
-        CaptureGuard.Enabled = _main.Studio.Config.HideControlPanelFromCapture;
-        CaptureGuard.ApplyToAll();
+        CaptureGuard.Hide(_main.Studio.Config.HideControlPanelFromCapture);
         PasswordInput.Clear();
         Close();
     }

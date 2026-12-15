@@ -166,6 +166,8 @@ internal static class Pictures
                 if (only is null || only.StartsWith("live")) await DrawAlertsAsync();
                 if (only is null || only.StartsWith("live")) await DrawLive();
                 live.Close();
+                if (only is null || only.StartsWith("arrange")) await DrawArrangeAsync();
+
                 async Task DrawAlertsAsync()
                 {
                     await using var twitch = new TwitchServer { YesAfter = 1 };
@@ -192,6 +194,39 @@ internal static class Pictures
                     await Draw(live, $"live-alerts-code-{name}");
                     await signing;
                     await Draw(live, $"live-alerts-in-{name}");
+                }
+
+                async Task DrawArrangeAsync()
+                {
+                    using var program = new TestWindow("Editor", System.Windows.Media.Color.FromRgb(0x24, 0x3B, 0x53));
+                    using var chat = new TestWindow("Stream chat", System.Windows.Media.Color.FromRgb(0xF2, 0xEE, 0xE6));
+                    await SceneTests.AddWindowAsync(main, "Coding", program);
+                    var scene = controller.Config.PanelScenes().Last();
+                    await SceneTests.ShowAsync(main, "Coding");
+                    var logo = System.IO.Path.Combine(data.FullName, "ShowBright logo.png");
+                    var picture = new System.Windows.Media.Imaging.PngBitmapEncoder { Frames = { System.Windows.Media.Imaging.BitmapFrame.Create((System.Windows.Media.Imaging.BitmapSource)Application.Current.FindResource("Logo")) } };
+                    using (var file = System.IO.File.Create(logo)) picture.Save(file);
+                    var vm = new ArrangeViewModel(main, scene) { AskForPicture = () => logo, FindWindows = SceneTests.Open(main, program, chat) };
+                    var arrange = new ArrangeWindow(vm) { ShowActivated = false };
+                    arrange.Show();
+                    await Draw(arrange, $"arrange-new-{name}");
+                    vm.Selected = vm.Parts[^1];
+                    await vm.PutDownAsync(vm.Selected, new Core.Obs.Box(420, 60, 1440, 810));
+                    vm.AddPictureCommand.Execute(null);
+                    await vm.AddWindowAsync(vm.FindWindows()[1]);
+                    await vm.PutDownAsync(vm.Selected!, new Core.Obs.Box(40, 60, 340, 191));
+                    vm.AddTextCommand.Execute(null);
+                    vm.Text = "Building a game in C#";
+                    vm.OnCard = true;
+                    await Draw(arrange, $"arrange-{name}");
+                    await Draw(arrange, $"arrange-small-{name}", 860, 560);
+                    arrange.Close();
+                    var alerts = new ArrangeViewModel(main, scene, alerts: true);
+                    arrange = new ArrangeWindow(alerts) { ShowActivated = false };
+                    arrange.Show();
+                    await Task.Delay(800);
+                    await Draw(arrange, $"arrange-alerts-{name}");
+                    arrange.Close();
                 }
 
                 // While live: to a service on this computer, and one that does not take the key.
