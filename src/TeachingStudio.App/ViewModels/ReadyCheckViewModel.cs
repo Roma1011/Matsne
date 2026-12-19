@@ -105,8 +105,19 @@ public sealed class ReadyCheckViewModel : ObservableObject
         yield return Microphone();
         yield return RecordingFolder();
         if (Power() is { } power) yield return power;
+        if (Screenshots() is { } screenshots) yield return screenshots;
         yield return Hotkeys();
     }
+
+    /// <summary>Switched on for a video of ShowBright itself, and easily forgotten afterwards.</summary>
+    private ReadyItem? Screenshots() => _studio.Config.HideControlPanelFromCapture ? null
+        : new("Warning", "Whole screen", "If you share your whole screen, others also see the panel, your notes and the list of names.", "Hide them", new RelayCommand(() =>
+        {
+            _studio.Config.HideControlPanelFromCapture = true;
+            _studio.SaveConfig();
+            CaptureGuard.Hide(true);
+            _ = LookAsync();
+        }));
 
     private ReadyItem Obs() => !_studio.IsConnected
         ? new ReadyItem("Error", "OBS", "ShowBright is not connected to OBS.", "Setup guide", _main.OpenSetupGuideCommand)

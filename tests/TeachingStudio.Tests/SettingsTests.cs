@@ -184,4 +184,59 @@ public static class SettingsTests
         }
     }
 
+    [Test]
+    public static void ShowBrightCanBeFilmedWhenTheUserWantsIt() => PanelTests.InPanel(async (main, _) =>
+    {
+        await Task.Yield();
+        var before = CaptureGuard.Enabled;
+        var window = new SourceManagerWindow { DataContext = new SourceManagerViewModel(main), ShowActivated = false };
+        window.Show();
+        try
+        {
+            CaptureGuard.Hide(main.Studio.Config.HideControlPanelFromCapture);
+            Check.That(Hidden(window), "it is not hidden at first");
+            Save(show: true);
+            Check.That(!Hidden(window) && !main.Studio.Config.HideControlPanelFromCapture, "it is still hidden from screenshots");
+            // What is opened afterwards can be filmed too, and the check before a session reminds of it.
+            var ready = new ReadyCheckViewModel(main);
+            var check = new ReadyCheckWindow(ready) { ShowActivated = false };
+            check.Show();
+            Check.That(!Hidden(check), "a window opened later is hidden");
+            var reminder = ready.Look().Single(i => i.Title == "Whole screen");
+            Check.Equal("Warning", reminder.State);
+            reminder.FixCommand!.Execute(null);
+            Check.That(Hidden(window) && Hidden(check) && ready.Look().All(i => i.Title != "Whole screen"), "the reminder's button does not hide them");
+            check.Close();
+            Save(show: true);
+            Save(show: false);
+            Check.That(Hidden(window) && new StudioConfigStore(main.Studio.Store.Folder).LoadOrCreate().HideControlPanelFromCapture, "it can't be switched off again");
+        }
+        finally
+        {
+            window.Close();
+            CaptureGuard.Enabled = before;
+        }
+
+        static bool Hidden(System.Windows.Window w) => Core.Windowing.WindowGeometry.HidesFromCapture(new System.Windows.Interop.WindowInteropHelper(w).Handle);
+
+        void Save(bool show)
+        {
+            var settings = new SettingsWindow(main) { ShowActivated = false };
+            settings.Show();
+            ((SettingsViewModel)settings.DataContext).ShowInScreenshots = show;
+            var save = Buttons(settings).Single(b => b.IsDefault);
+            save.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Check.That(!settings.IsVisible, "the settings are not saved");
+        }
+
+        static IEnumerable<System.Windows.Controls.Button> Buttons(System.Windows.DependencyObject parent)
+        {
+            for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, i);
+                if (child is System.Windows.Controls.Button button) yield return button;
+                foreach (var below in Buttons(child)) yield return below;
+            }
+        }
+    });
 }

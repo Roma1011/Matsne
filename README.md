@@ -732,7 +732,7 @@ What to keep in mind:
 | Desktop, taskbar or other apps visible | Meet receives only the audience view (or OBS's output window). Windows are captured one by one, never a display; there is no desktop or display capture anywhere. |
 | Notifications and toasts | They are drawn on the desktop, not inside the captured windows or the output window. |
 | Personal browser tabs | The clean browser has a profile folder of its own, and its scene follows only that one. It never falls back to another window and ignores Meet tabs. |
-| OBS panels or the control panel | OBS and ShowBright are excluded from window pickers. The control panel also hides itself from all screen capture (Settings, *General*); the audience view is the only ShowBright window Meet can share. |
+| OBS panels or the control panel | OBS and ShowBright are excluded from window pickers. The control panel also hides itself from all screen capture, unless you switch that off to film it (Settings, *General*, *Screenshots and screen recordings*); the audience view is the only ShowBright window Meet can share. |
 | Drawing layer | Only the ink lying over a window that is on air is shown, never the rest of the screen. The built-in engine draws exactly that part into the audience view; with OBS, the layer is parked off-canvas where no window is captured. The drawing tools belong to the control panel and are never captured. |
 | Pressed keys | Off until you switch **Keys** on. Plain typing is dropped before anything sees it; only combinations and F-keys pressed in a window viewers see are shown. Nothing is stored or sent. |
 | Your plan, notes, marks and the list of names | They are only in the panel, which is hidden from every capture. A picked name is shown because you click for it. |
@@ -860,8 +860,8 @@ mcp [--data]           Lets an AI program work with ShowBright (see AI assistant
 mcp-disconnect         Takes this ShowBright out of the settings of all AI programs (Setup does this when it is removed)
 ```
 
-The panel accepts `--allow-capture` (for that run, its windows appear in screenshots, for example to
-document it) and `--data <folder>` (it keeps its settings there and leaves your own alone, for trying something out).
+The panel accepts `--allow-capture` (for that run, its windows appear in screenshots; to keep it so, use Settings, *General*,
+*Show ShowBright's own windows in them*) and `--data <folder>` (it keeps its settings there and leaves your own alone, for trying something out).
 
 ---
 

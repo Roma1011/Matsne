@@ -79,9 +79,9 @@
                             <RadioButton GroupName="Theme" Content="Light" IsChecked="{Binding IsLight}" Margin="20,0,0,0" />
                             <RadioButton GroupName="Theme" Content="Same as Windows" IsChecked="{Binding IsWindows}" Margin="20,0,0,0" />
                         </StackPanel>
-                        <TextBlock Text="Privacy" Style="{StaticResource Group}" />
-                        <CheckBox Content="Hide ShowBright's own windows from every screen capture" IsChecked="{Binding HideFromCapture}" />
-                        <TextBlock Style="{StaticResource CheckHint}" Text="Recommended. Even if you shared a whole screen by mistake, viewers would not see the panel, your notes or the list of names." />
+                        <TextBlock Text="Screenshots and screen recordings" Style="{StaticResource Group}" />
+                        <CheckBox Content="Show ShowBright's own windows in them" IsChecked="{Binding ShowInScreenshots}" />
+                        <TextBlock Style="{StaticResource CheckHint}" Text="Turn it on to film or photograph ShowBright itself. Normally it is off: even if you share your whole screen by mistake, nobody sees the panel, your notes or the list of names. Your scenes and streams never show them." />
                         <TextBlock Text="Large picture in the panel" Style="{StaticResource Group}" />
                         <CheckBox Content="Show what viewers see" IsChecked="{Binding PreviewEnabled}" />
                         <TextBlock Style="{StaticResource CheckHint}" Text="Turn it off only if this computer is too slow. Viewers notice no difference." />

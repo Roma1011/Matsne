@@ -31,7 +31,7 @@ public sealed class SettingsViewModel : ObservableObject
         Port = c.Connection.Port;
         AutoConnect = c.Connection.AutoConnect;
         PixelPerfectOnSwitch = c.PixelPerfectOnSwitch;
-        HideFromCapture = c.HideControlPanelFromCapture;
+        ShowInScreenshots = !c.HideControlPanelFromCapture;
         PreviewEnabled = c.PreviewEnabled;
         PreviewIntervalMs = c.PreviewIntervalMs;
         BrowserPath = c.DemoBrowser.BrowserPath;
@@ -203,7 +203,8 @@ public sealed class SettingsViewModel : ObservableObject
     public int Port { get; set; }
     public bool AutoConnect { get; set; }
     public bool PixelPerfectOnSwitch { get; set; }
-    public bool HideFromCapture { get; set; }
+    /// <summary>ShowBright's own windows are in screenshots and screen recordings, for showing the program itself.</summary>
+    public bool ShowInScreenshots { get; set; }
     public bool PreviewEnabled { get; set; }
     public int PreviewIntervalMs { get; set; }
     public string BrowserPath { get; set; }
@@ -301,7 +302,7 @@ public sealed class SettingsViewModel : ObservableObject
         c.Connection.Port = Port;
         c.Connection.AutoConnect = AutoConnect;
         c.PixelPerfectOnSwitch = PixelPerfectOnSwitch;
-        c.HideControlPanelFromCapture = HideFromCapture;
+        c.HideControlPanelFromCapture = !ShowInScreenshots;
         c.PreviewEnabled = PreviewEnabled;
         c.PreviewIntervalMs = Math.Clamp(PreviewIntervalMs, 250, 10000);
         c.DemoBrowser.BrowserPath = BrowserPath.Trim();
