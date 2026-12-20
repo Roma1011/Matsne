@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -375,19 +376,11 @@ public static class StreamTests
                 await recorder.StopAsync();
                 Check.Equal(null, recorder.Error);
                 Check.That(recorder.FramesWritten is > 165 and < 200, "pictures written: " + recorder.FramesWritten);
-                var (pictures, length) = Mp4Index(System.IO.File.ReadAllBytes(file));
+                var (pictures, length) = Mp4Tracks(file).Pictures;
                 Check.That(pictures == recorder.FramesWritten && length is > 2.7 and < 3.5,
                     $"{recorder.FramesWritten} pictures were written and {recorder.FramesDropped} left out, but the file has {pictures} in {length:0.00} s");
             }
-            var player = new MediaPlayer();
-            var opened = new TaskCompletionSource<string?>();
-            player.MediaOpened += (_, _) => opened.TrySetResult(null);
-            player.MediaFailed += (_, e) => opened.TrySetResult(e.ErrorException.Message);
-            player.Open(new Uri(file));
-            Check.Equal(null, await opened.Task.WaitAsync(TimeSpan.FromSeconds(10)), "Windows' player");
-            Check.Equal(1280, player.NaturalVideoWidth);
-            // Not its length: the player sometimes says 2 seconds for a file that is complete, so that is read from the file above.
-            player.Close();
+            await PlaysAsync(file, width: 1280);
         }
         finally
         {
@@ -395,6 +388,94 @@ public static class StreamTests
             System.IO.Directory.Delete(System.IO.Path.GetDirectoryName(file)!, recursive: true);
         }
     });
+
+    [Test]
+    public static void ARecordingThatBreaksOffIsSavedUpToThere() => WithWindow(async window =>
+    {
+        var folder = System.IO.Directory.CreateTempSubdirectory("ts-record").FullName;
+        try
+        {
+            using var recorder = new LectureRecorder(window, System.IO.Path.Combine(folder, "test.mp4"), 1280, 720, microphone: "a test's own") { OpenMicrophone = _ => new Beeper() };
+            // The computer is too busy for a second and a half: that long the picture before stays.
+            var busy = false;
+            recorder.BeforePicture = () =>
+            {
+                if (busy || recorder.Elapsed.TotalSeconds < 2) return;
+                busy = true;
+                Thread.Sleep(1500);
+            };
+            await recorder.StartAsync();
+            await Until(() => recorder.Elapsed.TotalSeconds > 6, 10, "six seconds of recording");
+            // What is on the disk now is what a power cut would leave.
+            var rest = Path.Combine(folder, "rest.mp4");
+            await using (var from = new FileStream(recorder.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            await using (var to = File.Create(rest)) await from.CopyToAsync(to);
+            await recorder.StopAsync();
+            Check.Equal(null, recorder.Error);
+            Check.Equal(null, recorder.AudioError);
+            Check.Equal(null, recorder.FormNote);
+
+            var (pictures, sound) = Mp4Tracks(recorder.Path);
+            Check.Equal((uint)recorder.FramesWritten, pictures.Count);
+            Check.That(Math.Abs(pictures.Seconds - recorder.Elapsed.TotalSeconds) < 0.2, $"{pictures.Seconds:0.00} s of pictures in {recorder.Elapsed.TotalSeconds:0.00} s");
+            Check.That(Math.Abs(pictures.Seconds - sound!.Value.Seconds) < 0.3, $"the sound lasts {sound.Value.Seconds:0.00} s, the pictures {pictures.Seconds:0.00} s");
+
+            Check.That(RecordingFile.Complete(rest) is { TotalSeconds: > 4.5 and < 6.5 }, "too little was saved");
+            var saved = Mp4Tracks(rest);
+            Check.That(saved.Pictures.Seconds > 4.5 && Math.Abs(saved.Pictures.Seconds - saved.Sound!.Value.Seconds) < 0.8, $"{saved}");
+            Check.Equal(null, RecordingFile.Complete(rest)); // it is an ordinary file now
+            await PlaysAsync(rest, width: 1280);
+
+            // Cut anywhere, it is never worse than up to the cut.
+            var bytes = File.ReadAllBytes(recorder.Path);
+            foreach (var length in new[] { 10, 90, 700, 5000 })
+            {
+                File.WriteAllBytes(rest, bytes[..length]);
+                Check.That(RecordingFile.Complete(rest) is null or { TotalSeconds: 0 }, $"{length} bytes became a recording");
+            }
+        }
+        finally
+        {
+            await Task.Delay(200);
+            Directory.Delete(folder, recursive: true);
+        }
+    });
+
+    /// <summary>A microphone that is heard late, pauses for a second, and gives a tone otherwise.</summary>
+    private sealed class Beeper : ISoundSource
+    {
+        private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
+        private long _given = 14_400; // it begins 0.3 seconds late
+
+        public string Name => "Beeper";
+
+        public List<float>? Read(out long time)
+        {
+            Thread.Sleep(10);
+            if (_given is > 96_000 and < 144_000) _given = 144_000; // from 2 to 3 seconds there is nothing
+            time = _given * 10_000_000 / 48_000;
+            var due = _clock.ElapsedMilliseconds * 48;
+            if (due <= _given) return null;
+            var sound = new List<float>();
+            for (; _given < due; _given++) sound.AddRange([(float)Math.Sin(_given * 0.05) / 4, (float)Math.Sin(_given * 0.05) / 4]);
+            return sound;
+        }
+
+        public void Dispose() { }
+    }
+
+    private static async Task PlaysAsync(string file, int width)
+    {
+        var player = new MediaPlayer();
+        var opened = new TaskCompletionSource<string?>();
+        player.MediaOpened += (_, _) => opened.TrySetResult(null);
+        player.MediaFailed += (_, e) => opened.TrySetResult(e.ErrorException.Message);
+        player.Open(new Uri(file));
+        Check.Equal(null, await opened.Task.WaitAsync(TimeSpan.FromSeconds(10)), "Windows' player");
+        Check.Equal(width, player.NaturalVideoWidth);
+        // Not its length: the player sometimes says 2 seconds for a file that is complete, so that is read from the file itself.
+        player.Close();
+    }
 
     [Test]
     public static void WithoutAnEncoderOnTheGraphicsCardARecordingIsLighter() => WithWindow(async window =>
@@ -408,7 +489,7 @@ public static class StreamTests
             await Until(() => recorder.Elapsed.TotalSeconds > 2, 10, "two seconds of recording");
             await recorder.StopAsync();
             Check.Equal(null, recorder.Error);
-            var (pictures, length) = Mp4Index(System.IO.File.ReadAllBytes(recorder.Path));
+            var (pictures, length) = Mp4Tracks(recorder.Path).Pictures;
             Check.That(pictures == recorder.FramesWritten && pictures is > 50 and < 80 && length is > 1.8 and < 2.6, $"{pictures} pictures in {length:0.00} s");
         }
         finally
@@ -419,17 +500,35 @@ public static class StreamTests
         }
     });
 
-    /// <summary>What the index of an MP4 file says: the pictures of its first track, and its length in seconds.</summary>
-    private static (uint Pictures, double Seconds) Mp4Index(byte[] file)
+    /// <summary>What the index of an ordinary MP4 file says of its first two tracks: how many pieces, and how long they last.</summary>
+    internal static ((uint Count, double Seconds) Pictures, (uint Count, double Seconds)? Sound) Mp4Tracks(string path)
     {
+        var file = File.ReadAllBytes(path);
         uint Number(int at) => System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(file.AsSpan(at));
-        var header = file.AsSpan().IndexOf("mvhd"u8) + 4;
-        var sizes = file.AsSpan().IndexOf("stsz"u8) + 4;
-        Check.That(header > 4 && sizes > 4, "the file has no index");
-        var length = file[header] == 0
-            ? Number(header + 16) / (double)Number(header + 12)
-            : (Number(header + 24) * 4294967296.0 + Number(header + 28)) / Number(header + 20);
-        return (Number(sizes + 8), length);
+        // Box by box: what the pictures hide must not be taken for the index.
+        var (at, index) = (0, 0..0);
+        while (at + 16 <= file.Length)
+        {
+            var size = Number(at) == 1 ? Number(at + 12) : Number(at);
+            if (file.AsSpan(at + 4, 4).SequenceEqual("moov"u8)) index = at..(at + (int)size);
+            Check.That(size >= 8 && !file.AsSpan(at + 4, 4).SequenceEqual("moof"u8), "it is not an ordinary MP4 file");
+            at += (int)size;
+        }
+        Check.Equal(file.Length, at, "the end of the last box");
+        Check.That(index.End.Value > 0 && file.AsSpan(index).IndexOf("mvex"u8) < 0, "the file has no index of its own");
+        var tracks = new List<(uint, double)>();
+        for (var from = index.Start.Value; ;)
+        {
+            var header = file.AsSpan(from..index.End.Value).IndexOf("mdhd"u8);
+            if (header < 0) break;
+            header += from + 4;
+            var sizes = file.AsSpan(header..index.End.Value).IndexOf("stsz"u8) + header + 4;
+            tracks.Add((Number(sizes + 8), file[header] == 0
+                ? Number(header + 16) / (double)Number(header + 12)
+                : (Number(header + 24) * 4294967296.0 + Number(header + 28)) / Number(header + 20)));
+            from = sizes;
+        }
+        return (tracks[0], tracks.Count > 1 ? tracks[1] : null);
     }
 
     [Test]

@@ -304,6 +304,8 @@ public sealed class RecordingSettings
     public string Microphone { get; set; } = "";
     /// <summary>The microphone's name, to say which one is meant when it is not connected.</summary>
     public string? MicrophoneName { get; set; }
+    /// <summary>The file that is being recorded. Still there at the next start: the program or the computer stopped in the middle.</summary>
+    public string? Unfinished { get; set; }
 
     /// <summary>
     /// Where recordings go when Windows does not let ShowBright write to the chosen folder: Controlled folder

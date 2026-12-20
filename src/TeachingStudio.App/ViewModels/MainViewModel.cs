@@ -326,6 +326,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         RegisterHotkeys();
         await StartEngineAsync();
         _syncTimer.Start();
+        await Recording.RescueAsync();
     }
 
     /// <summary>Starts what builds the viewers' picture: the built-in engine, or the connection to OBS.</summary>

@@ -41,7 +41,8 @@ internal static unsafe class MF
     /// <summary>The device the pictures are on, so that they need not leave the graphics card.</summary>
     public static readonly Guid WriterDevice = new("ec822da2-e1e9-4b29-a0d8-563c719f5269");
     public static readonly Guid ContainerType = new("150ff23f-4abc-478b-ac4f-e1916fba1cca");
-    public static readonly Guid ContainerMpeg4 = new("dc6cd05d-b9d0-40ef-bd35-fa622c1ab28a");
+    /// <summary>An MP4 file in pieces of a few seconds, each with its own index: what is written can be played at any time.</summary>
+    public static readonly Guid ContainerPieces = new("9ba876f1-419f-4b77-a1e0-35959d9d4004");
 
     // Encoding for a live stream: the encoder's options, and a sink that hands every encoded piece to a callback.
     public static readonly Guid DisableThrottling = new("08b845d8-2b74-4afe-9d53-be16d2d5ae4f");

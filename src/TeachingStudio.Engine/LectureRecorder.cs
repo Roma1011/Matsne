@@ -6,11 +6,12 @@ namespace TeachingStudio.Engine;
 
 /// <summary>
 /// Records one window to an MP4 file: H.264 video at a fixed size and frame rate, and the microphone as AAC.
-/// ShowBright records the audience view, so the file holds exactly what viewers saw: never the desktop,
+/// Matsne records the audience view, so the file holds exactly what viewers saw: never the desktop,
 /// other windows or notifications. The window is captured with Windows Graphics Capture, also while other windows
 /// cover it; a picture of another size is fitted in with black bars.
 /// <para>
-/// The file is complete only after <see cref="StopAsync"/>: MP4 writes its index at the end.
+/// The file is written in pieces of a second or less, so what is in it can be played even when the computer goes off in the
+/// middle. After <see cref="StopAsync"/> it is an ordinary MP4 file (<see cref="RecordingFile"/>).
 /// </para>
 /// </summary>
 public sealed unsafe class LectureRecorder : IDisposable
@@ -27,7 +28,9 @@ public sealed unsafe class LectureRecorder : IDisposable
     private volatile bool _stop;
     private IntPtr _writer;
     private uint _audioStream = uint.MaxValue;
-    private long _lastAudioEnd;
+    private IntPtr _waiting;
+    private long _waitingSince;
+    private long _soundWritten; // in samples of the sound; guarded by _writeLock
     private volatile float _level;
     private GraphicsCard? _card;
     private CardConverter? _converter;
@@ -67,6 +70,9 @@ public sealed unsafe class LectureRecorder : IDisposable
 
     /// <summary>Why recording stopped on its own, or failed to start; null while all is well.</summary>
     public string? Error { get; private set; }
+
+    /// <summary>What is not as usual with a file that was saved; null otherwise.</summary>
+    public string? FormNote { get; private set; }
 
     /// <summary>The file is being written.</summary>
     public bool IsRecording { get; private set; }
@@ -108,7 +114,7 @@ public sealed unsafe class LectureRecorder : IDisposable
 
     private void Run()
     {
-        Microphone? microphone = null;
+        ISoundSource? microphone = null;
         PictureCapture? capture = null;
         Thread? audio = null;
         FineTimer.Begin();
@@ -122,7 +128,7 @@ public sealed unsafe class LectureRecorder : IDisposable
                 {
                     try
                     {
-                        microphone = new Microphone(_microphone);
+                        microphone = OpenMicrophone(_microphone);
                         MicrophoneName = microphone.Name;
                     }
                     catch (Exception e)
@@ -146,10 +152,12 @@ public sealed unsafe class LectureRecorder : IDisposable
                     audio.Start();
                 }
                 RecordVideo(capture);
+                WriteWaiting(until: _waitingSince + 10_000_000L / FramesPerSecond);
             }
             finally
             {
                 _stop = true;
+                Com.Release(ref _waiting);
                 audio?.Join(5000);
                 capture?.Dispose();
                 if (_writer != 0)
@@ -162,6 +170,7 @@ public sealed unsafe class LectureRecorder : IDisposable
                     {
                         Com.Release(ref _writer);
                     }
+                    if (IsRecording) MakeOrdinary();
                 }
                 _converter?.Dispose();
                 _card?.Dispose();
@@ -179,6 +188,18 @@ public sealed unsafe class LectureRecorder : IDisposable
             FineTimer.End();
             IsRecording = false;
             _finished.TrySetResult();
+        }
+    }
+
+    private void MakeOrdinary()
+    {
+        try
+        {
+            RecordingFile.Complete(Path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            FormNote = $"The recording can be played, but some programs for cutting videos may not open it: {e.Message}";
         }
     }
 
@@ -221,11 +242,11 @@ public sealed unsafe class LectureRecorder : IDisposable
         try
         {
             MF.SetUInt32(attributes, MF.EnableHardwareTransforms, 1);
-            MF.SetGuid(attributes, MF.ContainerType, MF.ContainerMpeg4);
+            MF.SetGuid(attributes, MF.ContainerType, MF.ContainerPieces);
             if (_card is not null) MF.SetUnknown(attributes, MF.WriterDevice, _card.Manager);
             var hr = MF.MFCreateSinkWriterFromURL(Path, 0, attributes, out _writer);
             if (hr is unchecked((int)0x80070002) or unchecked((int)0x80070003) or unchecked((int)0x80070005))
-                throw new InvalidOperationException($"Windows did not let ShowBright create {Path} (0x{hr:X8}). " +
+                throw new InvalidOperationException($"Windows did not let Matsne create {Path} (0x{hr:X8}). " +
                     "Controlled folder access in Windows Security may protect that folder; choose another one in Settings → Recording.");
             Com.Check(hr, "Creating the recording file");
         }
@@ -289,6 +310,28 @@ public sealed unsafe class LectureRecorder : IDisposable
 
     // ------------------------------------------------------------------ video
 
+    /// <summary>
+    /// Writes the picture before, now that it is known how long it stays: longer when the computer was busy. The file keeps
+    /// only that, not when a picture came, so with a wrong length the picture would run ahead of the sound.
+    /// </summary>
+    private void WriteWaiting(long until)
+    {
+        if (_waiting == 0) return;
+        try
+        {
+            MF.SetTime(_waiting, _waitingSince, until - _waitingSince);
+            Write(0, _waiting);
+            FramesWritten++;
+        }
+        finally
+        {
+            Com.Release(ref _waiting);
+        }
+    }
+
+    /// <summary>Runs before each picture; a test makes the computer busy with it.</summary>
+    internal Action? BeforePicture { get; set; }
+
     private void RecordVideo(PictureCapture capture)
     {
         var period = 10_000_000L / FramesPerSecond;
@@ -299,12 +342,12 @@ public sealed unsafe class LectureRecorder : IDisposable
         var pace = new Pace(FramesPerSecond);
         var late = Math.Max(2, FramesPerSecond / 15);
         long index = 0, second = 0;
-        var gotPicture = false;
         while (!_stop)
         {
             var due = index * period;
             while (!_stop && _clock.Elapsed.Ticks < due) Thread.Sleep(1);
             if (_stop) break;
+            BeforePicture?.Invoke();
             // Behind by more than 1/15 second (a busy computer): skip to now. The picture before stays meanwhile.
             var now = _clock.Elapsed.Ticks / period;
             if (now > index + late)
@@ -324,7 +367,6 @@ public sealed unsafe class LectureRecorder : IDisposable
             capture.IsHalved = pace.IsHalved;
             if (pace.IsNew(index) && (onCard ? capture.TryTake() : capture.TryRead((pixels, w, h) => PictureFit.Fit(pixels, w, h, frame, Width, Height))))
             {
-                gotPicture = true;
                 if (!onCard) Nv12.FromRgb(frame, Width, Height, converted);
             }
 
@@ -337,40 +379,31 @@ public sealed unsafe class LectureRecorder : IDisposable
             }
             else
             {
-                try
-                {
-                    Write(0, sample);
-                }
-                finally
-                {
-                    Marshal.Release(sample);
-                }
-                FramesWritten++;
+                WriteWaiting(until: index * period);
+                (_waiting, _waitingSince) = (sample, index * period);
             }
             index++;
             if (index / FramesPerSecond == second) continue;
             second = index / FramesPerSecond;
             pace.EndSecond();
-            // The sound may pause (an unplugged microphone): tell the file so it does not wait for it.
-            if (_audioStream != uint.MaxValue && gotPicture)
-            {
-                var silentSince = Interlocked.Read(ref _lastAudioEnd);
-                if (index * period - silentSince > 20_000_000)
-                    lock (_writeLock)
-                        if (_writer != 0) ((delegate* unmanaged[Stdcall]<IntPtr, uint, long, int>)Com.Vtbl(_writer)[7])(_writer, _audioStream, index * period);
-            }
+            // The sound may pause (an unplugged microphone): silence stands in for it, so that the file does not wait.
+            if (_audioStream != uint.MaxValue && second > 2) WriteSilence(until: (second - 2) * SampleRate);
         }
     }
 
     // ------------------------------------------------------------------ sound
 
-    private void RecordAudio(Microphone microphone)
+    /// <summary>A test gives a microphone of its own, so that it never listens to a real one.</summary>
+    internal Func<string, ISoundSource> OpenMicrophone { get; set; } = name => new Microphone(name);
+
+    private void RecordAudio(ISoundSource microphone)
     {
         try
         {
             WinRT.InitializeThread();
             long firstTime = -1, offset = 0;
             var pcm = Array.Empty<byte>();
+            const int near = SampleRate / 100, far = SampleRate / 20;
             while (!_stop)
             {
                 var output = microphone.Read(out var time);
@@ -398,24 +431,49 @@ public sealed unsafe class LectureRecorder : IDisposable
                 }
                 _level = peak;
 
-                var start = Math.Max(time - firstTime + offset, Interlocked.Read(ref _lastAudioEnd));
-                var duration = frames * 10_000_000L / SampleRate;
-                var written = MF.CreateSample(pcm.AsSpan(0, output.Count * 2), start, duration);
-                try
+                lock (_writeLock)
                 {
-                    Write(_audioStream, written);
+                    // The sound has no gaps: before the first of it, and where some is missing, there is silence.
+                    var start = (time - firstTime + offset) * SampleRate / 10_000_000;
+                    if (start - _soundWritten > far) WriteSilence(until: start);
+                    // The clock of a microphone is never quite the computer's. One sample more or less at a time is not heard.
+                    if (_soundWritten - start > near && frames > 1) frames--;
+                    WriteSound(pcm.AsSpan(0, frames * Channels * 2));
+                    if (start + frames - _soundWritten > near) WriteSound(pcm.AsSpan((frames - 1) * Channels * 2, Channels * 2));
                 }
-                finally
-                {
-                    Marshal.Release(written);
-                }
-                Interlocked.Exchange(ref _lastAudioEnd, start + duration);
             }
         }
         catch (Exception e)
         {
             AudioError = Microphone.Explain(e) + " The video goes on without sound.";
             _level = 0;
+        }
+    }
+
+    private void WriteSilence(long until)
+    {
+        lock (_writeLock)
+            while (_soundWritten < until)
+                WriteSound(new byte[Math.Min(until - _soundWritten, SampleRate / 10) * Channels * 2]);
+    }
+
+    /// <summary>Writes sound right after what there is.</summary>
+    private void WriteSound(ReadOnlySpan<byte> pcm)
+    {
+        lock (_writeLock)
+        {
+            var frames = pcm.Length / (Channels * 2);
+            var from = _soundWritten * 10_000_000 / SampleRate;
+            _soundWritten += frames;
+            var sample = MF.CreateSample(pcm, from, _soundWritten * 10_000_000 / SampleRate - from);
+            try
+            {
+                Write(_audioStream, sample);
+            }
+            finally
+            {
+                Marshal.Release(sample);
+            }
         }
     }
 

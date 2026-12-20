@@ -3,11 +3,23 @@ using TeachingStudio.Engine.Interop;
 
 namespace TeachingStudio.Engine;
 
+/// <summary>Something that is heard: a microphone, or what a test gives.</summary>
+internal interface ISoundSource : IDisposable
+{
+    string Name { get; }
+
+    /// <summary>
+    /// Waits for the next piece of sound: interleaved stereo, -1 to 1, valid until the next call. Null when nothing came
+    /// yet. <paramref name="time"/> is its own clock (100 ns units).
+    /// </summary>
+    List<float>? Read(out long time);
+}
+
 /// <summary>A microphone Windows knows.</summary>
 public sealed record MicrophoneInfo(string Name, string Id, bool IsDefault);
 
 /// <summary>Reads one microphone as stereo at 48 kHz, whatever format it has.</summary>
-public sealed unsafe class Microphone : IDisposable
+public sealed unsafe class Microphone : ISoundSource
 {
     public const int Rate = 48000, Channels = 2;
 
@@ -25,10 +37,7 @@ public sealed unsafe class Microphone : IDisposable
 
     public string Name { get; }
 
-    /// <summary>
-    /// Waits for the next piece of sound: interleaved stereo, -1 to 1, valid until the next call. Null when nothing
-    /// came yet. <paramref name="time"/> is the microphone's own clock (100 ns units).
-    /// </summary>
+    /// <inheritdoc/>
     public List<float>? Read(out long time)
     {
         var readSample = (delegate* unmanaged[Stdcall]<IntPtr, uint, uint, uint*, uint*, long*, IntPtr*, int>)Com.Vtbl(_reader)[9];

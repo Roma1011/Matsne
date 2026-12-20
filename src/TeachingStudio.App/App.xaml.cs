@@ -57,6 +57,7 @@ public partial class App : Application
             ShowWhenAsked(window);
             // The very first start opens the setup guide; afterwards it is in the menu.
             if (!controller.Config.SetupCompleted) _main.OpenSetupGuideCommand.Execute(null);
+            SessionEnding += (_, _) => _main.Recording.FinishNow();
             await _main.StartAsync();
             var commands = new AssistantCommands(_main);
             _assistants = new AssistantListener(AssistantPipe.NameFor(ownData: data is not null), call => Dispatcher.InvokeAsync(() => commands.RunAsync(call)).Task.Unwrap(),

@@ -128,6 +128,35 @@ public static class PanelTests
     }
 
     [Test]
+    public static void ARecordingThatBrokeOffIsFinishedAtTheNextStart() => InPanel(async (main, folder) =>
+    {
+        var settings = main.Studio.Config.Recording;
+        settings.RecordMicrophone = false;
+        await main.Recording.StartAsync();
+        var path = settings.Unfinished!;
+        Check.That(File.Exists(path), "it is not remembered which file is being written");
+        Check.Equal(path, new StudioConfigStore(folder).LoadOrCreate().Recording.Unfinished);
+        await Task.Delay(3000);
+        var rest = Path.Combine(folder, "rest.mp4");
+        await using (var from = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        await using (var to = File.Create(rest)) await from.CopyToAsync(to);
+
+        // Windows shuts down: the file is closed before the program has to go.
+        main.Recording.FinishNow();
+        Check.That(!main.Recording.IsRecording && settings.Unfinished is null, "it still records");
+        Check.That(StreamTests.Mp4Tracks(path).Pictures.Seconds is > 2.5 and < 4.5, "the recording is not complete");
+
+        // The computer went off: at the next start the rest is finished, once.
+        settings.Unfinished = rest;
+        await main.Recording.RescueAsync();
+        Check.That(main.LastLog!.Message.StartsWith("Matsne or the computer stopped while recording. What was recorded until then is saved: " + rest + " (00:00:0", StringComparison.Ordinal), main.LastLog.Message);
+        Check.That(StreamTests.Mp4Tracks(rest).Pictures.Seconds > 1.5 && settings.Unfinished is null, "the rest is not a complete file");
+        settings.Unfinished = Path.Combine(folder, "deleted.mp4");
+        var last = main.LastLog;
+        await main.Recording.RescueAsync();
+        Check.That(main.LastLog == last && settings.Unfinished is null, "a file that is gone is still looked for");
+    });
+    [Test]
     public static void TheCameraGrowsAndShrinksByItsEdges() => InPanel(async (main, folder) =>
     {
         var config = main.Studio.Config;

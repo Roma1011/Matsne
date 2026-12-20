@@ -104,6 +104,7 @@ public sealed class RecordingViewModel : ObservableObject
                 throw new InvalidOperationException("Recording could not start: " + (recorder.Error ?? "unknown reason."));
             }
             _recorder = recorder;
+            KeepUnfinished(path);
             _startedAt = DateTime.Now - recorder.Elapsed;
             _toldAudio = false;
             _main.Log($"Recording to {Path.GetFileName(path)}, " + (recorder.MicrophoneName is { } mic ? $"with sound from {mic}." : "without sound."),
@@ -137,6 +138,43 @@ public sealed class RecordingViewModel : ObservableObject
         }
     }
 
+    /// <summary>Windows shuts down or the user signs out: there is no time to wait politely, but enough to close the file.</summary>
+    public void FinishNow()
+    {
+        if (_recorder is not { } recorder) return;
+        if (recorder.StopAsync().Wait(TimeSpan.FromSeconds(4))) Finish(recorder);
+    }
+
+    /// <summary>Remembers which file is being written, for <see cref="RescueAsync"/>.</summary>
+    private void KeepUnfinished(string? path)
+    {
+        _studio.Config.Recording.Unfinished = path;
+        try { _studio.SaveConfig(); } catch (IOException) { /* then it stays as it is: it can be played anyway */ }
+    }
+
+    /// <summary>The last recording broke off because the program or the computer stopped: it is finished now, up to there.</summary>
+    public async Task RescueAsync()
+    {
+        if (_studio.Config.Recording.Unfinished is not { } path) return;
+        KeepUnfinished(null);
+        if (!File.Exists(path)) return;
+        try
+        {
+            if (await Task.Run(() => RecordingFile.Complete(path)) is not { } length) return;
+            if (length == TimeSpan.Zero)
+            {
+                _main.Log($"Matsne or the computer stopped right after a recording began. Nothing of it was saved in {Path.GetFileName(path)}.", LogLevel.Warning);
+                return;
+            }
+            _lastFile = path;
+            _main.Log($"Matsne or the computer stopped while recording. What was recorded until then is saved: {path} ({length:hh\\:mm\\:ss}).", LogLevel.Warning);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            _main.Log($"Matsne or the computer stopped while recording to {path}. The file could not be finished: {e.Message}", LogLevel.Warning);
+        }
+    }
+
     private void Tick()
     {
         if (_recorder is { } recorder && recorder.Finished.IsCompleted)
@@ -156,6 +194,7 @@ public sealed class RecordingViewModel : ObservableObject
         _recorder = null;
         PictureHeight = 0;
         recorder.Dispose();
+        KeepUnfinished(null);
         var size = File.Exists(recorder.Path) ? new FileInfo(recorder.Path).Length : 0;
         if (recorder.Error is { } error) _main.Log(error, LogLevel.Warning);
         if (size > 0)
@@ -164,6 +203,7 @@ public sealed class RecordingViewModel : ObservableObject
             _main.Log($"Recording saved: {recorder.Path} ({recorder.Elapsed:hh\\:mm\\:ss}, {Math.Max(1, size / 1048576.0):0} MB)." +
                       (recorder.FramesDropped > recorder.FramesWritten / 50 ? $" {recorder.FramesDropped} frames were skipped because the computer was busy." : ""),
                 LogLevel.Success);
+            if (recorder.FormNote is { } note) _main.Log(note, LogLevel.Warning);
             SaveChapters(recorder.Path, recorder.Elapsed);
         }
         else if (recorder.Error is null)
