@@ -47,7 +47,15 @@ public sealed class SourceManagerViewModel : ObservableObject
 
         Reload();
         RefreshWindows();
+        _studio.LayoutChanged += OnLayoutChanged;
     }
+
+    /// <summary>The window was closed.</summary>
+    public void Close() => _studio.LayoutChanged -= OnLayoutChanged;
+
+    /// <summary>Asks before something is removed; tests answer it themselves.</summary>
+    internal Func<string, bool> AskToRemove { get; set; } = question =>
+        MessageBox.Show(question, "Remove source", MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.OK;
 
     public ObservableCollection<SourceEditorViewModel> Sources { get; } = [];
     public ObservableCollection<WindowCandidateViewModel> Windows { get; } = [];
@@ -102,13 +110,24 @@ public sealed class SourceManagerViewModel : ObservableObject
 
     // ------------------------------------------------------------------ loading
 
+    /// <summary>Ready-made ones that no scene shows are only there to be used later.</summary>
+    private List<SourceDefinition> Shown()
+    {
+        var used = _studio.Config.UsedSources().ToHashSet();
+        return [.. _studio.Config.Sources.Where(s => used.Contains(s) || !StudioDefaults.IsReadyMade(s.Id))];
+    }
+
+    /// <summary>A scene came or went while this window is open, by an AI assistant for example: so did what it shows.</summary>
+    private void OnLayoutChanged()
+    {
+        if (!Sources.Select(s => s.Id).SequenceEqual(Shown().Select(s => s.Id))) Reload();
+    }
+
     private void Reload(string? selectId = null)
     {
         selectId ??= Selected?.Id;
         Sources.Clear();
-        // Ready-made ones that no scene shows are only there to be used later.
-        var used = _studio.Config.UsedSources().ToHashSet();
-        foreach (var source in _studio.Config.Sources.Where(s => used.Contains(s) || !StudioDefaults.IsReadyMade(s.Id)))
+        foreach (var source in Shown())
             Sources.Add(new SourceEditorViewModel(source, _studio.Config, SetEnabledAsync, SetMirrorAsync, SetCameraAsync, SetBlurAsync));
         Selected = Sources.FirstOrDefault(s => s.Id == selectId) ?? Sources.FirstOrDefault(s => s.CanChooseWindow) ?? Sources.FirstOrDefault();
         _ = LoadCameraDevicesAsync();
@@ -193,7 +212,7 @@ public sealed class SourceManagerViewModel : ObservableObject
         {
             if (!_studio.IsReady)
             {
-                editor.LoadCameraDevices([], "Connect to OBS (with ShowBright's scene collection) to choose a camera.");
+                editor.LoadCameraDevices([], "Connect to OBS (with Matsne's scene collection) to choose a camera.");
                 continue;
             }
             try
@@ -304,17 +323,18 @@ public sealed class SourceManagerViewModel : ObservableObject
 
     private async Task RemoveAsync()
     {
-        if (Selected is null) return;
-        var builtIn = StudioDefaults.IsReadyMade(Selected.Id);
+        if (Selected is not { } source) return;
+        var builtIn = StudioDefaults.IsReadyMade(source.Id);
         var fromObs = _studio.UsesObs ? " from OBS" : "";
         var question = builtIn
-            ? $"Remove “{Selected.Name}”{fromObs}?\n\nIt is a built-in source, so its place in the scenes is kept and it forgets its window. " +
+            ? $"Remove “{source.Name}”{fromObs}?\n\nIt is a built-in source, so its place in the scenes is kept and it forgets its window. " +
               (_studio.UsesObs ? "Choose a window again or run Set up studio to recreate it." : "Choose a window again to bring it back.")
-            : $"Remove “{Selected.Name}” from every scene{(_studio.UsesObs ? " and from OBS" : "")}?\n\nThe application window itself is not affected.";
-        if (MessageBox.Show(question, "Remove source", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
-        var name = Selected.Name;
-        await _studio.RemoveSourceAsync(Selected.Id);
-        Done($"Removed {name}.");
+            : $"Remove “{source.Name}” from every scene{(_studio.UsesObs ? " and from OBS" : "")}?\n\nThe application window itself is not affected.";
+        if (!AskToRemove(question)) return;
+        // Hotkeys and AI assistants go on while the question is open: it may be gone, or another one be selected.
+        if (_studio.Config.FindSource(source.Id) is null) return;
+        await _studio.RemoveSourceAsync(source.Id);
+        Done($"Removed {source.Name}.");
     }
 }
 

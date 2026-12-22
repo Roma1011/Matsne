@@ -139,6 +139,15 @@ public sealed class AddSceneViewModel : ObservableObject
             _picture = PictureFiles.Of(_studio.Config.FindSource(_before.FirstOrDefault() ?? "")?.PictureFile);
         Enter(edit.Type ?? SceneType.Slides);
         Problem = main.WhyAsked;
+        _studio.LayoutChanged += OnLayoutChanged;
+    }
+
+    /// <summary>The scene that is changed was taken off the panel meanwhile, by an AI assistant for example.</summary>
+    public event Action? Gone;
+
+    private void OnLayoutChanged()
+    {
+        if (_studio.Config.FindScene(Edited!.Key) is null) Gone?.Invoke();
     }
 
     /// <summary>The scene is on the panel; the window can close.</summary>
@@ -149,6 +158,7 @@ public sealed class AddSceneViewModel : ObservableObject
     {
         _timer.Stop();
         _closed.Cancel();
+        _studio.LayoutChanged -= OnLayoutChanged;
     }
 
     // ------------------------------------------------------------------ first page: what kind
@@ -209,7 +219,7 @@ public sealed class AddSceneViewModel : ObservableObject
     /// <summary>The window's size in the picture, its edges and so on are changed in Sources.</summary>
     public bool IsFromBefore => Edited is { Type: null };
 
-    public string WindowTitle => IsEditing ? $"ShowBright: {Edited!.DisplayName}" : "ShowBright: Add a scene";
+    public string WindowTitle => IsEditing ? $"Matsne: {Edited!.DisplayName}" : "Matsne: Add a scene";
     public string Heading => IsChoosingKind ? "What do you want to show?"
         : IsFixed ? Edited!.DisplayName
         : IsSplit ? "Which two do you want to show?"
@@ -218,7 +228,7 @@ public sealed class AddSceneViewModel : ObservableObject
     public string Explanation => IsChoosingKind ? "It gets a place on the panel. Viewers see it only when you click it there."
         : IsFixed ? "Change its name or its hotkey."
         : IsSplit ? "Choose one for each half. Viewers see these two and nothing else."
-        : IsPicture ? "ShowBright keeps a copy, so you can move or delete the file."
+        : IsPicture ? "Matsne keeps a copy, so you can move or delete the file."
         : "Viewers see only this window: not your desktop, your other windows or notifications.";
 
     public ObservableCollection<PartChoice> Choices { get; } = [];
@@ -290,7 +300,7 @@ public sealed class AddSceneViewModel : ObservableObject
                 return !IsSplit ? "Choose a window, or give a path." : ActiveHalf == 0 ? "Click what the left half should show." : "Click what the right half should show.";
             if (IsSplit && ReferenceEquals(chosen[0], chosen[1])) return "Choose two different ones.";
             if (chosen.OfType<PartChoice>().Any(c => c.Program is { } p && ShareCandidateViewModel.IsBrowser(p.ExeName) && p.Arguments?.Contains("--app", StringComparison.Ordinal) != true)) return ShareCandidateViewModel.BrowserHint;
-            if (!IsSplit && chosen[0]!.Program is not null) return "If it is closed, ShowBright opens it first.";
+            if (!IsSplit && chosen[0]!.Program is not null) return "If it is closed, Matsne opens it first.";
             var hints = chosen.OfType<PartChoice>().Where(c => c.Window is not null).Select(c => c.Window!.Hint).ToList();
             return hints.FirstOrDefault(h => !h.StartsWith("Viewers see this window alone", StringComparison.Ordinal)) ??
                    (IsSplit ? "" : hints.FirstOrDefault() ?? "");
@@ -515,7 +525,7 @@ public sealed class AddSceneViewModel : ObservableObject
 
     private void BrowseProgram()
     {
-        if (AskForProgram() is not { } file) return;
+        if (AskForProgram() is not { } file || _closed.IsCancellationRequested) return;
         // A shortcut is shown as such: that is what the user chose.
         _programPath = "";
         ProgramPath = file;
@@ -532,7 +542,7 @@ public sealed class AddSceneViewModel : ObservableObject
     private void ChoosePicture()
     {
         Problem = null;
-        if (AskForPicture() is not { } file) return;
+        if (AskForPicture() is not { } file || _closed.IsCancellationRequested) return;
         try
         {
             var picture = PictureFiles.Open(file);

@@ -20,6 +20,7 @@ public partial class AddSceneWindow : Window
         DataContext = _vm = vm;
         if (vm.IsFixed) (Height, MinHeight) = (250, 230);
         vm.Done += Close;
+        vm.Gone += Close;
         vm.ProgramTaken += () => PartsScroller.ScrollToTop();
         Closed += (_, _) =>
         {
