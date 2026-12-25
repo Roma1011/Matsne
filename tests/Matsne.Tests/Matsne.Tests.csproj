@@ -18,5 +18,8 @@
   <ItemGroup>
     <Compile Include="..\..\src\Matsne.Setup\SetupEngine.cs" Link="Setup\SetupEngine.cs" />
     <Compile Include="..\..\src\Matsne.Setup\ShellLink.cs" Link="Setup\ShellLink.cs" />
+    <Compile Include="..\..\src\Matsne.Cli\Commands.cs" Link="Cli\Commands.cs" />
+    <Compile Include="..\..\src\Matsne.Cli\Help.cs" Link="Cli\Help.cs" />
+    <Using Include="System.IO" />
   </ItemGroup>
 </Project>
