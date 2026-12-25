@@ -2,10 +2,11 @@
 
 ![The logo of Matsne: a swallow that beats its wings, with small swallows flying past](docs/images/matsne.gif)
 
-A control panel for presenting, teaching and streaming live, in Google Meet or any other call that can share a window. Viewers see one
-1920×1080 picture, the **audience view**, and nothing else: never your desktop, notifications, other browser tabs or
-private windows. You choose what is in it with one click or a hotkey: any program, slides, two windows side by side, a
-clean browser, your camera, a picture, a whiteboard or a break with a countdown.
+A control panel for presenting, teaching and streaming live: on **Twitch** and **YouTube**, and in **Google Meet**, **Zoom**,
+**Microsoft Teams**, **Discord** or any other call that can share a window. Viewers see one 1920×1080 picture, the
+**audience view**, and nothing else: never your desktop, notifications, other browser tabs or private windows. You choose
+what is in it with one click or a hotkey: any program, slides, two windows side by side, a clean browser, your camera, a
+picture, a whiteboard or a break with a countdown.
 
 ![The panel of Matsne, switching from slides to a racing game, to two windows side by side, to an editor with the pen, and to a starting picture](docs/images/panel.gif)
 
@@ -40,6 +41,8 @@ Matsne is free software under the [GNU GPL](#license).
 Until version 2.11 the program was called ShowBright, and until version 2.0 Teaching Studio.
 
 ![How it works: Matsne captures each window by itself (PowerPoint, an editor, any program, a browser) and the camera, adds the pen, cards, whiteboard and camera corner, and gives Google Meet one window of exactly 1920×1080](docs/images/how-it-works.webp)
+
+Zoom, Teams, Discord and other calls share the same window. To Twitch and YouTube, Matsne sends the picture itself.
 
 With the OBS engine, OBS builds the same scenes, Matsne switches them over obs-websocket 5
 (authenticated, 127.0.0.1), and Meet shares OBS's *Windowed Projector* instead of the audience view.
