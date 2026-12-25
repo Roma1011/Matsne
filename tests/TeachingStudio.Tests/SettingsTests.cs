@@ -38,7 +38,7 @@ public static class SettingsTests
     }
 
     [Test]
-    public static void ThePenOfTeachingStudioIsThePenOfShowBright()
+    public static void ThePenOfTeachingStudioIsThePenOfMatsne()
     {
         var store = new StudioConfigStore(Folder());
         var old = StudioDefaults.CreateReady();
@@ -59,7 +59,7 @@ public static class SettingsTests
     }
 
     [Test]
-    public static void ShowBrightTakesOverTheSettingsOfTeachingStudioOnce()
+    public static void MatsneTakesOverTheSettingsOfTeachingStudioOnce()
     {
         var appData = Folder();
         var old = Path.Combine(appData, "TeachingStudio");
@@ -69,7 +69,7 @@ public static class SettingsTests
         File.WriteAllText(Path.Combine(old, "logs", "log.txt"), "log");
 
         var folder = StudioConfigStore.DefaultFolder(appData);
-        Check.Equal(Path.Combine(appData, "ShowBright"), folder);
+        Check.Equal(Path.Combine(appData, "Matsne"), folder);
         Check.Equal("old", File.ReadAllText(Path.Combine(folder, "studio.json")));
         Check.That(File.Exists(Path.Combine(folder, "obs-websocket.secret")), "the saved password was left behind");
         Check.That(!Directory.Exists(Path.Combine(folder, "logs")), "old logs were copied");
@@ -78,18 +78,59 @@ public static class SettingsTests
         File.WriteAllText(Path.Combine(folder, "studio.json"), "new");
         StudioConfigStore.DefaultFolder(appData);
         Check.Equal("new", File.ReadAllText(Path.Combine(folder, "studio.json")));
-        Check.Equal(Path.Combine(appData, "none", "ShowBright"), StudioConfigStore.DefaultFolder(Path.Combine(appData, "none")));
+        Check.Equal(Path.Combine(appData, "none", "Matsne"), StudioConfigStore.DefaultFolder(Path.Combine(appData, "none")));
+    }
+
+    [Test]
+    public static void MatsneTakesOverTheSettingsOfShowBright()
+    {
+        // Someone who had both: what counts is the later one.
+        var appData = Folder();
+        foreach (var name in new[] { "TeachingStudio", "ShowBright" })
+        {
+            var folder = Path.Combine(appData, name);
+            Directory.CreateDirectory(Path.Combine(folder, "pictures"));
+            File.WriteAllText(Path.Combine(folder, "studio.json"), name);
+            File.WriteAllText(Path.Combine(folder, "stream-twitch.secret"), name);
+            File.WriteAllText(Path.Combine(folder, "pictures", "logo.png"), name);
+        }
+        var now = StudioConfigStore.DefaultFolder(appData);
+        Check.Equal(Path.Combine(appData, "Matsne"), now);
+        foreach (var file in new[] { "studio.json", "stream-twitch.secret", Path.Combine("pictures", "logo.png") }) Check.Equal("ShowBright", File.ReadAllText(Path.Combine(now, file)));
+        Check.That(File.Exists(Path.Combine(appData, "ShowBright", "studio.json")), "the old settings are gone");
+    }
+
+    [Test]
+    public static void ThePenOfShowBrightIsThePenOfMatsne()
+    {
+        var store = new StudioConfigStore(Folder());
+        var old = StudioDefaults.CreateReady();
+        old.Version = 16;
+        old.ProfileName = "ShowBright";
+        old.FindSource(StudioDefaults.Annotations)!.Match = new WindowMatchRule
+        {
+            Executables = ["ShowBright.exe"], Patterns = [new WindowPattern { TitlePattern = "^ShowBright\\ Ink$" }],
+        };
+        var scenes = old.Scenes.Count;
+        File.WriteAllText(store.ConfigPath, JsonSerializer.Serialize(old));
+        var now = store.LoadOrCreate();
+        var pen = now.FindSource(StudioDefaults.Annotations)!;
+        Check.That(StudioDefaults.IsBuiltInInk(pen) && !JsonSerializer.Serialize(pen).Contains("ShowBright", StringComparison.Ordinal), "the pen still has the old name");
+        Check.Equal(scenes, now.Scenes.Count);
+        Check.Equal("ShowBright", now.ProfileName, "the profile already made in OBS");
     }
 
     [Test]
     public static void RecordingsStayInOneFolder()
     {
         var videos = Folder();
-        Check.Equal(Path.Combine(videos, "ShowBright"), RecordingSettings.FolderNamed(videos, "ShowBright", "Teaching Studio"));
+        Check.Equal(Path.Combine(videos, "Matsne"), RecordingSettings.FolderNamed(videos, "Matsne", "Teaching Studio"));
         Directory.CreateDirectory(Path.Combine(videos, "Teaching Studio"));
-        Check.Equal(Path.Combine(videos, "Teaching Studio"), RecordingSettings.FolderNamed(videos, "ShowBright", "Teaching Studio"));
+        Check.Equal(Path.Combine(videos, "Teaching Studio"), RecordingSettings.FolderNamed(videos, "Matsne", "Teaching Studio"));
         Directory.CreateDirectory(Path.Combine(videos, "ShowBright"));
-        Check.Equal(Path.Combine(videos, "ShowBright"), RecordingSettings.FolderNamed(videos, "ShowBright", "Teaching Studio"));
+        Check.Equal(Path.Combine(videos, "ShowBright"), RecordingSettings.FolderNamed(videos, "Matsne", "ShowBright", "Teaching Studio"), "the later of two old folders");
+        Directory.CreateDirectory(Path.Combine(videos, "Matsne"));
+        Check.Equal(Path.Combine(videos, "Matsne"), RecordingSettings.FolderNamed(videos, "Matsne", "Teaching Studio"));
     }
 
     [Test]
@@ -173,7 +214,7 @@ public static class SettingsTests
         log.Write("Info", "line one\nline two");
         Check.That(File.ReadAllText(log.FileOf(DateTime.Now)).Contains("line one | line two"), "the log is missing");
         var zip = Path.Combine(store.Folder, "report.zip");
-        log.SaveReport(zip, store, "ShowBright 2");
+        log.SaveReport(zip, store, "Matsne 2");
         using var archive = System.IO.Compression.ZipFile.OpenRead(zip);
         Check.Sequence(["about.txt", $"logs/{DateTime.Now:yyyy-MM-dd}.log", "studio.json"], archive.Entries.Select(e => e.FullName).Order());
         foreach (var entry in archive.Entries)
@@ -185,7 +226,22 @@ public static class SettingsTests
     }
 
     [Test]
-    public static void ShowBrightCanBeFilmedWhenTheUserWantsIt() => PanelTests.InPanel(async (main, _) =>
+    public static void AnErrorThatComesAgainAndAgainDoesNotFillTheDisk()
+    {
+        var log = new StudioLog(Folder());
+        var start = DateTime.Today.AddHours(12);
+        string[] Lines() => File.ReadAllLines(log.FileOf(start));
+        for (var i = 0; i < 3000; i++) log.Write("Error", i % 2 == 0 ? "One" : "Two", start.AddMilliseconds(i * 16));
+        Check.Equal(2, Lines().Length);
+        log.Write("Error", "One", start.AddSeconds(61));
+        Check.That(Lines()[^1].EndsWith("One (the same 1499 more times since 12:00:00)"), Lines()[^1]);
+        // What the user does is always written, however often.
+        for (var i = 0; i < 5; i++) log.Write("Success", "Live: Game.", start.AddSeconds(62));
+        Check.Equal(8, Lines().Length);
+    }
+
+    [Test]
+    public static void MatsneCanBeFilmedWhenTheUserWantsIt() => PanelTests.InPanel(async (main, _) =>
     {
         await Task.Yield();
         var before = CaptureGuard.Enabled;

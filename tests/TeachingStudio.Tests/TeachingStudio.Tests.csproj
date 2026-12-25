@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Tests without a test framework: ShowBright uses no NuGet packages, so nothing has to be downloaded to build
+    Tests without a test framework: Matsne uses no NuGet packages, so nothing has to be downloaded to build
     or check it. Run: dotnet run (project tests/TeachingStudio.Tests), optionally with a part of a test name
   -->
   <PropertyGroup>

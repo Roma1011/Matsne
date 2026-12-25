@@ -46,7 +46,7 @@ public sealed class AlertsViewModel : ObservableObject
     internal void Use(TwitchAddresses addresses, string? clientId = null)
     {
         _account?.Dispose();
-        var id = clientId ?? _studio.Config.Alerts.TwitchClientId ?? TwitchAccount.ShowBright;
+        var id = clientId ?? _studio.Config.Alerts.TwitchClientId ?? TwitchAccount.Matsne;
         _account = id.Length == 0 ? null : new TwitchAccount(id, addresses, _studio.Secrets.LoadTwitch, _studio.Secrets.SaveTwitch);
         Refresh();
     }
@@ -70,7 +70,7 @@ public sealed class AlertsViewModel : ObservableObject
     public bool IsAsking => _asking is not null;
     /// <summary>Nothing is connected and nothing is being connected.</summary>
     public bool AsksToConnect => !IsConnected && !IsAsking && !IsConnecting;
-    /// <summary>This ShowBright can also ask Twitch itself.</summary>
+    /// <summary>This Matsne can also ask Twitch itself.</summary>
     public bool AsksToSignIn => AsksToConnect && _account is not null;
     public bool CanCancel => !IsConnected && (IsAsking || IsConnecting);
 
@@ -91,7 +91,7 @@ public sealed class AlertsViewModel : ObservableObject
         : HasStreamlabs ? "From your Streamlabs account. They appear while you are live."
         : IsSignedIn ? $"From the channel {_account!.Name}. They appear while you are live."
         : _checking is not null ? "Asking Streamlabs…"
-        : IsConnecting ? "A free Streamlabs account tells ShowBright what happens on Twitch and YouTube. Get the token: under API Tokens, copy Your Socket API Token, and paste it here."
+        : IsConnecting ? "A free Streamlabs account tells Matsne what happens on Twitch and YouTube. Get the token: under API Tokens, copy Your Socket API Token, and paste it here."
         : "Viewers see who follows, subscribes, sends something or raids, on Twitch and on YouTube.";
 
     /// <summary>What is in the field for the token. It is tried as soon as it is there.</summary>

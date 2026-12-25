@@ -16,7 +16,7 @@ namespace TeachingStudio.App.ViewModels;
 
 /// <summary>
 /// The setup guide: connects to OBS, picks the screen for the audience window, builds the studio in OBS and
-/// picks the camera, so ShowBright fits any computer. It opens by itself on the very first start, and any time
+/// picks the camera, so Matsne fits any computer. It opens by itself on the very first start, and any time
 /// from Setup guide in the toolbar. Every step can be skipped; nothing is deleted.
 /// </summary>
 public sealed class SetupGuideViewModel : ObservableObject
@@ -256,14 +256,14 @@ public sealed record HotkeyLine(string Keys, string What);
 // ---------------------------------------------------------------------------------------------- 1 welcome
 
 public sealed class WelcomeStepViewModel(SetupGuideViewModel guide) : GuideStepViewModel(guide, "Welcome",
-    "Set up ShowBright on this computer",
+    "Set up Matsne on this computer",
     "Viewers see one clean picture: your slides, code or demo, your camera and your ink. Never your desktop, " +
-    "notifications, OBS or other tabs. This guide fits ShowBright to this computer in about five minutes.")
+    "notifications, OBS or other tabs. This guide fits Matsne to this computer in about five minutes.")
 {
     public IReadOnlyList<GuideLine> Plan { get; } = guide.Main.UsesObs
         ?
         [
-            new("\uE7F4", "OBS", "ShowBright drives OBS Studio, which builds the picture viewers see."),
+            new("\uE7F4", "OBS", "Matsne drives OBS Studio, which builds the picture viewers see."),
             new("\uE7F8", "Screens", "Choose the screen for the audience view, the window you share in Google Meet."),
             new("\uE90F", "Studio", "Builds the scenes in OBS, in their own profile and scene collection."),
             new("\uE714", "Camera", "Pick your camera, look at yourself, mirror it if you like."),
@@ -277,8 +277,8 @@ public sealed class WelcomeStepViewModel(SetupGuideViewModel guide) : GuideStepV
         ];
 
     public string SafetyText { get; } = guide.Main.UsesObs
-        ? "Safe to run any time: nothing is deleted. OBS's settings are backed up before ShowBright changes them, your own OBS profiles and scene collections stay as they are, and every step can be skipped with Next."
-        : "Safe to run any time: nothing is deleted, and every step can be skipped with Next. ShowBright builds the viewers' picture itself, so OBS is not needed (Settings can switch to OBS).";
+        ? "Safe to run any time: nothing is deleted. OBS's settings are backed up before Matsne changes them, your own OBS profiles and scene collections stay as they are, and every step can be skipped with Next."
+        : "Safe to run any time: nothing is deleted, and every step can be skipped with Next. Matsne builds the viewers' picture itself, so OBS is not needed (Settings can switch to OBS).";
 }
 
 // ---------------------------------------------------------------------------------------------- 2 OBS
@@ -291,8 +291,8 @@ public sealed class ObsStepViewModel : GuideStepViewModel
     private bool _showConnect;
 
     public ObsStepViewModel(SetupGuideViewModel guide) : base(guide, "OBS", "Connect to OBS Studio",
-        "OBS builds the picture viewers see. ShowBright controls it through OBS's WebSocket server: only on this " +
-        "computer, and only with OBS's password, which ShowBright reads from OBS's own settings for your Windows account.")
+        "OBS builds the picture viewers see. Matsne controls it through OBS's WebSocket server: only on this " +
+        "computer, and only with OBS's password, which Matsne reads from OBS's own settings for your Windows account.")
     {
         DownloadObsCommand = new RelayCommand(() => SetupGuideViewModel.OpenUrl("https://obsproject.com/download"));
     }
@@ -300,7 +300,7 @@ public sealed class ObsStepViewModel : GuideStepViewModel
     public CheckItemViewModel Installed { get; } = new("OBS Studio installed");
     public CheckItemViewModel Running { get; } = new("OBS running");
     public CheckItemViewModel WebSocket { get; } = new("WebSocket server on, with a password");
-    public CheckItemViewModel Connection { get; } = new("ShowBright connected");
+    public CheckItemViewModel Connection { get; } = new("Matsne connected");
 
     public bool ShowDownload { get => _showDownload; private set => Set(ref _showDownload, value); }
     public bool ShowStart { get => _showStart; private set => Set(ref _showStart, value); }
@@ -357,7 +357,7 @@ public sealed class ObsStepViewModel : GuideStepViewModel
             { AuthRequired: false } => ("Warning",
                 "On, but without a password: other programs on your network could control OBS. Tick “Enable Authentication” in OBS."),
             { Port: var p } when p != port => ("Warning",
-                $"OBS listens on port {p}, ShowBright uses {port}. Set the same port in OBS or in ShowBright's Settings."),
+                $"OBS listens on port {p}, Matsne uses {port}. Set the same port in OBS or in Matsne's Settings."),
             { } enabled => ("Ready", $"On, port {enabled.Port}, password protected."),
         };
         WebSocket.Update(state, detail);
@@ -495,7 +495,7 @@ public sealed class StudioStepViewModel : GuideStepViewModel
     private string _stateText = "";
 
     public StudioStepViewModel(SetupGuideViewModel guide) : base(guide, "Studio", "Build the studio in OBS",
-        "ShowBright creates its own OBS profile (1920 × 1080, 30 FPS) and scene collection with its scenes. " +
+        "Matsne creates its own OBS profile (1920 × 1080, 30 FPS) and scene collection with its scenes. " +
         "Your own OBS profiles and scenes are not changed, and OBS's settings are backed up first.")
     {
         SetupCommand = new AsyncCommand(SetupAsync, Guide.OnError, () => Main.IsConnected && !_running);
@@ -587,7 +587,7 @@ public sealed class CameraStepViewModel : GuideStepViewModel
     private bool _blurAvailable;
 
     public CameraStepViewModel(SetupGuideViewModel guide) : base(guide, "Camera", "Choose your camera",
-        "Pick the camera viewers should see. ShowBright chooses a sharp 16:9 picture mode for it and shows it in every " +
+        "Pick the camera viewers should see. Matsne chooses a sharp 16:9 picture mode for it and shows it in every " +
         "scene that has a camera. No camera? Choose “No camera”: everything else works without one.")
     {
         SelectCommand = new AsyncCommand(p => SelectAsync((CameraOptionViewModel)p!), Guide.OnError, p => p is CameraOptionViewModel { IsEnabled: true });
@@ -646,7 +646,7 @@ public sealed class CameraStepViewModel : GuideStepViewModel
             : Main.UsesObs && !Main.IsConnected ? "Connect to OBS first (step 2)."
             : Main.UsesObs && !Studio.IsStudioCollectionActive ? "Build the studio first (step 4)."
             : _camera is null ? "This studio has no camera source. Add one in Sources."
-            : "ShowBright is busy. Come back to this step in a moment.";
+            : "Matsne is busy. Come back to this step in a moment.";
         if (!IsAvailable || _camera is null) return;
 
         _mirror = _camera.Mirror;
@@ -778,8 +778,8 @@ public sealed class CameraStepViewModel : GuideStepViewModel
 
 public sealed class ReadyStepViewModel(SetupGuideViewModel guide) : GuideStepViewModel(guide, "Ready", "You are ready",
     guide.Main.UsesObs
-        ? "Before you go live: start OBS and ShowBright, open the audience view, and share that window in Google Meet."
-        : $"Before you go live: start ShowBright, click Open audience view, and in Google Meet share the window “{Views.StudentOutputWindow.WindowTitle}”.")
+        ? "Before you go live: start OBS and Matsne, open the audience view, and share that window in Google Meet."
+        : $"Before you go live: start Matsne, click Open audience view, and in Google Meet share the window “{Views.StudentOutputWindow.WindowTitle}”.")
 {
     /// <summary>The window to pick in Google Meet, by the title Meet lists it with.</summary>
     public string ShareInMeet { get; } =
@@ -816,7 +816,7 @@ public sealed class ReadyStepViewModel(SetupGuideViewModel guide) : GuideStepVie
         var config = Studio.Config;
         if (!Main.UsesObs)
         {
-            ObsRow.Update("Ready", "Built-in: ShowBright builds the audience view itself. OBS is not needed.");
+            ObsRow.Update("Ready", "Built-in: Matsne builds the audience view itself. OBS is not needed.");
             StudioRow.Update("Ready", config.PanelKeys().Count == 0
                 ? "The panel is empty. Click Add a scene there and choose what you want to show."
                 : "Your scenes are on the panel. A click there, or a hotkey below, shows one.");

@@ -91,7 +91,7 @@ public sealed class ArrangeViewModel : ObservableObject
     public double Width => _studio.Config.Canvas.Width;
     public double Height => _studio.Config.Canvas.Height;
 
-    public string WindowTitle => $"ShowBright: Arrange {Scene?.DisplayName}";
+    public string WindowTitle => $"Matsne: Arrange {Scene?.DisplayName}";
     public string Heading => Scene?.DisplayName ?? "";
     public bool IsLive => _studio.LiveScene is { } live && live.Key == _key;
     public string Note => IsLive ? "Viewers see this scene now, and everything you change in it." : "Viewers don't see this scene now. It will look like this when you show it.";

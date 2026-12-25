@@ -6,7 +6,7 @@
         xmlns:vm="clr-namespace:TeachingStudio.App.ViewModels"
         xmlns:views="clr-namespace:TeachingStudio.App.Views"
         mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:MainViewModel}"
-        Title="ShowBright bar" SizeToContent="WidthAndHeight" ResizeMode="NoResize" WindowStyle="None" Topmost="True" ShowActivated="False"
+        Title="Matsne bar" SizeToContent="WidthAndHeight" ResizeMode="NoResize" WindowStyle="None" Topmost="True" ShowActivated="False"
         Style="{StaticResource StudioWindow}">
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="0" ResizeBorderThickness="0" GlassFrameThickness="0,0,0,1" UseAeroCaptionButtons="False" />

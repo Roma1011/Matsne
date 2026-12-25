@@ -1,24 +1,24 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    ShowBrightSetup.exe: the installer wizard. build-setup.ps1 publishes the app and the command line, zips them
+    MatsneSetup.exe: the installer wizard. build-setup.ps1 publishes the app and the command line, zips them
     and passes the zip as PayloadZip, which is embedded here as "payload.zip". Built without it (a plain solution
-    build), Setup only removes ShowBright and has nothing to install: that is the uninstaller in the install folder.
+    build), Setup only removes Matsne and has nothing to install: that is the uninstaller in the install folder.
 
-    Setup runs on .NET Framework 4.8, which is part of every Windows that ShowBright supports. So it starts on a
-    computer without any .NET of its own, and ShowBright's .NET 10 is in the download only once.
+    Setup runs on .NET Framework 4.8, which is part of every Windows that Matsne supports. So it starts on a
+    computer without any .NET of its own, and Matsne's .NET 10 is in the download only once.
   -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net48</TargetFramework>
     <PlatformTarget>x64</PlatformTarget>
     <UseWPF>true</UseWPF>
-    <AssemblyName>ShowBrightSetup</AssemblyName>
+    <AssemblyName>MatsneSetup</AssemblyName>
     <RootNamespace>TeachingStudio.Setup</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>..\TeachingStudio.App\Assets\ShowBright.ico</ApplicationIcon>
-    <Product>ShowBright Setup</Product>
+    <ApplicationIcon>..\TeachingStudio.App\Assets\Matsne.ico</ApplicationIcon>
+    <Product>Matsne Setup</Product>
     <DebugType>embedded</DebugType>
-    <!-- One file: no ShowBrightSetup.exe.config beside it. -->
+    <!-- One file: no MatsneSetup.exe.config beside it. -->
     <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
     <DefineConstants>$(DefineConstants);SETUP</DefineConstants>
   </PropertyGroup>
@@ -33,7 +33,7 @@
     <Reference Include="System.IO.Compression" />
     <Compile Include="..\TeachingStudio.Core\Assistants\AssistantStop.cs" Link="AssistantStop.cs" />
     <Resource Include="..\TeachingStudio.App\Assets\logo.png" Link="Assets\logo.png" />
-    <Resource Include="..\TeachingStudio.App\Assets\ShowBright.ico" Link="Assets\ShowBright.ico" />
+    <Resource Include="..\TeachingStudio.App\Assets\Matsne.ico" Link="Assets\Matsne.ico" />
     <Page Include="..\TeachingStudio.App\Themes\Dark.xaml" Link="Themes\Dark.xaml" />
   </ItemGroup>
   <ItemGroup Condition="'$(PayloadZip)' != ''">

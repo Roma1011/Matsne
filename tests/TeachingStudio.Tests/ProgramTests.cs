@@ -43,7 +43,7 @@ public static class ProgramTests
             {
                 ("", "Give the path"), ("player.exe", "whole path"), (folder, "folder"), (Path.Combine(folder, "none.exe"), "no file at"),
                 (File_("notes.txt"), "not a program"), (Path.Combine(folder, "Letter.lnk"), "Open Letter yourself"), (Path.Combine(folder, "Gone.lnk"), "no file any more"),
-                (File_("obs64.exe"), "can't be shown"), (File_("ShowBright.exe"), "can't be shown"), (File_("Zoom.exe"), "video calls"),
+                (File_("obs64.exe"), "can't be shown"), (File_("Matsne.exe"), "can't be shown"), (File_("Zoom.exe"), "video calls"),
             })
             {
                 var said = "";

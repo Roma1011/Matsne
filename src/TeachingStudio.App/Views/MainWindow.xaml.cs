@@ -293,7 +293,7 @@ public partial class MainWindow : Window
             WindowPlaces.Restore(_compact, vm.Studio.Config.Panel.Bar);
         }
         _compact.PanelRequested += ComeToFront;
-        // Closed some other way (its taskbar button, Alt+F4): without the panel nothing of ShowBright would be left to click.
+        // Closed some other way (its taskbar button, Alt+F4): without the panel nothing of Matsne would be left to click.
         _compact.Closed += (_, _) =>
         {
             if (_compact is null || IsClosed) return;
@@ -330,7 +330,7 @@ public partial class MainWindow : Window
         if (DataContext is MainViewModel vm && (vm.Recording.IsRecording || vm.Live.IsRunning) && !_finished)
         {
             e.Cancel = true;
-            if (_finishing || !vm.MayEndLive("Closing ShowBright ends your live stream.")) return;
+            if (_finishing || !vm.MayEndLive("Closing Matsne ends your live stream.")) return;
             _finishing = true;
             try
             {

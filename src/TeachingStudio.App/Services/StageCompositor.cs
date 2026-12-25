@@ -322,7 +322,7 @@ public sealed class StageCompositor
             if (surface.Drawn.IsEmpty || surface.OnScreen() is not { } shown || shown.Width <= 0 || shown.Height <= 0) continue;
             if (p.X < shown.X || p.Y < shown.Y || p.X >= shown.Right || p.Y >= shown.Bottom) continue;
             var under = WindowUnderMouse(p.X, p.Y);
-            // The whiteboard is a window of ShowBright; its other windows may lie over it.
+            // The whiteboard is a window of Matsne; its other windows may lie over it.
             if (surface is BoardView ? under != surface.Window : !BelongsTo(surface.Window, under)) continue;
             return new Point(
                 surface.Box.X + surface.Drawn.X + (p.X - shown.X) / (double)shown.Width * surface.Drawn.Width,

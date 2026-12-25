@@ -42,7 +42,7 @@ public sealed class SettingsViewModel : ObservableObject
         foreach (var key in ToolKeys) Hotkeys.Add(new HotkeyBindingViewModel(key.Key, key.Name, key.Get(c) ?? "") { Heading = key.Heading });
         Hotkeys[0].Heading = "What viewers see";
         RecordFolder = c.Recording.Folder;
-        RecordFolderHint = $"Leave it empty for {new RecordingSettings().FolderOrDefault}. If Windows Security does not let ShowBright write there, " +
+        RecordFolderHint = $"Leave it empty for {new RecordingSettings().FolderOrDefault}. If Windows Security does not let Matsne write there, " +
                            $"files go to {RecordingSettings.FallbackFolder}.";
         RecordMicrophone = c.Recording.RecordMicrophone;
         RecordSize = PictureSize.Named(c.Recording.Height);
@@ -160,12 +160,17 @@ public sealed class SettingsViewModel : ObservableObject
     public string Copyright => AppInfo.Copyright;
     public IReadOnlyList<string> News { get; } =
     [
-        "Connect an AI program such as Claude, and tell it in your own words what you need: “Add these scenes.” ShowBright asks you before it lets one in. Settings, AI assistants.",
-        "A program on the panel no longer has to be open: give its path, and ShowBright opens it when you show it.",
+        "A new name and a new logo: ShowBright is now Matsne. Your scenes, settings and recordings stay as they are.",
+        "A recording is no longer lost when the computer goes off in the middle: it is saved up to there.",
+        "Alerts for new followers, subscribers and donations, from Twitch and YouTube, over your picture.",
+        "Move and size everything in a scene with the mouse, and put a logo, a text or the chat over it.",
+        "Stream to YouTube in up to 4K with 60 pictures a second, and choose which programs viewers hear.",
+        "Connect an AI program such as Claude, and tell it in your own words what you need: “Add these scenes.” Matsne asks you before it lets one in. Settings, AI assistants.",
+        "A program on the panel no longer has to be open: give its path, and Matsne opens it when you show it.",
         "An empty panel that you fill yourself: add a program, slides, two windows side by side, a clean browser, the camera, a picture, the whiteboard or a break.",
         "Put the tiles in your own order, give them names and hotkeys, and take off what you don't need.",
-        "Go live on Twitch and YouTube from ShowBright itself: paste your stream key once, then press Go live.",
-        "A new name and a new logo: Teaching Studio is now ShowBright.",
+        "Go live on Twitch and YouTube from Matsne itself: paste your stream key once, then press Go live.",
+        "The first new name: Teaching Studio became ShowBright, for everyone who presents or streams.",
         "Words for every audience: the students' view is now the audience view, and a lesson is a session.",
         "Drag the camera with the mouse to any place, and pull its edges to make it larger or smaller.",
         "Sessions with a plan: parts with their minutes, the picture that belongs to each, and your notes.",
@@ -183,7 +188,7 @@ public sealed class SettingsViewModel : ObservableObject
 
     private async Task SaveReportAsync()
     {
-        var path = OutputFiles.New(_studio.Config.Recording.FolderOrDefault, $"ShowBright report {DateTime.Now:yyyy-MM-dd HH-mm}", ".zip", _main.Log);
+        var path = OutputFiles.New(_studio.Config.Recording.FolderOrDefault, $"Matsne report {DateTime.Now:yyyy-MM-dd HH-mm}", ".zip", _main.Log);
         await Task.Run(() => _main.LogFile!.SaveReport(path, _studio.Store, $"{AppInfo.Name} {AppInfo.Version}"));
         ReportText = $"Saved as {path}";
         _main.ShowInFolder(path);
@@ -191,7 +196,7 @@ public sealed class SettingsViewModel : ObservableObject
 
     // ------------------------------------------------------------------ the other pages
 
-    /// <summary>ShowBright builds the viewers' picture itself (otherwise OBS does).</summary>
+    /// <summary>Matsne builds the viewers' picture itself (otherwise OBS does).</summary>
     public bool UseBuiltInEngine { get; set; }
     public bool UseObsEngine
     {
@@ -203,7 +208,7 @@ public sealed class SettingsViewModel : ObservableObject
     public int Port { get; set; }
     public bool AutoConnect { get; set; }
     public bool PixelPerfectOnSwitch { get; set; }
-    /// <summary>ShowBright's own windows are in screenshots and screen recordings, for showing the program itself.</summary>
+    /// <summary>Matsne's own windows are in screenshots and screen recordings, for showing the program itself.</summary>
     public bool ShowInScreenshots { get; set; }
     public bool PreviewEnabled { get; set; }
     public int PreviewIntervalMs { get; set; }
@@ -250,8 +255,8 @@ public sealed class SettingsViewModel : ObservableObject
         PasswordStatus = string.IsNullOrEmpty(password)
             ? "There is no password: OBS works without one, or its WebSocket server was never set up."
             : stored
-                ? "The password is saved in ShowBright, encrypted for your Windows account only. It is never shown."
-                : "The password is read from OBS's own settings when connecting. ShowBright does not copy or show it.";
+                ? "The password is saved in Matsne, encrypted for your Windows account only. It is never shown."
+                : "The password is read from OBS's own settings when connecting. Matsne does not copy or show it.";
     }
 
     private void UseObsPassword()
@@ -376,7 +381,7 @@ public sealed class HotkeyBindingViewModel : ObservableObject
         {
             var g = HotkeyGesture.Parse(Gesture);
             Warning = g.CollidesWithAppShortcuts
-                ? $"While ShowBright runs, {g} no longer reaches any other app: in PowerPoint F5 starts the slide show, in editors the program. Add Ctrl+Alt."
+                ? $"While Matsne runs, {g} no longer reaches any other app: in PowerPoint F5 starts the slide show, in editors the program. Add Ctrl+Alt."
                 : null;
         }
         catch (FormatException ex)

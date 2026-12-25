@@ -149,7 +149,7 @@ public static class AlertTests
         await using var twitch = new TwitchServer();
         main.Studio.Config.Tools.StudentLanguage = "en";
         var alerts = main.Live.Alerts;
-        Check.That(TwitchAccount.ShowBright.Length > 0 || !alerts.AsksToSignIn, "a sign-in is offered that can't work");
+        Check.That(TwitchAccount.Matsne.Length > 0 || !alerts.AsksToSignIn, "a sign-in is offered that can't work");
         alerts.FirstWait = TimeSpan.FromMilliseconds(100);
         alerts.Use(twitch.Addresses, "test");
         Check.That(alerts is { AsksToSignIn: true, IsSignedIn: false }, "it is not offered");

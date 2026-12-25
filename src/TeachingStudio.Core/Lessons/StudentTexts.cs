@@ -5,7 +5,7 @@ using TeachingStudio.Core.Alerts;
 namespace TeachingStudio.Core.Lessons;
 
 /// <summary>
-/// The words ShowBright itself puts in front of viewers (break, timer, summary), in the viewers' language.
+/// The words Matsne itself puts in front of viewers (break, timer, summary), in the viewers' language.
 /// The panel's own language is another matter: it is for whoever presents.
 /// </summary>
 public sealed record StudentTexts(

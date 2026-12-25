@@ -6,7 +6,7 @@
         xmlns:vm="clr-namespace:TeachingStudio.App.ViewModels"
         xmlns:services="clr-namespace:TeachingStudio.App.Services"
         mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:SetupGuideViewModel}"
-        Title="ShowBright: Setup guide" Width="1060" Height="740" MinWidth="920" MinHeight="620"
+        Title="Matsne: Setup guide" Width="1060" Height="740" MinWidth="920" MinHeight="620"
         WindowStartupLocation="CenterOwner" Style="{StaticResource StudioWindow}">
 
     <Window.Resources>
@@ -184,7 +184,7 @@
                         <TextBlock Style="{StaticResource Body}" Margin="0,0,0,4">1. In OBS open <Run FontWeight="SemiBold" Text="Tools → WebSocket Server Settings" />.</TextBlock>
                         <TextBlock Style="{StaticResource Body}" Margin="0,0,0,4">2. Tick <Run FontWeight="SemiBold" Text="Enable WebSocket server" />.</TextBlock>
                         <TextBlock Style="{StaticResource Body}" Margin="0,0,0,4">3. Keep <Run FontWeight="SemiBold" Text="Enable Authentication" /> ticked. OBS makes a strong password; you never type it here.</TextBlock>
-                        <TextBlock Style="{StaticResource Body}">4. Leave the port at <Run FontWeight="SemiBold" Text="4455" /> and click <Run FontWeight="SemiBold" Text="OK" />. ShowBright connects within a few seconds.</TextBlock>
+                        <TextBlock Style="{StaticResource Body}">4. Leave the port at <Run FontWeight="SemiBold" Text="4455" /> and click <Run FontWeight="SemiBold" Text="OK" />. Matsne connects within a few seconds.</TextBlock>
                         <TextBlock Style="{StaticResource MutedBody}" Margin="0,10,0,0"
                                    Text="If Windows Firewall asks about OBS, choose Cancel: the connection never leaves this computer (127.0.0.1) and works without a firewall rule. Never share OBS's “Show Connect Info” with anyone." />
                     </StackPanel>
@@ -273,7 +273,7 @@
                     </StackPanel>
                 </Border>
                 <TextBlock Style="{StaticResource MutedBody}" Margin="4,12,0,0"
-                           Text="ShowBright never captures a whole screen: viewers only ever get the audience view, even if Meet shares it from a screen full of other windows." />
+                           Text="Matsne never captures a whole screen: viewers only ever get the audience view, even if Meet shares it from a screen full of other windows." />
             </StackPanel>
         </DataTemplate>
 
@@ -432,7 +432,7 @@
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,0,0,24">
                     <Image Source="{StaticResource Logo}" Width="44" Height="44" RenderOptions.BitmapScalingMode="HighQuality" />
                     <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="ShowBright" Style="{StaticResource Muted}" Margin="0,0,0,1" />
+                        <TextBlock Text="Matsne" Style="{StaticResource Muted}" Margin="0,0,0,1" />
                         <TextBlock Text="Setup guide" FontSize="19" FontWeight="SemiBold" />
                     </StackPanel>
                 </StackPanel>

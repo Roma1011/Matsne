@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:TeachingStudio.App.ViewModels"
         mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:SharePickerViewModel}"
-        Title="ShowBright: Free share" Width="900" Height="680" MinWidth="520" MinHeight="420"
+        Title="Matsne: Free share" Width="900" Height="680" MinWidth="520" MinHeight="420"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Style="{StaticResource StudioWindow}">
 
     <Window.Resources>
@@ -54,7 +54,7 @@
             <StackPanel>
                 <TextBlock Text="Which window should viewers see?" FontSize="18" FontWeight="SemiBold" />
                 <TextBlock Style="{StaticResource Muted}" Margin="0,4,12,0"
-                           Text="They see only this one: not your desktop, your other windows or notifications. ShowBright, OBS and video calls are not in the list." />
+                           Text="They see only this one: not your desktop, your other windows or notifications. Matsne, OBS and video calls are not in the list." />
             </StackPanel>
         </DockPanel>
 

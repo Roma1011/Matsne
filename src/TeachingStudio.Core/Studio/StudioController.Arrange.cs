@@ -15,7 +15,7 @@ public sealed partial class StudioController
 
     public bool IsEverywhere(SceneItemDefinition item) => Config.Everywhere?.Contains(item) == true;
 
-    /// <summary>Puts a picture over a scene, for example a logo. ShowBright keeps a copy of the file.</summary>
+    /// <summary>Puts a picture over a scene, for example a logo. Matsne keeps a copy of the file.</summary>
     public SceneItemDefinition AddPictureOver(SceneDefinition scene, string file, Box box) =>
         AddOver(scene, PictureSource(Path.GetFileNameWithoutExtension(file), file), box);
 

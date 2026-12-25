@@ -12,28 +12,30 @@ namespace TeachingStudio.Setup;
 /// <summary>Facts about the product that Setup installs.</summary>
 public static class Product
 {
-    public const string Name = "ShowBright";
-    public const string Publisher = "ShowBright";
-    public const string ExeName = "ShowBright.exe";
-    public const string SetupExeName = "ShowBrightSetup.exe";
-    public const string ShortcutName = "ShowBright.lnk";
+    public const string Name = "Matsne";
+    public const string Publisher = "Matsne";
+    public const string ExeName = "Matsne.exe";
+    public const string SetupExeName = "MatsneSetup.exe";
+    public const string ShortcutName = "Matsne.lnk";
     /// <summary>Every file Setup put into the install folder, one relative path per line (uninstall removes only these).</summary>
     public const string ManifestName = "setup-files.txt";
     public const string LogName = "install-log.txt";
-    public const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\ShowBright";
+    public const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Matsne";
 
     /// <summary>What the last versions brought, the newest first.</summary>
     private static readonly (string Version, string Text)[] News =
     [
-        ("2.11.0", "Alerts for new followers, subscribers and donations, from Twitch and YouTube, drawn by ShowBright over your picture."),
+        ("2.12.0", "A new name and a new logo: ShowBright is now Matsne. Your scenes, settings and recordings stay as they are."),
+        ("2.12.0", "A recording is no longer lost when the computer goes off in the middle: it is saved up to there."),
+        ("2.11.0", "Alerts for new followers, subscribers and donations, from Twitch and YouTube, drawn by Matsne over your picture."),
         ("2.10.0", "Move and size everything in a scene with the mouse, and put a logo, a text or the chat over it."),
         ("2.10.0", "Stream to YouTube in up to 4K, and choose which programs viewers hear."),
         ("2.9.0", "Streams and recordings now have 60 pictures a second, so games and videos move smoothly."),
-        ("2.8.0", "Nothing else has to be installed: ShowBright now brings everything it needs, also to a new computer."),
-        ("2.7.0", "Connect an AI program such as Claude and tell it what you need: it adds scenes and prepares sessions. ShowBright asks you first."),
-        ("2.6.0", "A program on the panel no longer has to be open: give its path, and ShowBright opens it when you show it."),
+        ("2.8.0", "Nothing else has to be installed: Matsne now brings everything it needs, also to a new computer."),
+        ("2.7.0", "Connect an AI program such as Claude and tell it what you need: it adds scenes and prepares sessions. Matsne asks you first."),
+        ("2.6.0", "A program on the panel no longer has to be open: give its path, and Matsne opens it when you show it."),
         ("2.5.0", "An empty panel that you fill yourself: add a program, slides, two windows side by side, your camera, a picture and more."),
-        ("2.4.0", "Go live on Twitch and YouTube from ShowBright itself: paste your stream key once, then press Go live."),
+        ("2.4.0", "Go live on Twitch and YouTube from Matsne itself: paste your stream key once, then press Go live."),
     ];
 
     /// <summary>What is new for someone who has the given version: as much as the page of Setup has room for.</summary>
@@ -46,22 +48,30 @@ public static class Product
 
     /// <summary>Per-user install folder: no administrator rights needed.</summary>
     public static string DefaultFolder =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "ShowBright");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Matsne");
 
     public static string SettingsFolder =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ShowBright");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Matsne");
 }
 
-/// <summary>What the program was called until version 2.0. Setup replaces such an installation with ShowBright.</summary>
-public static class OldProduct
+/// <summary>What the program was called before. Setup replaces such an installation with Matsne.</summary>
+/// <param name="FileName">What its files, its folder and its Installed apps entry are called.</param>
+public sealed record OldProduct(string Name, string FileName)
 {
-    public const string Name = "Teaching Studio";
-    public const string ExeName = "TeachingStudio.exe";
-    public const string ShortcutName = "Teaching Studio.lnk";
-    public const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\TeachingStudio";
+    /// <summary>Until version 2.11.</summary>
+    public static OldProduct ShowBright { get; } = new("ShowBright", "ShowBright");
+    /// <summary>Until version 2.0.</summary>
+    public static OldProduct TeachingStudio { get; } = new("Teaching Studio", "TeachingStudio");
+    /// <summary>The last name first.</summary>
+    public static IReadOnlyList<OldProduct> All { get; } = [ShowBright, TeachingStudio];
 
-    public static string DefaultFolder =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "TeachingStudio");
+    public string ExeName => FileName + ".exe";
+    public string CliName => FileName + ".Cli.exe";
+    public string ShortcutName => Name + ".lnk";
+    public string UninstallKey => @"Software\Microsoft\Windows\CurrentVersion\Uninstall\" + FileName;
+
+    public string DefaultFolder =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", FileName);
 }
 
 /// <summary>
@@ -114,15 +124,15 @@ public sealed class Payload : IDisposable
     public void Dispose() => _zip.Dispose();
 }
 
-/// <summary>A ShowBright already on this computer.</summary>
-/// <param name="OldName">It is still called Teaching Studio (version 2.0 or older).</param>
-public sealed record InstalledApp(string Folder, string Version, bool Registered, bool OldName = false)
+/// <summary>A Matsne already on this computer.</summary>
+/// <param name="Old">The name it still has, or null when it is called Matsne already.</param>
+public sealed record InstalledApp(string Folder, string Version, bool Registered, OldProduct? Old = null)
 {
-    public string Name => OldName ? OldProduct.Name : Product.Name;
+    public string Name => Old?.Name ?? Product.Name;
 
     /// <summary>Where the update goes: the same folder, or the new default folder instead of the old one.</summary>
     public string UpdateFolder =>
-        OldName && Folder.TrimEnd('\\').Equals(OldProduct.DefaultFolder, StringComparison.OrdinalIgnoreCase) ? Product.DefaultFolder : Folder;
+        Old is not null && Folder.TrimEnd('\\').Equals(Old.DefaultFolder, StringComparison.OrdinalIgnoreCase) ? Product.DefaultFolder : Folder;
 }
 
 public sealed class InstallOptions
@@ -130,9 +140,9 @@ public sealed class InstallOptions
     public string Folder { get; set; } = Product.DefaultFolder;
     public bool StartMenuShortcut { get; set; } = true;
     public bool DesktopShortcut { get; set; } = true;
-    /// <summary>Adds ShowBright to Settings → Apps → Installed apps (with Uninstall).</summary>
+    /// <summary>Adds Matsne to Settings → Apps → Installed apps (with Uninstall).</summary>
     public bool Register { get; set; } = true;
-    /// <summary>The installed Teaching Studio that ShowBright replaces: removed once ShowBright is in place.</summary>
+    /// <summary>The installation with an earlier name that Matsne replaces: removed once Matsne is in place.</summary>
     public InstalledApp? Previous { get; set; }
     public string StartMenuFolder { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
     public string DesktopFolder { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
@@ -144,28 +154,28 @@ public enum SetupResult { Done, AppRunning, Failed }
 public sealed record SetupOutcome(SetupResult Result, string Message, string? Backup = null);
 
 /// <summary>
-/// Installs, updates and removes ShowBright for the current Windows account. It never closes a running ShowBright (it
+/// Installs, updates and removes Matsne for the current Windows account. It never closes a running Matsne (it
 /// asks you to), backs up an installed version before replacing it, never touches the settings in
-/// %APPDATA%\ShowBright or OBS, and on removal deletes only the files it installed. An installation from when the
-/// program was called Teaching Studio is backed up and replaced in the same way.
+/// %APPDATA%\Matsne or OBS, and on removal deletes only the files it installed. An installation from when the
+/// program had an earlier name is backed up and replaced in the same way.
 /// </summary>
 public static class SetupEngine
 {
     /// <summary>
-    /// ShowBright (or its command line) is running from <paramref name="folder"/> (any folder when null): its
+    /// Matsne (or its command line) is running from <paramref name="folder"/> (any folder when null): its
     /// files there can't be replaced. A copy running from another folder doesn't hold them.
     /// </summary>
     public static bool IsAppRunning(string? folder = null) => 
-        new[] { "ShowBright", "ShowBright.Cli", "TeachingStudio", "TeachingStudio.Cli" }.Any(name => IsRunning(name, folder));
+        OldProduct.All.Select(old => old.FileName).Prepend(Product.Name).Any(name => IsRunning(name, folder) || IsRunning(name + ".Cli", folder));
 
     /// <summary>
-    /// AI programs keep ShowBright's command line running as long as they are open themselves. Those that run from the
-    /// folder end now, and no new one stays until the result is disposed. ShowBright itself is left alone.
+    /// AI programs keep Matsne's command line running as long as they are open themselves. Those that run from the
+    /// folder end now, and no new one stays until the result is disposed. Matsne itself is left alone.
     /// </summary>
     private static IDisposable HoldAssistants(string folder)
     {
         var hold = AssistantStop.Hold(folder);
-        for (var i = 0; i < 50 && IsRunning("ShowBright.Cli", folder); i++) Thread.Sleep(100);
+        for (var i = 0; i < 50 && (IsRunning("Matsne.Cli", folder) || IsRunning("ShowBright.Cli", folder)); i++) Thread.Sleep(100);
         return hold;
     }
 
@@ -198,26 +208,26 @@ public static class SetupEngine
         }
     }
 
-    /// <summary>The installed ShowBright: from Installed apps, else in the default folder.</summary>
+    /// <summary>The installed Matsne: from Installed apps, else in the default folder.</summary>
     public static InstalledApp? FindInstalled()
     {
-        return Find(Product.UninstallKey, Product.ExeName, Product.DefaultFolder, oldName: false)
-               ?? Find(OldProduct.UninstallKey, OldProduct.ExeName, OldProduct.DefaultFolder, oldName: true);
+        return Find(Product.UninstallKey, Product.ExeName, Product.DefaultFolder, null)
+               ?? OldProduct.All.Select(old => Find(old.UninstallKey, old.ExeName, old.DefaultFolder, old)).FirstOrDefault(found => found is not null);
 
-        static InstalledApp? Find(string uninstallKey, string exeName, string defaultFolder, bool oldName)
+        static InstalledApp? Find(string uninstallKey, string exeName, string defaultFolder, OldProduct? old)
         {
             using (var key = Registry.CurrentUser.OpenSubKey(uninstallKey))
             {
                 if (key?.GetValue("InstallLocation") is string folder && File.Exists(Path.Combine(folder, exeName)))
-                    return new InstalledApp(folder, VersionOf(folder), Registered: true, oldName);
+                    return new InstalledApp(folder, VersionOf(folder), Registered: true, old);
             }
-            return File.Exists(Path.Combine(defaultFolder, exeName)) ? new InstalledApp(defaultFolder, VersionOf(defaultFolder), false, oldName) : null;
+            return File.Exists(Path.Combine(defaultFolder, exeName)) ? new InstalledApp(defaultFolder, VersionOf(defaultFolder), false, old) : null;
         }
     }
 
-    /// <summary>The program in the folder, under its new or its old name, or null.</summary>
+    /// <summary>The program in the folder, under its name of now or an earlier one, or null.</summary>
     private static string? ExeIn(string folder) =>
-        new[] { Product.ExeName, OldProduct.ExeName }.Select(name => Path.Combine(folder, name)).FirstOrDefault(File.Exists);
+        OldProduct.All.Select(old => old.ExeName).Prepend(Product.ExeName).Select(name => Path.Combine(folder, name)).FirstOrDefault(File.Exists);
 
     public static string VersionOf(string folder)
     {
@@ -246,7 +256,7 @@ public static class SetupEngine
         {
             return "This is not a valid folder.";
         }
-        if (!Path.IsPathFullyQualified(folder.Trim())) return @"Give the full path, for example C:\Apps\ShowBright.";
+        if (!Path.IsPathFullyQualified(folder.Trim())) return @"Give the full path, for example C:\Apps\Matsne.";
 
         var trimmed = full.TrimEnd('\\');
         var special = new[]
@@ -265,10 +275,10 @@ public static class SetupEngine
             .Where(s => s.Length > 0)
             .Select(s => s.TrimEnd('\\'));
         if (special.Any(s => s.Equals(trimmed, StringComparison.OrdinalIgnoreCase)))
-            return @"Choose a folder of its own, for example ...\ShowBright inside it.";
+            return @"Choose a folder of its own, for example ...\Matsne inside it.";
 
         if (Directory.Exists(full) && ExeIn(full) is null && Directory.EnumerateFileSystemEntries(full).Any())
-            return "This folder already holds other files. Choose an empty or new folder (Setup creates it), or the folder ShowBright is in.";
+            return "This folder already holds other files. Choose an empty or new folder (Setup creates it), or the folder Matsne is in.";
         return null;
     }
 
@@ -277,7 +287,7 @@ public static class SetupEngine
     public static SetupOutcome Install(InstallOptions options, Payload payload, Action<string>? report = null, Action<double>? progress = null)
     {
         var log = new SetupLog(report);
-        log.Add($"ShowBright Setup {Product.Version}");
+        log.Add($"Matsne Setup {Product.Version}");
         if (CheckFolder(options.Folder) is { } problem) return new SetupOutcome(SetupResult.Failed, problem);
         if (!payload.HasApp) return new SetupOutcome(SetupResult.Failed, "This copy of Setup contains no program files.");
         if (WindowsProblem is { } windows) return new SetupOutcome(SetupResult.Failed, windows);
@@ -285,12 +295,14 @@ public static class SetupEngine
         var folder = Path.GetFullPath(options.Folder.Trim()).TrimEnd('\\');
         using var hold = HoldAssistants(folder);
         if (IsAppRunning(folder))
-            return new SetupOutcome(SetupResult.AppRunning, "ShowBright is open. Close its window (X), then click Try again. Setup never closes it for you.");
-        var previous = options.Previous is { OldName: true } p && File.Exists(Path.Combine(p.Folder, OldProduct.ExeName))
+            return new SetupOutcome(SetupResult.AppRunning, "Matsne is open. Close its window (X), then click Try again. Setup never closes it for you.");
+        var previous = options.Previous is { Old: { } earlier } p && File.Exists(Path.Combine(p.Folder, earlier.ExeName))
             ? p with { Folder = Path.GetFullPath(p.Folder).TrimEnd('\\') }
             : null;
+        // AI programs keep the command line of the old name running in the old folder.
+        using var holdPrevious = previous is null || SamePath(previous.Folder, folder) ? null : HoldAssistants(previous.Folder);
         if (previous is not null && IsAppRunning(previous.Folder))
-            return new SetupOutcome(SetupResult.AppRunning, "Teaching Studio is open. Close its window (X), then click Try again. Setup never closes it for you.");
+            return new SetupOutcome(SetupResult.AppRunning, $"{previous.Name} is open. Close its window (X), then click Try again. Setup never closes it for you.");
         string? backup = null;
         try
         {
@@ -326,7 +338,7 @@ public static class SetupEngine
             // 3. What is there now. The uninstaller came with the files: this Setup without anything to install.
             installed.Add(Product.LogName);
             installed.Add(Product.ManifestName);
-            if (previous is not null && SamePath(previous.Folder, folder)) RemoveOldFiles(folder, installed, log);
+            if (previous is not null && SamePath(previous.Folder, folder)) RemoveOldFiles(folder, installed, previous.Name, log);
             WriteManifest(folder, installed);
             progress?.Invoke(0.9);
 
@@ -336,14 +348,14 @@ public static class SetupEngine
             if (options.StartMenuShortcut)
             {
                 var link = Path.Combine(options.StartMenuFolder, Product.ShortcutName);
-                ShellLink.Create(link, exe, folder, "ShowBright: scenes, camera and pen for Google Meet");
+                ShellLink.Create(link, exe, folder, "Matsne: scenes, camera and pen for Google Meet");
                 changed.Add(link);
                 log.Add($"Start menu: {link}");
             }
             if (options.DesktopShortcut)
             {
                 var link = Path.Combine(options.DesktopFolder, Product.ShortcutName);
-                ShellLink.Create(link, exe, folder, "ShowBright: scenes, camera and pen for Google Meet");
+                ShellLink.Create(link, exe, folder, "Matsne: scenes, camera and pen for Google Meet");
                 changed.Add(link);
                 log.Add($"Desktop: {link}");
             }
@@ -357,13 +369,17 @@ public static class SetupEngine
                 log.Add("Added to Settings > Apps > Installed apps.");
             }
 
-            // 6. ShowBright is in place: the Teaching Studio it replaces goes.
-            if (previous is not null) RemoveOld(previous.Folder, folder, options, log);
+            // 6. Matsne is in place: the program with the old name that it replaces goes.
+            if (previous is { Old: { } replaced })
+            {
+                TakeOverAssistants(Path.Combine(previous.Folder, replaced.CliName), folder, log);
+                RemoveOld(replaced, previous.Folder, folder, options, log);
+            }
             if (backup is not null) RemoveEarlierBackups(backup, log);
             progress?.Invoke(1);
             log.Add("INSTALLED");
             log.Save(Path.Combine(folder, Product.LogName));
-            return new SetupOutcome(SetupResult.Done, $"ShowBright {Product.Version} is installed in {folder}.", backup);
+            return new SetupOutcome(SetupResult.Done, $"Matsne {Product.Version} is installed in {folder}.", backup);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Security.SecurityException
                                        or System.Runtime.InteropServices.COMException)
@@ -371,7 +387,7 @@ public static class SetupEngine
             var message = ex is UnauthorizedAccessException
                 ? $"Setup may not write to {folder}. Choose a folder in your user profile, such as {Product.DefaultFolder}."
                 : ex is IOException && IsAppRunning(folder)
-                    ? "ShowBright was started while Setup was copying. Close it, then click Try again."
+                    ? "Matsne was started while Setup was copying. Close it, then click Try again."
                     : ex.Message;
             log.Add("FAILED: " + ex.Message);
             if (backup is not null) message += $" The previous version is safe in {backup}.";
@@ -403,12 +419,12 @@ public static class SetupEngine
         }
     }
 
-    /// <summary>A part of .NET that every ShowBright since 2.8 has in its folder.</summary>
+    /// <summary>A part of .NET that every Matsne since 2.8 has in its folder.</summary>
     private const string DotNetName = "coreclr.dll";
 
-    /// <summary>Why ShowBright can't run on this Windows, or null when it can.</summary>
+    /// <summary>Why Matsne can't run on this Windows, or null when it can.</summary>
     public static string? WindowsProblem => WindowsBuild.Current < 19041
-        ? "ShowBright needs Windows 11, or Windows 10 version 2004 or newer. Update Windows, then start Setup again."
+        ? "Matsne needs Windows 11, or Windows 10 version 2004 or newer. Update Windows, then start Setup again."
         : null;
 
     /// <summary>Why there is no room for the files and the backup, or null when there is.</summary>
@@ -431,31 +447,31 @@ public static class SetupEngine
         folder is null || !Directory.Exists(folder) ? 0 : new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length);
 
     /// <summary>
-    /// Removes the Teaching Studio that ShowBright replaces: its files, its shortcuts and its Installed apps entry. The
-    /// backup and the settings stay. What can't be removed is only written to the log: ShowBright is installed already.
+    /// Removes the program with an earlier name that Matsne replaces: its files, its shortcuts and its Installed apps entry. The
+    /// backup and the settings stay. What can't be removed is only written to the log: Matsne is installed already.
     /// </summary>
-    private static void RemoveOld(string oldFolder, string newFolder, InstallOptions options, SetupLog log)
+    private static void RemoveOld(OldProduct old, string oldFolder, string newFolder, InstallOptions options, SetupLog log)
     {
         try
         {
-            foreach (var folder in new[] { options.StartMenuFolder, options.DesktopFolder }) RemoveShortcut(Path.Combine(folder, OldProduct.ShortcutName), oldFolder, log);
+            foreach (var folder in new[] { options.StartMenuFolder, options.DesktopFolder }) RemoveShortcut(Path.Combine(folder, old.ShortcutName), oldFolder, log);
             if (!SamePath(oldFolder, newFolder))
             {
-                RemoveOldFiles(oldFolder, [], log);
+                RemoveOldFiles(oldFolder, [], old.Name, log);
                 if (Directory.Exists(oldFolder) && !Directory.EnumerateFileSystemEntries(oldFolder).Any()) Directory.Delete(oldFolder);
             }
-            if (options.Register) Unregister(OldProduct.UninstallKey, oldFolder);
+            if (options.Register) Unregister(old.UninstallKey, oldFolder);
             ShellChange.Refresh();
-            log.Add($"Replaced {OldProduct.Name} in {oldFolder}.");
+            log.Add($"Replaced {old.Name} in {oldFolder}.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or System.Runtime.InteropServices.COMException)
         {
-            log.Add($"{OldProduct.Name} could not be removed completely from {oldFolder}: {ex.Message}");
+            log.Add($"{old.Name} could not be removed completely from {oldFolder}: {ex.Message}");
         }
     }
 
     /// <summary>Deletes what an earlier Setup put into the folder, except <paramref name="keep"/>.</summary>
-    private static void RemoveOldFiles(string folder, IEnumerable<string> keep, SetupLog log)
+    private static void RemoveOldFiles(string folder, IEnumerable<string> keep, string name, SetupLog log)
     {
         var kept = keep.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var removed = 0;
@@ -466,10 +482,10 @@ public static class SetupEngine
             removed++;
         }
         DeleteEmptyFolders(folder);
-        log.Add($"Removed {removed} files of {OldProduct.Name}.");
+        log.Add($"Removed {removed} files of {name}.");
     }
 
-    /// <summary>Starts the installed ShowBright.</summary>
+    /// <summary>Starts the installed Matsne.</summary>
     public static void Launch(string folder) =>
         Process.Start(new ProcessStartInfo(Path.Combine(folder, Product.ExeName)) { UseShellExecute = true, WorkingDirectory = folder })?.Dispose();
 
@@ -495,7 +511,7 @@ public static class SetupEngine
 
     /// <summary>
     /// Removes the files Setup installed, its shortcuts and the Installed apps entry. Keeps the settings
-    /// (%APPDATA%\ShowBright), backups, OBS's profile and scenes, and any file Setup did not install.
+    /// (%APPDATA%\Matsne), backups, OBS's profile and scenes, and any file Setup did not install.
     /// </summary>
     public static SetupOutcome Uninstall(string folder, InstallOptions? shortcuts = null, bool unregister = true, Action<string>? report = null)
     {
@@ -504,9 +520,9 @@ public static class SetupEngine
         folder = Path.GetFullPath(folder).TrimEnd('\\');
         using var hold = HoldAssistants(folder);
         if (IsAppRunning(folder))
-            return new SetupOutcome(SetupResult.AppRunning, "ShowBright is open. Close its window (X), then click Try again.");
+            return new SetupOutcome(SetupResult.AppRunning, "Matsne is open. Close its window (X), then click Try again.");
         if (!File.Exists(Path.Combine(folder, Product.ExeName)) && !File.Exists(Path.Combine(folder, Product.ManifestName)))
-            return new SetupOutcome(SetupResult.Failed, $"ShowBright is not installed in {folder}.");
+            return new SetupOutcome(SetupResult.Failed, $"Matsne is not installed in {folder}.");
 
         try
         {
@@ -532,7 +548,7 @@ public static class SetupEngine
             if (self is not null && Inside(folder, Path.GetFileName(self)) is { } inside && SamePath(self, inside)) DeleteAfterExit(self, folder);
             else if (Directory.Exists(folder) && !Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);
             log.Add("REMOVED");
-            return new SetupOutcome(SetupResult.Done, "ShowBright was removed.");
+            return new SetupOutcome(SetupResult.Done, "Matsne was removed.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -541,23 +557,29 @@ public static class SetupEngine
         }
     }
 
-    /// <summary>The AI programs that were connected would go on looking for ShowBright: the command line takes it out of their settings.</summary>
-    private static void DisconnectAssistants(string folder, SetupLog log)
+    /// <summary>The AI programs that were connected would go on looking for Matsne: the command line takes it out of their settings.</summary>
+    private static void DisconnectAssistants(string folder, SetupLog log) => RunCommandLine(folder, "mcp-disconnect", log);
+
+    /// <summary>The AI programs that were connected to the program with the old name start Matsne from now on.</summary>
+    private static void TakeOverAssistants(string oldCommandLine, string folder, SetupLog log) =>
+        RunCommandLine(folder, $"mcp-take-over \"{oldCommandLine}\"", log);
+
+    private static void RunCommandLine(string folder, string arguments, SetupLog log)
     {
-        var cli = Path.Combine(folder, "ShowBright.Cli.exe");
+        var cli = Path.Combine(folder, "Matsne.Cli.exe");
         if (!File.Exists(cli)) return;
         try
         {
-            using var process = Process.Start(new ProcessStartInfo(cli, "mcp-disconnect") { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = folder });
+            using var process = Process.Start(new ProcessStartInfo(cli, arguments) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = folder });
             if (process is null) return;
             if (process.WaitForExit(TimeSpan.FromSeconds(60))) return;
             process.Kill(entireProcessTree: true);
             process.WaitForExit(TimeSpan.FromSeconds(5));
-            log.Add("The AI programs did not answer; ShowBright may still be in their settings.");
+            log.Add("The AI programs did not answer; their settings may still be as before.");
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
-            log.Add("ShowBright may still be in the settings of AI programs: " + ex.Message);
+            log.Add("The settings of the AI programs may still be as before: " + ex.Message);
         }
     }
 

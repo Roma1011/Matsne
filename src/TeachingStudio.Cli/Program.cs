@@ -1,12 +1,13 @@
 using TeachingStudio.Core.Obs;
 using TeachingStudio.Core.Studio;
 
-// ShowBright command line: the same engine as the control panel, for setup, diagnostics and
+// Matsne command line: the same engine as the control panel, for setup, diagnostics and
 // automation (Stream Deck, scripts). Run without arguments for help.
 
 // AI programs start this one. Before anything else: it must neither read settings nor write a word of its own.
 if (args is ["mcp", ..]) return await TeachingStudio.Cli.AssistantHost.RunAsync(ownData: args.Contains("--data"));
 if (args is ["mcp-disconnect"]) return TeachingStudio.Cli.AssistantHost.Disconnect();
+if (args is ["mcp-take-over", var oldProgram]) return TeachingStudio.Cli.AssistantHost.TakeOver(oldProgram);
 
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 var store = new StudioConfigStore();
@@ -46,7 +47,7 @@ try
     // itself, and switching OBS's scenes from here would change nothing viewers see.
     if (studio.Config.Engine == OutputEngine.BuiltIn)
     {
-        Console.Error.WriteLine($"“{command}” drives OBS, but ShowBright builds the viewers' picture itself (built-in engine). " +
+        Console.Error.WriteLine($"“{command}” drives OBS, but Matsne builds the viewers' picture itself (built-in engine). " +
                                 "Use the control panel and its hotkeys, or switch to OBS in Settings → What builds the viewers' picture.");
         return 2;
     }
@@ -130,7 +131,7 @@ try
             }
             var key = args[1].Equals("live", StringComparison.OrdinalIgnoreCase)
                 ? studio.Config.Scenes.FirstOrDefault(s => s.ObsName == studio.CurrentProgramScene)?.Key
-                  ?? throw new InvalidOperationException("No ShowBright scene is live.")
+                  ?? throw new InvalidOperationException("No Matsne scene is live.")
                 : args[1];
             Console.WriteLine(Arg(2, "on, off or toggle").ToLowerInvariant() switch
             {
@@ -165,7 +166,7 @@ try
             var id = args.Length > 2 ? args[2] : StudioDefaults.Camera;
             await studio.SetSourceMirrorAsync(id, mirror);
             Console.WriteLine($"{studio.Config.FindSource(id)!.ObsName}: {(mirror ? "mirrored (flipped left-right)" : "not mirrored")}" +
-                              (studio.IsStudioCollectionActive ? "" : " — saved; applied when ShowBright's scene collection is active."));
+                              (studio.IsStudioCollectionActive ? "" : " — saved; applied when Matsne's scene collection is active."));
             break;
         }
 
@@ -230,14 +231,14 @@ static string ReadSecret()
 }
 
 static void PrintHelp() => Console.WriteLine("""
-    ShowBright CLI
+    Matsne CLI
 
     Every command except mcp, windows and password drives OBS, so it works only with the OBS engine
     (Settings → What builds the viewers' picture).
 
-      mcp                    For AI programs: lets them work with ShowBright (Settings → AI assistants)
+      mcp                    For AI programs: lets them work with Matsne (Settings → AI assistants)
       status                 Connection, video settings, scenes and source status
-      setup                  Create/repair ShowBright's profile and scene collection (backs up first)
+      setup                  Create/repair Matsne's profile and scene collection (backs up first)
       sync [--watch]         Bind window sources to their current windows and apply crops
       scene <key|name>       Show a scene of the panel, by its name
       layout coding "<name>" Live Coding layout: "Code only" or "Code + slides"

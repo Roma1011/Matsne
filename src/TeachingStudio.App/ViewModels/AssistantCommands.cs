@@ -57,7 +57,7 @@ public sealed class AssistantCommands(MainViewModel main)
     {
         var who = NameOf(call.Client);
         if (await AskUserAsync(who, null) is { } no) return new AssistantAnswer(no, true);
-        if (_met.Add(who)) main.Log($"{who} is connected to ShowBright.");
+        if (_met.Add(who)) main.Log($"{who} is connected to Matsne.");
         Arguments arguments;
         try { arguments = new Arguments(call.Tool, call.Arguments); }
         catch (NotDone e) { return new AssistantAnswer(e.Message, true); }
@@ -79,10 +79,10 @@ public sealed class AssistantCommands(MainViewModel main)
     /// the assistant.
     /// </summary>
     /// <param name="who">The assistant.</param>
-    /// <param name="wish">What viewers would see; null for working in ShowBright at all.</param>
+    /// <param name="wish">What viewers would see; null for working in Matsne at all.</param>
     private async Task<string?> AskUserAsync(string who, string? wish)
     {
-        const string No = "The user has just said no in ShowBright. Do not try it again unless they ask you to.";
+        const string No = "The user has just said no in Matsne. Do not try it again unless they ask you to.";
         var aboutViewers = wish is not null;
         var until = DateTime.UtcNow + AnswerWait;
         for (;;)
@@ -95,7 +95,7 @@ public sealed class AssistantCommands(MainViewModel main)
             var mine = question is null || (!aboutViewers && !question.IsAboutViewers);
             if (question is null)
             {
-                main.Log(aboutViewers ? $"{who} asks for your agreement. {wish}" : $"{who} asks whether it may work in ShowBright.");
+                main.Log(aboutViewers ? $"{who} asks for your agreement. {wish}" : $"{who} asks whether it may work in Matsne.");
                 question = main.AskAboutAssistant(who, wish);
             }
 
@@ -110,14 +110,14 @@ public sealed class AssistantCommands(MainViewModel main)
             if (!question.Answered.Result)
             {
                 // Several calls can have waited for the same answer; it is told once.
-                if (DateTime.UtcNow >= _no.Until || _no.AboutViewers != aboutViewers) main.Log(aboutViewers ? $"You did not let {Inside(who)} change what viewers see." : $"You did not let {Inside(who)} work in ShowBright.");
+                if (DateTime.UtcNow >= _no.Until || _no.AboutViewers != aboutViewers) main.Log(aboutViewers ? $"You did not let {Inside(who)} change what viewers see." : $"You did not let {Inside(who)} work in Matsne.");
                 _no = (DateTime.UtcNow + QuietAfterNo, aboutViewers);
                 return No;
             }
             if (!aboutViewers && !Settings.Allowed)
             {
                 main.AllowAssistants(alsoShow: false);
-                main.Log("AI assistants may work in ShowBright.", LogLevel.Success);
+                main.Log("AI assistants may work in Matsne.", LogLevel.Success);
             }
             if (aboutViewers && question.Always && !Settings.MayShow)
             {
@@ -128,8 +128,8 @@ public sealed class AssistantCommands(MainViewModel main)
         }
 
         string Unanswered() => aboutViewers
-            ? "ShowBright asked the user, who did not answer in time. Nothing was changed. Ask them whether you should try again; a small window of ShowBright then waits for their click on Allow."
-            : "ShowBright is asking the user right now, in a small window of its own. Tell them to click Allow there, then try again.";
+            ? "Matsne asked the user, who did not answer in time. Nothing was changed. Ask them whether you should try again; a small window of Matsne then waits for their click on Allow."
+            : "Matsne is asking the user right now, in a small window of its own. Tell them to click Allow there, then try again.";
     }
 
     private async Task<AssistantAnswer> TryAsync(string who, string tool, Arguments arguments)
@@ -191,7 +191,7 @@ public sealed class AssistantCommands(MainViewModel main)
             case "hide_from_screen": return (HideOverlay(a, a.Needed("what")), null);
             case "get_sessions": return (Sessions(), null);
             case "save_session": return (SaveSession(a), null);
-            default: throw new NotDone($"ShowBright has no tool called {tool}.");
+            default: throw new NotDone($"Matsne has no tool called {tool}.");
         }
     }
 
@@ -206,7 +206,7 @@ public sealed class AssistantCommands(MainViewModel main)
             ["audience_view_is_open"] = main.IsStudentViewOpen,
             ["streaming_now"] = main.Live.IsRunning,
             ["recording_now"] = main.Recording.IsRecording,
-            ["changing_what_viewers_see"] = Settings.MayShow ? "allowed" : "ShowBright asks the user each time",
+            ["changing_what_viewers_see"] = Settings.MayShow ? "allowed" : "Matsne asks the user each time",
             ["scenes"] = new JsonArray([.. config.PanelKeys().Select(Describe)]),
         }.ToJsonString(Written);
 
@@ -269,7 +269,7 @@ public sealed class AssistantCommands(MainViewModel main)
         if (kind is "whiteboard" or "break" or "free_share")
         {
             var key = kind switch { "whiteboard" => LessonPlan.Whiteboard, "break" => LessonPlan.Break, _ => StudioDefaults.ShareScene };
-            if (_studio.UsesObs && kind != "free_share") throw new NotDone("The whiteboard and the break need ShowBright's own engine, and OBS is chosen in Settings.");
+            if (_studio.UsesObs && kind != "free_share") throw new NotDone("The whiteboard and the break need Matsne's own engine, and OBS is chosen in Settings.");
             if (_studio.Config.PanelKeys().Contains(key)) throw new NotDone($"{TileName(key)} is on the panel already.");
             main.AddTile(key, TileName(key));
             return $"{TileName(key)} is on the panel, last in the order. Its id is {key}.{(name is null && hotkey is null ? "" : " It keeps its own name and hotkey.")}";
@@ -367,8 +367,8 @@ public sealed class AssistantCommands(MainViewModel main)
         var sources = _studio.PartsOf(scene).Select(_studio.Config.FindSource).OfType<SourceDefinition>().ToList();
         if (scene.Type is SceneType.Window or SceneType.Split && sources.FirstOrDefault(s => s.Program is not null && _studio.WindowNow(s.Id) is null)?.Program is { } closed)
             text += closed.NeedsClick
-                ? $" {closed.Name} is not open. It is none of the installed programs, so ShowBright starts it for the first time only when the user clicks the scene."
-                : $" {closed.Name} is not open; ShowBright opens it when the scene is shown.";
+                ? $" {closed.Name} is not open. It is none of the installed programs, so Matsne starts it for the first time only when the user clicks the scene."
+                : $" {closed.Name} is not open; Matsne opens it when the scene is shown.";
         if (sources.Any(s => s.OneWindow && s.Match.Executables.Any(ShareCandidateViewModel.IsBrowser) && s.Program?.Arguments?.Contains("--app", StringComparison.Ordinal) != true))
             text += " " + ShareCandidateViewModel.BrowserHint + " A scene that shows clean_browser hides the user's own tabs.";
         if (scene.Type == SceneType.Slides) text += " It shows something as soon as the user starts the slide show in PowerPoint.";
@@ -396,7 +396,7 @@ public sealed class AssistantCommands(MainViewModel main)
             case StudioDefaults.ShareScene:
                 throw new NotDone("With Free share the user picks the window themself. To show a certain window, add a scene for it.");
             case LessonPlan.Whiteboard or LessonPlan.Break when _studio.UsesObs:
-                throw new NotDone("The whiteboard and the break need ShowBright's own engine, and OBS is chosen in Settings.");
+                throw new NotDone("The whiteboard and the break need Matsne's own engine, and OBS is chosen in Settings.");
             case LessonPlan.Whiteboard:
                 NeedsShowing(a, "It would show viewers the whiteboard.");
                 await main.ShowPlannedAsync(key, 0);
@@ -413,21 +413,21 @@ public sealed class AssistantCommands(MainViewModel main)
         return ("", async () =>
         {
             if (await Task.WhenAny(showing, Task.Delay(ShowWait)) == showing) return Result(await showing);
-            return $"ShowBright is still opening the program. Viewers see “{scene!.DisplayName}” by itself when its window is there; until then they see {Seen}.";
+            return $"Matsne is still opening the program. Viewers see “{scene!.DisplayName}” by itself when its window is there; until then they see {Seen}.";
         });
 
         string Result(string? problem) => problem is null ? $"Viewers see “{scene!.DisplayName}” now." + Audience() : throw new NotDone(problem);
     }
 
     /// <summary>It would be wrong to tell the user that people see it.</summary>
-    private string Audience() => main.UsesObs || main.IsStudentViewOpen || main.Live.IsRunning || main.Recording.IsRecording ? "" : " But the audience view is closed, so nobody is watching yet: the user opens it in ShowBright.";
+    private string Audience() => main.UsesObs || main.IsStudentViewOpen || main.Live.IsRunning || main.Recording.IsRecording ? "" : " But the audience view is closed, so nobody is watching yet: the user opens it in Matsne.";
 
     private static string Minutes(int minutes) => minutes == 1 ? "1 minute" : $"{minutes} minutes";
 
     private string Overlay(Arguments a, string what, int? minutes, string? text)
     {
         var cards = main.Cards;
-        if (!cards.CanShow) throw new NotDone("This needs ShowBright's own engine, and OBS is chosen in Settings.");
+        if (!cards.CanShow) throw new NotDone("This needs Matsne's own engine, and OBS is chosen in Settings.");
         if (minutes is not null && what != "timer") throw new NotDone("“minutes” goes only with timer.");
         if (text is not null && what == "timer") throw new NotDone("“text” goes only with message and link.");
         switch (what)
@@ -503,7 +503,7 @@ public sealed class AssistantCommands(MainViewModel main)
         }).ToList();
         if (parts.Count is 0 or > 100) throw new NotDone("A session has between 1 and 100 parts.");
         // The window for sessions keeps what it shows and would write over this.
-        if (Application.Current.Windows.OfType<LessonWindow>().Any(w => w.IsVisible)) throw new NotDone("The user is working on the sessions in ShowBright now. Ask them to close that window first.");
+        if (Application.Current.Windows.OfType<LessonWindow>().Any(w => w.IsVisible)) throw new NotDone("The user is working on the sessions in Matsne now. Ask them to close that window first.");
 
         var plans = _studio.Config.Lessons;
         var there = plans.FirstOrDefault(p => p.Name.Equals(name, StringComparison.CurrentCultureIgnoreCase));
@@ -631,7 +631,7 @@ public sealed class AssistantCommands(MainViewModel main)
         return path;
     }
 
-    /// <summary>The hotkey as ShowBright writes it; "" for none. It has to be free.</summary>
+    /// <summary>The hotkey as Matsne writes it; "" for none. It has to be free.</summary>
     private string Hotkey(string typed, SceneDefinition? scene)
     {
         if (typed.Trim().Length == 0) return "";

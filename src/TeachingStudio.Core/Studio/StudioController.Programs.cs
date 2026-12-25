@@ -35,7 +35,7 @@ public sealed partial class StudioController
         {
             ObsName = FreeSourceName(file.Name), Kind = SourceKind.Window, OneWindow = true, Program = file,
             Match = new WindowMatchRule { Executables = [file.ExeName] }, Fallback = WindowFallback.ExactTitleOnly,
-            Description = $"The program {file.Path}. When it is not open, ShowBright opens it.",
+            Description = $"The program {file.Path}. When it is not open, Matsne opens it.",
         };
         Config.Sources.Add(source);
         return source.Id;
@@ -43,7 +43,7 @@ public sealed partial class StudioController
 
     /// <summary>
     /// The sources of a scene whose programs have to be opened before it can be shown. Empty when everything is there, and
-    /// also when a window is missing that ShowBright can't open by itself.
+    /// also when a window is missing that Matsne can't open by itself.
     /// </summary>
     public IReadOnlyList<string> ProgramsToOpen(SceneDefinition scene)
     {

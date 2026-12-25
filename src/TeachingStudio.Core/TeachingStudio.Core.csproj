@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <AssemblyName>ShowBright.Core</AssemblyName>
+    <AssemblyName>Matsne.Core</AssemblyName>
     <RootNamespace>TeachingStudio.Core</RootNamespace>
   </PropertyGroup>
   <ItemGroup>

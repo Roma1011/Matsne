@@ -77,7 +77,7 @@ public sealed class WizardViewModel : ObservableObject
     public ICommand CancelCommand { get; }
     public ICommand BrowseCommand { get; }
 
-    public string WindowTitle => IsUninstallMode ? "Remove ShowBright" : $"ShowBright {Product.Version} Setup";
+    public string WindowTitle => IsUninstallMode ? "Remove Matsne" : $"Matsne {Product.Version} Setup";
     public string ModeTitle => IsUninstallMode ? "Remove" : "Setup";
     public string VersionText => $"Version {Product.Version}";
 
@@ -116,19 +116,19 @@ public sealed class WizardViewModel : ObservableObject
     public bool IsRemovePage => Page == WizardPage.Remove;
     public bool IsRemovedPage => Page == WizardPage.Removed;
 
-    /// <summary>An older (or the same) ShowBright is installed: Setup updates it.</summary>
+    /// <summary>An older (or the same) Matsne is installed: Setup updates it.</summary>
     public bool IsUpdate => _installed is not null;
     public bool ShowWhatsNew => WhatsNew.Count > 0;
 
     public string Heading => Page switch
     {
-        WizardPage.Welcome => _installed is { OldName: true } ? "Teaching Studio is now ShowBright" : IsUpdate ? "Update ShowBright" : "Install ShowBright",
+        WizardPage.Welcome => _installed is { Old: { } old } ? $"{old.Name} is now Matsne" : IsUpdate ? "Update Matsne" : "Install Matsne",
         WizardPage.Options => "Choose where to install",
-        WizardPage.Progress => IsUninstallMode ? "Removing ShowBright…" : "Installing ShowBright…",
-        WizardPage.Done => HasBackup ? "ShowBright is updated" : "ShowBright is installed",
-        WizardPage.Problem => IsAppRunning ? "Close ShowBright first" : IsUninstallMode ? "ShowBright could not be removed" : "Setup could not finish",
-        WizardPage.Remove => "Remove ShowBright",
-        _ => "ShowBright was removed",
+        WizardPage.Progress => IsUninstallMode ? "Removing Matsne…" : "Installing Matsne…",
+        WizardPage.Done => HasBackup ? "Matsne is updated" : "Matsne is installed",
+        WizardPage.Problem => IsAppRunning ? "Close Matsne first" : IsUninstallMode ? "Matsne could not be removed" : "Setup could not finish",
+        WizardPage.Remove => "Remove Matsne",
+        _ => "Matsne was removed",
     };
 
     public string Intro => Page switch
@@ -136,14 +136,14 @@ public sealed class WizardViewModel : ObservableObject
         WizardPage.Welcome =>
             "Switch your scenes with one click or a hotkey, show your camera and draw on any window, " +
             "while viewers see one clean 1920×1080 picture: never your desktop, notifications or other tabs. No OBS needed.",
-        WizardPage.Options => "ShowBright is installed for your Windows account only. No administrator rights are needed.",
+        WizardPage.Options => "Matsne is installed for your Windows account only. No administrator rights are needed.",
         WizardPage.Progress => "This takes a few seconds.",
         WizardPage.Done => _doneText,
         WizardPage.Problem => IsAppRunning
             ? "Its files can't be replaced while it is open. Nothing was changed."
             : "Nothing else was changed. Fix what is described below, then try again.",
-        WizardPage.Remove => $"ShowBright {SetupEngine.VersionOf(Folder)} will be removed from {Folder}.",
-        _ => "Your settings are kept: install ShowBright again and it carries on where you left off.",
+        WizardPage.Remove => $"Matsne {SetupEngine.VersionOf(Folder)} will be removed from {Folder}.",
+        _ => "Your settings are kept: install Matsne again and it carries on where you left off.",
     };
 
     /// <summary>What Setup is about to do, shown on the Welcome page.</summary>
@@ -155,14 +155,14 @@ public sealed class WizardViewModel : ObservableObject
             if (_payload is null || !_payload.HasApp)
                 return "This copy of Setup contains no program files (it was built without them). Download Setup again.";
             if (_installed is null)
-                return $"Setup installs ShowBright {Product.Version}. It builds the viewers' picture itself, so nothing else is needed. " +
+                return $"Setup installs Matsne {Product.Version}. It builds the viewers' picture itself, so nothing else is needed. " +
                        "When it first starts, its setup guide helps you choose your screen and camera.";
             var where = $"in {_installed.Folder}";
-            if (_installed.OldName)
-                return $"Teaching Studio {_installed.Version} is installed {where}. Setup replaces it with ShowBright {Product.Version}: the same program with a new name.";
+            if (_installed.Old is not null)
+                return $"{_installed.Name} {_installed.Version} is installed {where}. Setup replaces it with Matsne {Product.Version}: the same program with a new name.";
             if (_installed.Version == Product.Version)
-                return $"ShowBright {Product.Version} is already installed {where}. Setup copies its files again (a repair).";
-            return $"ShowBright {_installed.Version} is installed {where}. Setup updates it to {Product.Version}.";
+                return $"Matsne {Product.Version} is already installed {where}. Setup copies its files again (a repair).";
+            return $"Matsne {_installed.Version} is installed {where}. Setup updates it to {Product.Version}.";
         }
     }
 
@@ -234,15 +234,15 @@ public sealed class WizardViewModel : ObservableObject
     public string ShortcutText =>
         (StartMenu, Desktop) switch
         {
-            (true, true) => "Start it from the Start menu or the desktop: ShowBright.",
-            (true, false) => "Start it from the Start menu: ShowBright.",
-            (false, true) => "Start it from the desktop: ShowBright.",
+            (true, true) => "Start it from the Start menu or the desktop: Matsne.",
+            (true, false) => "Start it from the Start menu: Matsne.",
+            (false, true) => "Start it from the desktop: Matsne.",
             _ => $"Start it from {Path.Combine(Folder, Product.ExeName)}.",
         };
 
     public string NextStepText => HasBackup
-        ? (_installed is { OldName: true } ? "If Teaching Studio was pinned to the taskbar, pin ShowBright there again. " : "") +
-          "Your settings are kept. ShowBright now builds the viewers' picture itself: OBS is not needed (Settings can switch back to OBS). " +
+        ? (_installed is { Old: { } old } ? $"If {old.Name} was pinned to the taskbar, pin Matsne there again. AI programs such as Claude find Matsne after you restart them. " : "") +
+          "Your settings are kept. Matsne now builds the viewers' picture itself: OBS is not needed (Settings can switch back to OBS). " +
           "Click Open audience view and share that window in Google Meet."
         : "When it first starts, its setup guide walks you through your screens and your camera.";
 
@@ -360,11 +360,11 @@ public sealed class WizardViewModel : ObservableObject
         try { parent = Path.GetDirectoryName(Folder.Trim().TrimEnd('\\')); }
         catch (Exception ex) when (ex is ArgumentException or PathTooLongException) { /* what is typed there is no path */ }
         var owner = Application.Current?.MainWindow is { } window ? new WindowInteropHelper(window).Handle : IntPtr.Zero;
-        if (FolderDialog.Show(owner, "Choose where to install ShowBright", parent) is not { } chosen) return;
-        // Like other installers: a folder picked to install "into" gets its own ShowBright folder.
+        if (FolderDialog.Show(owner, "Choose where to install Matsne", parent) is not { } chosen) return;
+        // Like other installers: a folder picked to install "into" gets its own Matsne folder.
         if (!File.Exists(Path.Combine(chosen, Product.ExeName))
-            && !Path.GetFileName(chosen.TrimEnd('\\')).Equals("ShowBright", StringComparison.OrdinalIgnoreCase))
-            chosen = Path.Combine(chosen, "ShowBright");
+            && !Path.GetFileName(chosen.TrimEnd('\\')).Equals("Matsne", StringComparison.OrdinalIgnoreCase))
+            chosen = Path.Combine(chosen, "Matsne");
         Folder = chosen;
     }
 

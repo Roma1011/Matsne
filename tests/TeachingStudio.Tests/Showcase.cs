@@ -43,8 +43,8 @@ internal static class Showcase
 
         StudioDefaults.SetStudentLanguage(config, StudentTexts.For("en"));
 
-        using var slide = new DemoWindow("Why fireflies glow", Demo("slide"));
-        using var code = new DemoWindow("glow.js", Demo("code"));
+        using var slide = new DemoWindow("How swallows find home", Demo("slide"));
+        using var code = new DemoWindow("flock.js", Demo("code"));
         using var game = new DemoWindow("Lantern walk", Demo("game"));
         using var slideHalf = new DemoWindow("Slides", Demo("slidehalf"));
         using var codeHalf = new DemoWindow("Editor", Demo("codehalf"));
@@ -88,11 +88,11 @@ internal static class Showcase
 
         var plan = new LessonPlan
         {
-            Name = "Fireflies",
+            Name = "Swallows",
             Parts =
             [
                 new LessonPart { Title = "Welcome", Minutes = 5, Show = Key("Starting soon") },
-                new LessonPart { Title = "Why they glow", Minutes = 20, Show = Key("My talk"), Notes = "Dim the room before the video. Ask who has seen one this year." },
+                new LessonPart { Title = "How they find home", Minutes = 20, Show = Key("My talk"), Notes = "Show the map before the video. Ask who has a nest at home." },
                 new LessonPart { Title = "Break", Minutes = 10, Show = LessonPlan.Break },
                 new LessonPart { Title = "Draw them in code", Minutes = 15, Show = Key("Editor") },
                 new LessonPart { Title = "Questions", Minutes = 10 },
@@ -215,7 +215,9 @@ internal static class Showcase
         await Viewers("card-message");
         cards.HideAll();
         await Show("My talk");
-        cards.Link = "https://example.com/fireflies";
+        cards.Link = "https://example.com/swallows";
+        var code2 = Core.Text.QrCode.TryMake(cards.Link)!;
+        File.WriteAllLines(Path.Combine(folder, "qr.txt"), Enumerable.Range(0, code2.Size).Select(y => string.Concat(Enumerable.Range(0, code2.Size).Select(x => code2[x, y] ? '1' : '0'))));
         cards.ShowLinkCommand.Execute(null);
         await Task.Delay(700);
         await Viewers("card-link");

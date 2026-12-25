@@ -38,7 +38,7 @@ public static class AssistantTests
         {
             var hello = Ask(server, $$$$$"""{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"{{{{{wanted}}}}}","capabilities":{},"clientInfo":{"name":"claude-ai","version":"0.1"}}}""");
             Check.Equal(given, (string?)hello["result"]!["protocolVersion"]);
-            Check.Equal("showbright", (string?)hello["result"]!["serverInfo"]!["name"]);
+            Check.Equal("matsne", (string?)hello["result"]!["serverInfo"]!["name"]);
             Check.That(hello["result"]!["capabilities"]!["tools"] is JsonObject && hello["result"]!["instructions"] is not null, "nothing about the tools");
         }
         Check.Equal<string?>(null, server.HandleAsync("""{"jsonrpc":"2.0","method":"notifications/initialized"}""").Result);
@@ -62,7 +62,7 @@ public static class AssistantTests
         var server = Server(calls);
         var about = Ask(server, $$$$$"""{"jsonrpc":"2.0","id":1,"method":"server/discover","params":{{{{{{Meta}}}}}}}""")["result"]!;
         Check.Equal("2026-07-28", (string?)about["supportedVersions"]![0]);
-        Check.Equal("ShowBright", (string?)about["_meta"]!["io.modelcontextprotocol/serverInfo"]!["title"]);
+        Check.Equal("Matsne", (string?)about["_meta"]!["io.modelcontextprotocol/serverInfo"]!["title"]);
         foreach (var (method, more) in new[] { ("server/discover", ""), ("tools/list", "") })
         {
             var result = Ask(server, $$$$$"""{"jsonrpc":"2.0","id":2,"method":"{{{{{method}}}}}","params":{{{{{{Meta}}}}}{{{{{more}}}}}}}""")["result"]!;
@@ -139,7 +139,7 @@ public static class AssistantTests
     [Test]
     public static void TheWayToThePanelIsOpenOnlyWhileItRuns()
     {
-        var pipe = "ShowBright.Test." + Guid.NewGuid().ToString("N");
+        var pipe = "Matsne.Test." + Guid.NewGuid().ToString("N");
         var call = new AssistantCall("get_panel", new JsonObject { ["a"] = "ქართული\n\"" }, "me");
         Check.Equal(null, AssistantPipe.AskAsync(pipe, call, TimeSpan.FromMilliseconds(200)).Result, "nobody listens");
         using (var listener = new AssistantListener(pipe, async c =>
@@ -177,13 +177,18 @@ public static class AssistantTests
         using var others = AssistantStop.Listen(folder + "-other");
         Check.That(!mine.WaitOne(0), "it ends without being asked");
         using (AssistantStop.Hold(folder.ToUpperInvariant() + "\\")) Check.That(mine.WaitOne(0) && !others.WaitOne(0), "Setup reaches the wrong ones");
+        // The command line of version 2.11 listens to the name of then.
+        var place = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(folder).TrimEnd('\\').ToLowerInvariant())))[..16];
+        using var earlier = new EventWaitHandle(false, EventResetMode.ManualReset, @"Local\ShowBright.Assistant.Stop." + place);
+        using (AssistantStop.Hold(folder)) Check.That(earlier.WaitOne(0), "ShowBright's command line is not asked to end");
+        Check.That(!earlier.WaitOne(0), "it can't start again");
         Check.That(!mine.WaitOne(0), "after Setup it can't start any more");
     }
 
     // ------------------------------------------------------------------ connecting
 
     private static AssistantPlaces Places(string root) => new(Path.Combine(root, "home"), Path.Combine(root, "roaming"), Path.Combine(root, "local"));
-    private const string Exe = @"C:\Users\Nino O'Neil\AppData\Local\Programs\ShowBright\ShowBright.Cli.exe";
+    private const string Exe = @"C:\Users\Nino O'Neil\AppData\Local\Programs\Matsne\Matsne.Cli.exe";
 
     private static void InFolder(Action<string> test)
     {
@@ -210,7 +215,7 @@ public static class AssistantTests
         var older = Put("", places.Roaming, "Claude", "claude_desktop_config.json");
         var cursor = Path.Combine(places.Home, ".cursor", "mcp.json");
         Directory.CreateDirectory(Path.GetDirectoryName(cursor)!);
-        var code = Put("""{"inputs":[],"servers":{"showbright":{"type":"stdio","command":"C:\\old\\ShowBright.Cli.exe","args":["mcp"],"dev":{"watch":"x"}}}}""", places.Roaming, "Code", "User", "mcp.json");
+        var code = Put("""{"inputs":[],"servers":{"matsne":{"type":"stdio","command":"C:\\old\\Matsne.Cli.exe","args":["mcp"],"dev":{"watch":"x"}}}}""", places.Roaming, "Code", "User", "mcp.json");
 
         var apps = AssistantApp.All(places).Where(a => a.IsHere).ToList();
         Check.Sequence(["Claude", "Cursor", "Visual Studio Code"], apps.Select(a => a.Name));
@@ -220,19 +225,49 @@ public static class AssistantTests
         Check.That(apps.All(a => a.LinkTo(Exe) == AssistantLink.Connected && a.LinkTo(Exe.ToUpperInvariant()) == AssistantLink.Connected), "not all are connected");
 
         var after = JsonNode.Parse(File.ReadAllText(claude))!;
-        Check.Equal(Exe, (string?)after["mcpServers"]!["showbright"]!["command"]);
-        Check.Equal("mcp", (string?)after["mcpServers"]!["showbright"]!["args"]![0]);
+        Check.Equal(Exe, (string?)after["mcpServers"]!["matsne"]!["command"]);
+        Check.Equal("mcp", (string?)after["mcpServers"]!["matsne"]!["args"]![0]);
         Check.That(File.ReadAllText(claude).Contains("12345678901234567890") && File.ReadAllText(claude).Contains("ნინო") && File.ReadAllText(claude).Contains("O'Neil"), "something is written differently");
-        Check.Equal(Exe, (string?)JsonNode.Parse(File.ReadAllText(older))!["mcpServers"]!["showbright"]!["command"], "the other Claude");
-        Check.Equal("stdio", (string?)JsonNode.Parse(File.ReadAllText(cursor))!["mcpServers"]!["showbright"]!["type"]);
-        Check.Equal("x", (string?)JsonNode.Parse(File.ReadAllText(code))!["servers"]!["showbright"]!["dev"]!["watch"], "what the user added to the entry");
-        Check.That(File.Exists(claude + ".before-showbright"), "there is no copy of the settings before");
+        Check.Equal(Exe, (string?)JsonNode.Parse(File.ReadAllText(older))!["mcpServers"]!["matsne"]!["command"], "the other Claude");
+        Check.Equal("stdio", (string?)JsonNode.Parse(File.ReadAllText(cursor))!["mcpServers"]!["matsne"]!["type"]);
+        Check.Equal("x", (string?)JsonNode.Parse(File.ReadAllText(code))!["servers"]!["matsne"]!["dev"]!["watch"], "what the user added to the entry");
+        Check.That(File.Exists(claude + ".before-matsne"), "there is no copy of the settings before");
 
-        AssistantApp.DisconnectAll(places, @"D:\another\ShowBright.Cli.exe");
-        Check.That(apps.All(a => a.LinkTo(Exe) == AssistantLink.Connected), "another copy of ShowBright disconnects this one");
+        AssistantApp.DisconnectAll(places, @"D:\another\Matsne.Cli.exe");
+        Check.That(apps.All(a => a.LinkTo(Exe) == AssistantLink.Connected), "another copy of Matsne disconnects this one");
         AssistantApp.DisconnectAll(places, Exe);
-        Check.That(apps.All(a => a.LinkTo(Exe) == AssistantLink.None), "ShowBright is still in the settings");
+        Check.That(apps.All(a => a.LinkTo(Exe) == AssistantLink.None), "Matsne is still in the settings");
         Check.That(JsonNode.DeepEquals(JsonNode.Parse(Before), JsonNode.Parse(File.ReadAllText(claude))), "the settings are not as they were: " + File.ReadAllText(claude));
+    });
+
+    [Test]
+    public static void WhatStartedShowBrightStartsMatsne() => InFolder(root =>
+    {
+        const string Old = @"C:\Programs\ShowBright\ShowBright.Cli.exe";
+        var written = Old.Replace("\\", @"\\");
+        var command = Put("@echo off\r\necho %*>>\"%~dp0asked.txt\"\r\n", root, "claude.cmd");
+        var places = Places(root) with { ClaudeCommand = command };
+        var claude = Put("{\"mcpServers\":{\"files\":{\"command\":\"npx\"},\"showbright\":{\"command\":\"" + written + "\",\"args\":[\"mcp\"],\"env\":{\"A\":\"b\"}}}}", places.Local, "Claude-Data", "claude_abc", "claude_desktop_config.json");
+        var second = Put("{}", places.Roaming, "Claude", "claude_desktop_config.json"); // one that never had it does not stop the other
+        var elsewhere = "{\"mcpServers\":{\"showbright\":{\"command\":\"D:\\\\ShowBright.Cli.exe\",\"args\":[\"mcp\"]}}}";
+        var cursor = Put(elsewhere, places.Home, ".cursor", "mcp.json");
+        var codex = Put($"model = \"x\"\n\n[mcp_servers.showbright]\ncommand = '{Old}'\nargs = [\"mcp\"]\n\n[mcp_servers.showbright.tools.add_scene]\napproval_mode = \"approve\"\n", places.Home, ".codex", "config.toml");
+        Put("{\"mcpServers\":{\"showbright\":{\"type\":\"stdio\",\"command\":\"" + written + "\",\"args\":[\"mcp\"]}}}", places.Home, ".claude.json");
+
+        Check.Sequence(["Claude", "Claude Code", "Codex"], AssistantApp.TakeOver(places, Old, Exe));
+        var list = JsonNode.Parse(File.ReadAllText(claude))!["mcpServers"]!.AsObject();
+        Check.Sequence(["files", "matsne"], list.Select(e => e.Key));
+        Check.Equal(Exe, (string?)list["matsne"]!["command"]);
+        Check.Equal("b", (string?)list["matsne"]!["env"]!["A"], "what the user added to the entry");
+        Check.Equal(Exe, (string?)JsonNode.Parse(File.ReadAllText(second))!["mcpServers"]!["matsne"]!["command"]);
+        Check.Equal(elsewhere, File.ReadAllText(cursor), "a ShowBright from another folder is not the one that is replaced");
+        var text = File.ReadAllText(codex);
+        Check.That(!text.Contains("showbright", StringComparison.OrdinalIgnoreCase) && text.Contains("[mcp_servers.matsne.tools.add_scene]\napproval_mode = \"approve\"") && text.StartsWith("model = \"x\""), text);
+        var asked = File.ReadAllLines(Path.Combine(root, "asked.txt"));
+        Check.That(asked is ["mcp remove --scope user showbright", var add] && add.StartsWith("mcp add --scope user matsne --", StringComparison.Ordinal), string.Join(" / ", asked));
+        // Whoever connects by hand afterwards has it only once.
+        AssistantApp.All(places).Single(a => a.Name == "Cursor").Connect(Exe);
+        Check.Sequence(["matsne"], JsonNode.Parse(File.ReadAllText(cursor))!["mcpServers"]!.AsObject().Select(e => e.Key));
     });
 
     [Test]
@@ -263,21 +298,21 @@ public static class AssistantTests
         Check.Equal(AssistantLink.None, codex.LinkTo(Exe));
         codex.Connect(Exe);
         Check.Equal(AssistantLink.Connected, codex.LinkTo(Exe));
-        Check.Equal(Before + "\n[mcp_servers.showbright]\ncommand = \"" + Exe.Replace("\\", @"\\") + "\"\nargs = [\"mcp\"]\n", File.ReadAllText(file));
+        Check.Equal(Before + "\n[mcp_servers.matsne]\ncommand = \"" + Exe.Replace("\\", @"\\") + "\"\nargs = [\"mcp\"]\n", File.ReadAllText(file));
 
-        // Codex and the user add their own lines to it, and ShowBright moves to another folder.
-        const string Moved = @"D:\Apps\ShowBright\ShowBright.Cli.exe";
-        File.AppendAllText(file, "enabled = true\n\n[mcp_servers.showbright.tools.add_scene]\napproval_mode = \"approve\"\n\n[tui]\ntheme = 1\n");
+        // Codex and the user add their own lines to it, and Matsne moves to another folder.
+        const string Moved = @"D:\Apps\Matsne\Matsne.Cli.exe";
+        File.AppendAllText(file, "enabled = true\n\n[mcp_servers.matsne.tools.add_scene]\napproval_mode = \"approve\"\n\n[tui]\ntheme = 1\n");
         Check.Equal(AssistantLink.OtherCopy, codex.LinkTo(Moved));
         codex.Connect(Moved);
         Check.Equal(AssistantLink.Connected, codex.LinkTo(Moved));
         var text = File.ReadAllText(file);
-        foreach (var kept in new[] { "enabled = true", "[mcp_servers.showbright.tools.add_scene]\napproval_mode = \"approve\"", "[tui]\ntheme = 1", $"command = '{Moved}'" }) Check.That(text.Contains(kept), $"“{kept}” is missing in {text}");
-        Check.Equal(1, text.Split("[mcp_servers.showbright]").Length - 1);
+        foreach (var kept in new[] { "enabled = true", "[mcp_servers.matsne.tools.add_scene]\napproval_mode = \"approve\"", "[tui]\ntheme = 1", $"command = '{Moved}'" }) Check.That(text.Contains(kept), $"“{kept}” is missing in {text}");
+        Check.Equal(1, text.Split("[mcp_servers.matsne]").Length - 1);
         codex.Disconnect();
         Check.Equal(Before + "\n[tui]\ntheme = 1\n", File.ReadAllText(file));
 
-        File.WriteAllText(file, "[mcp_servers]\nshowbright = { command = \"x\" }\n");
+        File.WriteAllText(file, "[mcp_servers]\nmatsne = { command = \"x\" }\n");
         try
         {
             codex.Connect(Exe);
@@ -297,11 +332,11 @@ public static class AssistantTests
         var places = Places(root) with { ClaudeCommand = command };
         Directory.CreateDirectory(places.Home);
         var claude = AssistantApp.All(places).Single(a => a.IsHere);
-        const string Plain = @"C:\Program Files\ShowBright\ShowBright.Cli.exe";
+        const string Plain = @"C:\Program Files\Matsne\Matsne.Cli.exe";
         Check.Equal(AssistantLink.None, claude.LinkTo(Plain));
         claude.Connect(Plain);
-        Check.Equal($"mcp add --scope user showbright -- \"{Plain}\" mcp", File.ReadAllText(Path.Combine(root, "asked.txt")).Trim());
-        Put("{\"mcpServers\":{\"showbright\":{\"type\":\"stdio\",\"command\":\"" + Plain.Replace("\\", @"\\") + "\",\"args\":[\"mcp\"]}}}", places.Home, ".claude.json");
+        Check.Equal($"mcp add --scope user matsne -- \"{Plain}\" mcp", File.ReadAllText(Path.Combine(root, "asked.txt")).Trim());
+        Put("{\"mcpServers\":{\"matsne\":{\"type\":\"stdio\",\"command\":\"" + Plain.Replace("\\", @"\\") + "\",\"args\":[\"mcp\"]}}}", places.Home, ".claude.json");
         Check.Equal(AssistantLink.Connected, claude.LinkTo(Plain));
         try
         {
@@ -372,7 +407,7 @@ public static class AssistantTests
         // No answer: the question stays, and the next try waits for the same one.
         await assistant.Refuses("get_panel", "{}", "click Allow");
         await assistant.Refuses("add_scene", """{"shows":"camera"}""", "click Allow");
-        Check.That(asked is [{ IsAboutViewers: false, Title: "Claude wants to work in ShowBright" }] && main.HasNoTiles, "it was asked twice, or a scene was added");
+        Check.That(asked is [{ IsAboutViewers: false, Title: "Claude wants to work in Matsne" }] && main.HasNoTiles, "it was asked twice, or a scene was added");
 
         // No: everything that waits hears it, and trying again at once does not bring the question back.
         var waiting = new[] { assistant.Try("get_panel"), assistant.Try("add_scene", """{"shows":"camera"}""") };
@@ -491,7 +526,7 @@ public static class AssistantTests
         var scenes = panel["scenes"]!.AsArray();
         Check.Sequence(["slides", "picture", "program", "side_by_side", "whiteboard", "break", "free_share", "clean_browser", "camera"], scenes.Select(s => (string?)s!["shows"]));
         Check.That((bool)scenes[2]!["is_open"]! && ((string)scenes[2]!["program"]!).Contains("Assistant window"), "the window is not in it: " + scenes[2]);
-        Check.Equal("ShowBright asks the user each time", (string?)panel["changing_what_viewers_see"]);
+        Check.Equal("Matsne asks the user each time", (string?)panel["changing_what_viewers_see"]);
 
         // What can't be there twice, does not go together, or is written wrongly.
         await assistant.Refuses("add_scene", """{"shows":"camera"}""", "already");
@@ -701,7 +736,7 @@ public static class AssistantTests
     {
         foreach (var (client, name) in new[]
                  {
-                     ("claude-ai", "Claude"), ("claude-code", "Claude Code"), ("local-agent-mode-showbright", "Claude"), ("cursor-vscode", "Cursor"), ("codex-mcp-client", "Codex"),
+                     ("claude-ai", "Claude"), ("claude-code", "Claude Code"), ("local-agent-mode-matsne", "Claude"), ("cursor-vscode", "Cursor"), ("codex-mcp-client", "Codex"),
                      ("Visual Studio Code", "Visual Studio Code"), ("", "An AI assistant"), ("My\nAgent\u202E", "My Agent"), (new string('x', 200), new string('x', 40)),
                  })
             Check.Equal(name, AssistantCommands.NameOf(client));
@@ -711,7 +746,7 @@ public static class AssistantTests
     public static void TheSettingsPageConnectsAndAllows() => PanelTests.InPanel(StudioDefaults.Create(), async (main, folder) =>
     {
         var places = Places(folder);
-        var exe = Put("", folder, "ShowBright.Cli.exe");
+        var exe = Put("", folder, "Matsne.Cli.exe");
         Put("{ broken", places.Roaming, "Claude", "claude_desktop_config.json");
         Directory.CreateDirectory(Path.Combine(places.Home, ".cursor"));
         string? copied = null;
@@ -731,7 +766,7 @@ public static class AssistantTests
         page.MayShow = true;
         Check.Equal(true, new StudioConfigStore(folder).LoadOrCreate().Assistants.MayShow, "after a restart");
         page.CopyCommand.Execute(null);
-        Check.Equal(exe, (string?)JsonNode.Parse(copied!)!["mcpServers"]!["showbright"]!["command"]);
+        Check.Equal(exe, (string?)JsonNode.Parse(copied!)!["mcpServers"]!["matsne"]!["command"]);
         Check.That(new AssistantsViewModel(main, () => places, Path.Combine(folder, "none.exe")).Problem is not null, "a missing file is not noticed");
     });
 

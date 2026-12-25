@@ -20,7 +20,7 @@ namespace TeachingStudio.Tests;
 /// </summary>
 internal static class Rate
 {
-    private const string Title = "ShowBright rate test";
+    private const string Title = "Matsne rate test";
 
     public static void Run(string[] args)
     {
@@ -63,7 +63,7 @@ internal static class Rate
                 using var stream = new LiveStreamer(picture, new StreamOptions(width, height, "", false, false) with { FramesPerSecond = rate },
                     [new StreamTarget("Service", server.Address, "live_test_1234"), .. height > 1080 ? [new StreamTarget("Smaller", server.Address, "live_test_5678", 1080)] : Array.Empty<StreamTarget>()]);
                 await stream.StartAsync();
-                var file = Path.Combine(Path.GetTempPath(), $"ShowBright rate {Environment.ProcessId}.mp4");
+                var file = Path.Combine(Path.GetTempPath(), $"Matsne rate {Environment.ProcessId}.mp4");
                 using var recorder = withRecording ? new LectureRecorder(picture, file, width, height, null, rate) : null;
                 if (recorder is not null) await recorder.StartAsync();
                 await Task.Delay(2000);

@@ -61,14 +61,14 @@ public partial class App : Application
             await _main.StartAsync();
             var commands = new AssistantCommands(_main);
             _assistants = new AssistantListener(AssistantPipe.NameFor(ownData: data is not null), call => Dispatcher.InvokeAsync(() => commands.RunAsync(call)).Task.Unwrap(),
-                problem => _main.Log($"AI assistants can't reach ShowBright: {problem}", LogLevel.Warning));
+                problem => _main.Log($"AI assistants can't reach Matsne: {problem}", LogLevel.Warning));
             _assistants.Start();
         }
         catch (Exception ex)
         {
             _log?.Write(ex, "Start");
             MessageBox.Show(
-                $"ShowBright could not start.\n\n{ex.Message}\n\n" +
+                $"Matsne could not start.\n\n{ex.Message}\n\n" +
                 (_log is null ? "" : $"What happened is written in {_log.FileOf(DateTime.Now)}."),
                 AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
@@ -92,7 +92,7 @@ public partial class App : Application
         };
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
         {
-            if (args.ExceptionObject is Exception ex) _log?.Write(ex, "ShowBright ends because of an error");
+            if (args.ExceptionObject is Exception ex) _log?.Write(ex, "Matsne ends because of an error");
         };
         TaskScheduler.UnobservedTaskException += (_, args) =>
         {

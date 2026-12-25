@@ -36,7 +36,7 @@ public static class PanelThemes
         IsDark = dark;
         var app = Application.Current;
         app.ThemeMode = dark ? ThemeMode.Dark : ThemeMode.Light;
-        var palette = new ResourceDictionary { Source = new Uri($"pack://application:,,,/ShowBright;component/Themes/{(dark ? "Dark" : "Light")}.xaml") };
+        var palette = new ResourceDictionary { Source = new Uri($"pack://application:,,,/Matsne;component/Themes/{(dark ? "Dark" : "Light")}.xaml") };
         // Last, so its colours win over those of Windows' theme.
         var all = app.Resources.MergedDictionaries;
         if (_palette is not null) all.Remove(_palette);

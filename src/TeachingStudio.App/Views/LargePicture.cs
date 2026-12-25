@@ -63,7 +63,7 @@ internal sealed class LargePicture
         public Part(FrameworkElement stage, ScreenRect place, Size picture)
         {
             Place = place;
-            Title = "ShowBright: picture for the video";
+            Title = "Matsne: picture for the video";
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
             ShowInTaskbar = false;

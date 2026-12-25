@@ -54,7 +54,7 @@ public static class ArrangeTests
         Check.Equal(Colors.Blue, await SceneTests.ColorAsync(main, folder, 1700, 150));
         Check.Equal(Colors.Red, await SceneTests.ColorAsync(main, folder, 960, 540));
 
-        // The file may go: ShowBright has its own.
+        // The file may go: Matsne has its own.
         File.Delete(logo);
         await vm.PutDownAsync(part, new Box(100, 800, 200, 100));
         await Task.Delay(100);

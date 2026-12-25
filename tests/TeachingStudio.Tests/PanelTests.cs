@@ -156,6 +156,7 @@ public static class PanelTests
         await main.Recording.RescueAsync();
         Check.That(main.LastLog == last && settings.Unfinished is null, "a file that is gone is still looked for");
     });
+
     [Test]
     public static void TheCameraGrowsAndShrinksByItsEdges() => InPanel(async (main, folder) =>
     {
@@ -495,7 +496,7 @@ public static class PanelTests
         {
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             foreach (var name in new[] { "Dark", "Studio" })
-                app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri($"pack://application:,,,/ShowBright;component/Themes/{name}.xaml") });
+                app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri($"pack://application:,,,/Matsne;component/Themes/{name}.xaml") });
         }
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
         var frame = new DispatcherFrame();

@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:TeachingStudio.Setup"
         Title="{Binding WindowTitle}" Width="800" Height="610" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
-        Icon="pack://application:,,,/ShowBrightSetup;component/Assets/ShowBright.ico"
+        Icon="pack://application:,,,/MatsneSetup;component/Assets/Matsne.ico"
         Background="{StaticResource BgBrush}" Foreground="{StaticResource TextBrush}" FontFamily="{StaticResource UiFont}"
         FontSize="13" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
     <Grid>
@@ -16,10 +16,10 @@
         <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,1,0">
             <DockPanel Margin="22,24,18,20">
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
-                    <Image Source="pack://application:,,,/ShowBrightSetup;component/Assets/logo.png" Width="44" Height="44"
+                    <Image Source="pack://application:,,,/MatsneSetup;component/Assets/logo.png" Width="44" Height="44"
                            RenderOptions.BitmapScalingMode="HighQuality" />
                     <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="ShowBright" FontSize="14" FontWeight="SemiBold" />
+                        <Path Data="{StaticResource Wordmark}" Fill="{StaticResource TextBrush}" Stretch="Uniform" Height="12" Margin="0,0,0,5" HorizontalAlignment="Left" VerticalAlignment="Center" AutomationProperties.Name="Matsne" />
                         <TextBlock Text="{Binding ModeTitle}" FontSize="12" Foreground="{StaticResource MutedBrush}" />
                     </StackPanel>
                 </StackPanel>
@@ -109,7 +109,7 @@
                                Visibility="{Binding HasFolderError, Converter={StaticResource BoolToVisibility}}" />
                     <TextBlock Text="{Binding SpaceText}" Style="{StaticResource MutedBody}" Margin="0,6,0,0" />
                     <TextBlock Text="Shortcuts" FontWeight="SemiBold" Margin="0,22,0,6" />
-                    <CheckBox Content="Add ShowBright to the Start menu" IsChecked="{Binding StartMenu}" />
+                    <CheckBox Content="Add Matsne to the Start menu" IsChecked="{Binding StartMenu}" />
                     <CheckBox Content="Add a shortcut to the desktop" IsChecked="{Binding Desktop}" Margin="0,4,0,0" />
                     <TextBlock Style="{StaticResource MutedBody}" Margin="0,18,0,0"
                                Text="To remove it again, open Windows Settings, Apps, Installed apps." />
@@ -151,9 +151,9 @@
                     <Border Style="{StaticResource Card}" Margin="0,12,0,0" Background="{StaticResource WarnSoftBrush}" BorderBrush="{StaticResource WarnBrush}"
                             Visibility="{Binding IsLiveDrawRunning, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Style="{StaticResource Body}"
-                                   Text="LiveDraw is still running. Close it: ShowBright has its own pen now, and LiveDraw's window would lie on top of it." />
+                                   Text="LiveDraw is still running. Close it: Matsne has its own pen now, and LiveDraw's window would lie on top of it." />
                     </Border>
-                    <CheckBox Content="Start ShowBright now" IsChecked="{Binding Launch}" Margin="0,16,0,0" />
+                    <CheckBox Content="Start Matsne now" IsChecked="{Binding Launch}" Margin="0,16,0,0" />
                 </StackPanel>
 
                 <!-- Problem -->
@@ -176,7 +176,7 @@
                         <TextBlock Style="{StaticResource MutedBody}" Text="The program files Setup installed, the Start menu and desktop shortcuts, and the entry in Installed apps." />
                         <TextBlock Text="Kept" FontWeight="SemiBold" Margin="0,14,0,4" />
                         <TextBlock Style="{StaticResource MutedBody}"
-                                   Text="Your settings (%APPDATA%\ShowBright), earlier backups, OBS Studio and its ShowBright profile and scenes. Remove those yourself if you no longer want them." />
+                                   Text="Your settings (%APPDATA%\Matsne), earlier backups, OBS Studio and its Matsne profile and scenes. Remove those yourself if you no longer want them." />
                     </StackPanel>
                 </Border>
             </Grid>

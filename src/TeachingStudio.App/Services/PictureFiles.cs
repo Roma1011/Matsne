@@ -28,7 +28,7 @@ public static class PictureFiles
         try { return Read(file); }
         catch (Exception e) when (IsUnreadable(e))
         {
-            throw new InvalidOperationException($"ShowBright can't open “{Path.GetFileName(file)}”. Choose a PNG or JPEG picture.", e);
+            throw new InvalidOperationException($"Matsne can't open “{Path.GetFileName(file)}”. Choose a PNG or JPEG picture.", e);
         }
     }
 

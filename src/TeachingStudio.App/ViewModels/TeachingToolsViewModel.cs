@@ -86,7 +86,7 @@ public sealed class TeachingToolsViewModel : ObservableObject, IDisposable
     /// <summary>What covers the live scene, as the preview's caption says it; null when nothing does.</summary>
     public string? CoverName => Cover switch { StageCover.Whiteboard => "Whiteboard", StageCover.Break => "Break", _ => null };
 
-    /// <summary>A hotkey of ShowBright itself is not shown to the viewers as a pressed key.</summary>
+    /// <summary>A hotkey of Matsne itself is not shown to the viewers as a pressed key.</summary>
     public Func<HotkeyGesture, bool> IsOwnHotkey { get; set; } = _ => false;
 
     // ------------------------------------------------------------------ zoom, mouse, keys
@@ -146,7 +146,7 @@ public sealed class TeachingToolsViewModel : ObservableObject, IDisposable
 
     private void OnKeysPressed(IReadOnlyList<string> keys, HotkeyGesture gesture)
     {
-        // Only what is pressed in a window viewers see: not in Meet, a chat, or ShowBright itself.
+        // Only what is pressed in a window viewers see: not in Meet, a chat, or Matsne itself.
         if (IsOwnHotkey(gesture) || !_picture.IsShown(GetForegroundWindow())) return;
         _picture.ShowKeys(keys);
     }
@@ -244,7 +244,7 @@ public sealed class TeachingToolsViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// Another page of the whiteboard; the one after the last is a new, empty one. Every page keeps its ink and its undo
-    /// until ShowBright is closed.
+    /// until Matsne is closed.
     /// </summary>
     public void TurnBoard(int page)
     {
@@ -387,7 +387,7 @@ public sealed class TeachingToolsViewModel : ObservableObject, IDisposable
         Refresh();
     }
 
-    /// <summary>Everything off (OBS takes over, or ShowBright ends); the choices stay remembered.</summary>
+    /// <summary>Everything off (OBS takes over, or Matsne ends); the choices stay remembered.</summary>
     public void Stop()
     {
         SetCover(StageCover.None);

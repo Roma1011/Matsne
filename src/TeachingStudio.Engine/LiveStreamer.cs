@@ -32,7 +32,7 @@ public sealed record StreamOptions(int Width, int Height, string Microphone, boo
 }
 
 /// <summary>
-/// Sends one window live to services such as Twitch and YouTube: ShowBright's audience view, so exactly what viewers
+/// Sends one window live to services such as Twitch and YouTube: Matsne's audience view, so exactly what viewers
 /// see, with the microphone and, if wanted, the computer's sound. It is encoded once for every size that is asked for,
 /// whatever the number of services.
 /// </summary>
@@ -398,7 +398,7 @@ public sealed class LiveStreamer : IDisposable
         [
             ("duration", 0), ("width", _width), ("height", Height), ("videocodecid", 7), ("videodatarate", BestBitrate / 1000),
             ("framerate", FramesPerSecond), ("audiocodecid", 10), ("audiodatarate", StreamOptions.AudioBitrate / 1000),
-            ("audiosamplerate", Engine.Microphone.Rate), ("audiosamplesize", 16), ("stereo", true), ("encoder", "ShowBright"),
+            ("audiosamplerate", Engine.Microphone.Rate), ("audiosamplesize", 16), ("stereo", true), ("encoder", "Matsne"),
         ];
 
         /// <summary>A new picture of the window, when the processor does the work.</summary>

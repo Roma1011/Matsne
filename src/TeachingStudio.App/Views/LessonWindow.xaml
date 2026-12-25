@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:TeachingStudio.App.ViewModels"
         mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:LessonEditorViewModel}"
-        Title="ShowBright: Sessions" Width="1040" Height="760" MinWidth="820" MinHeight="520"
+        Title="Matsne: Sessions" Width="1040" Height="760" MinWidth="820" MinHeight="520"
         WindowStartupLocation="CenterOwner" Style="{StaticResource StudioWindow}">
     <Grid>
         <Grid.ColumnDefinitions>

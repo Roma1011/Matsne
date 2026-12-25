@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using TeachingStudio.App.Services;
 using TeachingStudio.App.ViewModels;
+using TeachingStudio.App.Views;
 using TeachingStudio.Core.Lessons;
 using TeachingStudio.Core.Studio;
 using TeachingStudio.Core.Windowing;
@@ -288,6 +289,38 @@ public static class SceneTests
         await Until(() => main.LiveName == "Nothing is live", "something stays live after the guide");
         Check.That(new StudioConfigStore(folder).LoadOrCreate().LiveScene is null, "it is live at the next start");
         Check.That(main.HasNoTiles, "the guide put something on the panel");
+    });
+
+    [Test]
+    public static void AnOpenWindowNoticesThatItsSceneIsGone() => PanelTests.InPanel(null, async (main, _) =>
+    {
+        // As when an AI assistant takes a scene off while the user has it open.
+        await AddAsync(main, "PowerPoint slides");
+        var config = main.Studio.Config;
+        var scene = config.Scenes.Single(s => s.Type == SceneType.Slides);
+        var closed = false;
+        var window = new AddSceneWindow(main, new AddSceneViewModel(main, scene)) { ShowActivated = false };
+        window.Closed += (_, _) => closed = true;
+        window.Show();
+        config.Sources.Add(new SourceDefinition { Id = "mine", ObsName = "Mine", Kind = SourceKind.Color, Color = "#FF0000" });
+        var sources = new SourceManagerViewModel(main);
+        Check.Sequence(["Mine"], sources.Sources.Where(s => s.Id == "mine").Select(s => s.Name));
+        await main.RemoveTileAsync(scene.Key);
+        Check.That(closed, "a scene that is gone can still be changed");
+        Check.That(sources.Sources.All(s => s.Id != StudioDefaults.Slides), "Sources still shows what is gone");
+
+        // Gone while the question is open whether to remove it.
+        sources.Selected = sources.Sources.Single(s => s.Id == "mine");
+        sources.AskToRemove = _ =>
+        {
+            config.Sources.RemoveAll(s => s.Id == "mine");
+            main.Studio.SaveConfig();
+            return true;
+        };
+        sources.RemoveCommand.Execute(null);
+        await Task.Delay(100);
+        Check.That(main.ErrorText is null && sources.Sources.All(s => s.Id != "mine"), "an answer that comes too late is an error: " + main.ErrorText);
+        sources.Close();
     });
 
     [Test]

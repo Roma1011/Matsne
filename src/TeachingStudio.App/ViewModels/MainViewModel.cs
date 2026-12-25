@@ -163,7 +163,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public FreeShareViewModel Share { get; }
     public ObservableCollection<SourceStatusViewModel> Sources { get; } = [];
     public ObservableCollection<LogEntry> LogEntries { get; } = [];
-    /// <summary>The Drawing card: ShowBright's own pen.</summary>
+    /// <summary>The Drawing card: Matsne's own pen.</summary>
     public InkToolbarViewModel Ink { get; }
     /// <summary>The Teaching tools card: zoom, spotlight, whiteboard, break and the rest (built-in engine).</summary>
     public TeachingToolsViewModel Tools { get; }
@@ -184,7 +184,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public PaletteViewModel Search { get; }
 
     public bool IsConnected => _studio.IsConnected;
-    /// <summary>OBS builds the viewers' picture (otherwise ShowBright's own engine does).</summary>
+    /// <summary>OBS builds the viewers' picture (otherwise Matsne's own engine does).</summary>
     public bool UsesObs => _studio.UsesObs;
     public bool IsStudioReady => _studio.IsReady && !_busy;
     /// <summary>The built-in engine's audience view is open.</summary>
@@ -313,8 +313,8 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public async Task StartAsync()
     {
         Log(UsesObs
-            ? $"ShowBright {AppInfo.Version} started. Viewers only ever see OBS's program output."
-            : $"ShowBright {AppInfo.Version} started. Viewers only ever see the audience view.");
+            ? $"Matsne {AppInfo.Version} started. Viewers only ever see OBS's program output."
+            : $"Matsne {AppInfo.Version} started. Viewers only ever see the audience view.");
         if (_studio.Config.Panel.SeenVersion != AppInfo.Version)
         {
             // The first start of this version. A new user has the setup guide open and needs no news.
@@ -410,8 +410,8 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
             await StopEngineAsync(wasObs: !UsesObs);
             _lastConnectError = null;
             Log(UsesObs
-                ? "Engine: OBS. ShowBright connects to OBS and switches its scenes; viewers see OBS's program output."
-                : "Engine: built-in. ShowBright builds the audience view itself; OBS is not needed (it is left as it is).", LogLevel.Success);
+                ? "Engine: OBS. Matsne connects to OBS and switches its scenes; viewers see OBS's program output."
+                : "Engine: built-in. Matsne builds the audience view itself; OBS is not needed (it is left as it is).", LogLevel.Success);
             await StartEngineAsync();
         }
         else
@@ -645,13 +645,13 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     private (string Short, string Long) DescribeConnectFailure(Exception ex)
     {
         if (Process.GetProcessesByName("obs64").Length == 0)
-            return ("OBS is not running", "OBS is not running. Start OBS with the button above; ShowBright connects by itself.");
+            return ("OBS is not running", "OBS is not running. Start OBS with the button above; Matsne connects by itself.");
 
         var ws = ObsConfigFiles.ReadWebSocketConfig();
         if (ws is { ServerEnabled: false })
             return ("OBS WebSocket server is off", "OBS WebSocket server is disabled. See the instructions at the top of the window.");
         if (ws is not null && ws.Port != _studio.Config.Connection.Port)
-            return ("Port mismatch", $"OBS listens on port {ws.Port} but ShowBright uses {_studio.Config.Connection.Port}. Change the port in Settings.");
+            return ("Port mismatch", $"OBS listens on port {ws.Port} but Matsne uses {_studio.Config.Connection.Port}. Change the port in Settings.");
 
         return ("Not connected", "Could not connect to OBS: " + ex.Message);
     }
@@ -695,14 +695,14 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
             if (Process.GetProcessesByName("obs64").Length == 0)
             {
                 SetBanner("OBS is not running",
-                    "Start OBS Studio. ShowBright connects to it automatically and keeps reconnecting if OBS restarts.",
+                    "Start OBS Studio. Matsne connects to it automatically and keeps reconnecting if OBS restarts.",
                     "Start OBS", StartObsCommand);
             }
             else if (ws is { ServerEnabled: false })
             {
                 SetBanner("Turn on the OBS WebSocket server (one time)",
                     "In OBS open Tools, WebSocket Server Settings. Tick “Enable WebSocket server”, keep “Enable Authentication” ticked, " +
-                    "leave the port at 4455 and click OK. ShowBright reads the password from OBS's own settings for your Windows account: " +
+                    "leave the port at 4455 and click OK. Matsne reads the password from OBS's own settings for your Windows account: " +
                     "nothing is typed or stored in plain text. If Windows Firewall asks, choose Cancel or private networks only: " +
                     "the connection is local (127.0.0.1) and works without a firewall rule.",
                     "Retry now", ConnectCommand);
@@ -764,7 +764,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     /// <summary>Viewers see less than the scene should show: a window that is not open, or is minimized.</summary>
     private string? FindLiveProblem()
     {
-        if (UsesObs && !IsConnected) return "ShowBright is not connected to OBS.";
+        if (UsesObs && !IsConnected) return "Matsne is not connected to OBS.";
         if (Tools.CoverName is not null || _studio.LiveScene is not { } scene) return null;
         var windows = _studio.Config.ItemsOf(scene).Where(scene.IsItemVisible)
             .Select(i => (Source: _studio.Config.FindSource(i.SourceId), Status: _studio.LastStatuses.FirstOrDefault(s => s.SourceId == i.SourceId)))
@@ -899,7 +899,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
                 if (await _studio.OpenProgramAsync(id, wish.Token)) continue;
                 if (wish.IsCancellationRequested) return Changed;
                 Forget();
-                var why = $"ShowBright found no window that surely belongs to {name}. If it is open, choose its window here.";
+                var why = $"Matsne found no window that surely belongs to {name}. If it is open, choose its window here.";
                 Log(why, LogLevel.Warning);
                 if (ask) AskAgain(why);
                 return why;
@@ -1261,7 +1261,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         var live = _studio.Config.Scenes.FirstOrDefault(s => s.ObsName == _studio.CurrentProgramScene);
         if (live is null)
         {
-            Log("Camera hotkey: no ShowBright scene is live.", LogLevel.Warning);
+            Log("Camera hotkey: no Matsne scene is live.", LogLevel.Warning);
             return;
         }
         await ToggleSceneCameraAsync(live.Key);

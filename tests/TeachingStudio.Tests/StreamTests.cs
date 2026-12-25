@@ -656,7 +656,7 @@ internal sealed class MovingWindow : IDisposable
         var text = new TextBlock { FontSize = 60, Foreground = Brushes.White, Margin = new Thickness(40) };
         _window = new Window
         {
-            Title = "ShowBright stream test", Width = 960, Height = 580, Left = 0, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual,
+            Title = "Matsne stream test", Width = 960, Height = 580, Left = 0, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual,
             ShowActivated = false, ShowInTaskbar = false, Content = new Grid { Background = noise ? new ImageBrush(clouds) : brush, Children = { text } },
         };
         _window.SourceInitialized += (_, _) => ToTheBack();

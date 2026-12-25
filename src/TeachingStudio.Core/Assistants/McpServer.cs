@@ -11,7 +11,7 @@ namespace TeachingStudio.Core.Assistants;
 /// knows both ways to begin: with "initialize" (versions up to 2025-11-25) and without it (2026-07-28), so it works with
 /// older and newer assistants. What is asked for is passed on to the panel.
 /// </summary>
-/// <param name="version">ShowBright's version.</param>
+/// <param name="version">Matsne's version.</param>
 /// <param name="ask">Does what was asked for, in the panel.</param>
 public sealed class McpServer(string version, Func<AssistantCall, CancellationToken, Task<AssistantAnswer>> ask)
 {
@@ -203,7 +203,7 @@ public sealed class McpServer(string version, Func<AssistantCall, CancellationTo
         }
     }
 
-    /// <summary>The tools change only with ShowBright's version, and say nothing about the user.</summary>
+    /// <summary>The tools change only with Matsne's version, and say nothing about the user.</summary>
     private static JsonObject Kept(JsonObject result)
     {
         (result["resultType"], result["ttlMs"], result["cacheScope"]) = ("complete", 3_600_000, "public");
@@ -211,7 +211,7 @@ public sealed class McpServer(string version, Func<AssistantCall, CancellationTo
     }
 
     private static JsonObject Capabilities() => new() { ["tools"] = new JsonObject() };
-    private JsonObject Server() => new() { ["name"] = "showbright", ["title"] = "ShowBright", ["version"] = version };
+    private JsonObject Server() => new() { ["name"] = "matsne", ["title"] = "Matsne", ["version"] = version };
 
     private static JsonObject Failure(JsonNode? id, Refused why)
     {

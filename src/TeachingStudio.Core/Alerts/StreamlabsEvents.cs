@@ -10,7 +10,7 @@ public sealed class StreamlabsRefusedException() : Exception("Streamlabs does no
 
 /// <summary>
 /// Hears from the user's Streamlabs account, over its official Socket API, what happens on their Twitch and YouTube
-/// channels. ShowBright draws the alerts itself. A lost connection is made again by itself.
+/// channels. Matsne draws the alerts itself. A lost connection is made again by itself.
 /// </summary>
 /// <remarks>The connection speaks Socket.IO 2: "0…" opens, "40" welcomes, "44…" refuses, "42[name, data]" tells something, and "2" has to be sent now and then.</remarks>
 public sealed class StreamlabsEvents(string token, Action<ChannelEvent> happened, Action<string?> trouble)

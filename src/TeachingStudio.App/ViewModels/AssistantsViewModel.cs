@@ -9,7 +9,7 @@ using TeachingStudio.Core.Studio;
 
 namespace TeachingStudio.App.ViewModels;
 
-/// <summary>An AI program on this computer, and whether it can work with ShowBright.</summary>
+/// <summary>An AI program on this computer, and whether it can work with Matsne.</summary>
 public sealed class AssistantRow : ObservableObject
 {
     private string _status = "";
@@ -36,7 +36,7 @@ public sealed class AssistantRow : ObservableObject
         Status = link switch
         {
             AssistantLink.Connected => IsNew ? $"Connected. {App.AfterConnecting}" : "Connected.",
-            AssistantLink.OtherCopy => "Connected with another copy of ShowBright. Connect it again to use this one.",
+            AssistantLink.OtherCopy => "Connected with another copy of Matsne. Connect it again to use this one.",
             _ => "Not connected.",
         };
     }
@@ -51,7 +51,7 @@ public sealed class AssistantRow : ObservableObject
 }
 
 /// <summary>
-/// The page AI assistants in Settings: which AI programs can work with ShowBright, and how much they may do. Unlike the
+/// The page AI assistants in Settings: which AI programs can work with Matsne, and how much they may do. Unlike the
 /// other pages, everything on it is done at once.
 /// </summary>
 public sealed class AssistantsViewModel : ObservableObject
@@ -71,14 +71,14 @@ public sealed class AssistantsViewModel : ObservableObject
         _main = main;
         _studio = main.Studio;
         _places = places ?? AssistantPlaces.OfThisUser;
-        _exe = exe ?? Path.Combine(AppContext.BaseDirectory, "ShowBright.Cli.exe");
+        _exe = exe ?? Path.Combine(AppContext.BaseDirectory, "Matsne.Cli.exe");
         CopyCommand = new RelayCommand(Copy);
-        if (!File.Exists(_exe)) Problem = "ShowBright.Cli.exe is missing in the folder of ShowBright. Run Setup again, then AI programs can be connected.";
+        if (!File.Exists(_exe)) Problem = "Matsne.Cli.exe is missing in the folder of Matsne. Run Setup again, then AI programs can be connected.";
     }
 
     internal MainViewModel Main => _main;
     public ObservableCollection<AssistantRow> Rows { get; } = [];
-    /// <summary>None of the AI programs that ShowBright knows is here.</summary>
+    /// <summary>None of the AI programs that Matsne knows is here.</summary>
     public bool HasNone => _looked && Rows.Count == 0;
     public string? Problem { get; }
 
@@ -95,7 +95,7 @@ public sealed class AssistantsViewModel : ObservableObject
             if (Allowed == value) return;
             _studio.Config.Assistants.Allowed = value;
             if (value && _main.AssistantQuestion is { IsAboutViewers: false } asked) asked.Answer(true); // that settles it
-            Saved(value ? "AI assistants may work in ShowBright." : "AI assistants may not work in ShowBright any more.");
+            Saved(value ? "AI assistants may work in Matsne." : "AI assistants may not work in Matsne any more.");
         }
     }
 

@@ -248,7 +248,7 @@ public sealed partial class StudioController
         var source = new SourceDefinition
         {
             ObsName = FreeSourceName(name), Kind = SourceKind.Picture, PictureFile = copy,
-            Description = "A picture. ShowBright keeps a copy, so you can move or delete the original.",
+            Description = "A picture. Matsne keeps a copy, so you can move or delete the original.",
         };
         Config.Sources.Add(source);
         return source.Id;

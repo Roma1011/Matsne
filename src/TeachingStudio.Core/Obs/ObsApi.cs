@@ -17,7 +17,7 @@ public readonly record struct Crop(int Left, int Top, int Right, int Bottom)
 /// <summary>Target rectangle on the 1920x1080 canvas.</summary>
 public sealed record Box(double X, double Y, double W, double H);
 
-/// <summary>Typed wrappers around the obs-websocket v5 requests used by ShowBright.</summary>
+/// <summary>Typed wrappers around the obs-websocket v5 requests used by Matsne.</summary>
 public sealed class ObsApi(ObsWebSocketClient client)
 {
     // obs_alignment flags: LEFT=1, RIGHT=2, TOP=4, BOTTOM=8, CENTER=0.

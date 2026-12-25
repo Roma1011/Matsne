@@ -9,14 +9,16 @@
 
     <!-- The colours are in Dark.xaml and Light.xaml and change while the panel is open, so they are DynamicResource here. -->
 
-    <BitmapImage x:Key="Logo" UriSource="pack://application:,,,/ShowBright;component/Assets/logo.png" />
+    <!-- The name as it is written in the logo (branding/matsne-logo.svg) -->
+    <Geometry x:Key="Wordmark">F0M12 128V16H33.7L79.6 69L125.2 16H147.4V128H122.2V56.2L79.5 105.7L37.1 56.7V128ZM162.2 128L215.6 16H243.4L297.7 128H269L258.2 105H200.6L189.6 128ZM209.2 84.5H249.7L229.5 42ZM288.8 16H391.1V38H352.9V128H327V38H288.8ZM479.8 45L491.8 27.3C479 17 464.5 12.9 449.5 12.9C422 12.9 403.4 26.5 403.4 50C403.4 72.5 421.5 78.5 440 82.5C459 86.6 469.3 87.8 469.3 96.5C469.3 104.5 460 108.6 447.5 108.6C434 108.6 421 103.6 411.3 95.1L398.2 112.9C411.5 125 428.5 131 447 131C476 131 495.3 117.3 495.3 93.7C495.3 70.5 477 65.3 457.5 61.2C439.5 57.4 429.9 56 429.9 47.5C429.9 39.3 437.5 34.8 449.8 34.8C460 34.8 470 38.3 479.8 45ZM514.3 128V16H536.3L604.1 87.2V16H629.9V128H607.3L539.9 55.4V128ZM653.4 16H742.9V37.5H679.8V59.8H734.6V81.4H679.8V105.9H743V128H653.4Z</Geometry>
+    <BitmapImage x:Key="Logo" UriSource="pack://application:,,,/Matsne;component/Assets/logo.png" />
 
     <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets, Segoe UI Symbol</FontFamily>
     <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
     <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Segoe UI</FontFamily>
 
     <Style x:Key="StudioWindow" TargetType="Window">
-        <Setter Property="Icon" Value="pack://application:,,,/ShowBright;component/Assets/ShowBright.ico" />
+        <Setter Property="Icon" Value="pack://application:,,,/Matsne;component/Assets/Matsne.ico" />
         <Setter Property="Background" Value="{DynamicResource BgBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
         <Setter Property="FontFamily" Value="{StaticResource UiFont}" />

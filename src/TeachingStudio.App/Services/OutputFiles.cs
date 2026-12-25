@@ -6,7 +6,7 @@ namespace TeachingStudio.App.Services;
 
 /// <summary>
 /// New files for what a lesson leaves behind (recordings, pictures, summaries), in the folder chosen in Settings. When
-/// Windows does not let ShowBright write there, they go to <see cref="RecordingSettings.FallbackFolder"/> and the
+/// Windows does not let Matsne write there, they go to <see cref="RecordingSettings.FallbackFolder"/> and the
 /// log says why.
 /// </summary>
 public static class OutputFiles
@@ -22,8 +22,8 @@ public static class OutputFiles
         if (TryWritable(folder, name, extension, out var path, out var problem)) return path;
         var fallback = RecordingSettings.FallbackFolder;
         var why = IsBlockedByWindows(problem)
-            ? $"Windows Security does not let ShowBright write to {folder} (Controlled folder access protects Videos, Documents, Pictures and the Desktop). " +
-              "To save there: Windows Security → Virus & threat protection → Ransomware protection → Allow an app through Controlled folder access → add ShowBright.exe."
+            ? $"Windows Security does not let Matsne write to {folder} (Controlled folder access protects Videos, Documents, Pictures and the Desktop). " +
+              "To save there: Windows Security → Virus & threat protection → Ransomware protection → Allow an app through Controlled folder access → add Matsne.exe."
             : $"{folder} can't be used: {problem!.Message}";
         if (!string.Equals(Path.GetFullPath(folder).TrimEnd('\\'), Path.GetFullPath(fallback).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) &&
             TryWritable(fallback, name, extension, out path, out _))
@@ -34,8 +34,8 @@ public static class OutputFiles
         throw new InvalidOperationException(why + " Choose another folder in Settings, Recording.");
     }
 
-    /// <summary>ShowBright can make files in the folder (checked with an empty one that is removed again).</summary>
-    public static bool CanWrite(string folder) => TryWritable(folder, "ShowBright check", ".tmp", out _, out _);
+    /// <summary>Matsne can make files in the folder (checked with an empty one that is removed again).</summary>
+    public static bool CanWrite(string folder) => TryWritable(folder, "Matsne check", ".tmp", out _, out _);
 
     /// <summary>A lesson's name as a file name.</summary>
     public static string SafeName(string name)

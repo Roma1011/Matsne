@@ -5,7 +5,7 @@ using TeachingStudio.Core.Windowing;
 namespace TeachingStudio.App.Services;
 
 /// <summary>
-/// Keeps ShowBright's own windows out of every screen capture (OBS, Google Meet, screenshots),
+/// Keeps Matsne's own windows out of every screen capture (OBS, Google Meet, screenshots),
 /// so a wrongly shared screen can never show the control panel. Windows 10 2004+ (WDA_EXCLUDEFROMCAPTURE).
 /// </summary>
 public static class CaptureGuard
@@ -26,7 +26,7 @@ public static class CaptureGuard
         if (handle != IntPtr.Zero) WindowGeometry.ExcludeFromCapture(handle, Enabled);
     }
 
-    /// <summary>Hides all windows of ShowBright from now on, or shows them, also in those that are open.</summary>
+    /// <summary>Hides all windows of Matsne from now on, or shows them, also in those that are open.</summary>
     public static void Hide(bool hide)
     {
         Enabled = hide;

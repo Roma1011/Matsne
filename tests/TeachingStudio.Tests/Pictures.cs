@@ -23,8 +23,8 @@ internal static class Pictures
     {
         // Not the program's own App: that one would start the program.
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-        app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/ShowBright;component/Themes/Dark.xaml") });
-        app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/ShowBright;component/Themes/Studio.xaml") });
+        app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Matsne;component/Themes/Dark.xaml") });
+        app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Matsne;component/Themes/Studio.xaml") });
         app.Startup += async (_, _) =>
         {
             try { await DrawAsync(folder, theme, only); }
@@ -46,13 +46,13 @@ internal static class Pictures
                 Directory.CreateDirectory(Path.GetDirectoryName(file)!);
                 File.WriteAllText(file, text);
             }
-            Put("", "ShowBright.Cli.exe");
+            Put("", "Matsne.Cli.exe");
             Put("{}", "roaming", "Claude", "claude_desktop_config.json");
             Put("{}", "home", ".cursor", "mcp.json");
             Put("{ // mine\n}", "roaming", "Code", "User", "mcp.json");
             Put("", "home", ".codex", "config.toml");
             var places = new TeachingStudio.Core.Assistants.AssistantPlaces(Path.Combine(root, "home"), Path.Combine(root, "roaming"), Path.Combine(root, "local"));
-            settings.Assistants = new AssistantsViewModel(settings.Assistants.Main, () => places, Path.Combine(root, "ShowBright.Cli.exe"));
+            settings.Assistants = new AssistantsViewModel(settings.Assistants.Main, () => places, Path.Combine(root, "Matsne.Cli.exe"));
             await settings.Assistants.RefreshAsync();
             foreach (var name in new[] { "Claude", "Visual Studio Code" })
             {
@@ -203,7 +203,7 @@ internal static class Pictures
                     await SceneTests.AddWindowAsync(main, "Coding", program);
                     var scene = controller.Config.PanelScenes().Last();
                     await SceneTests.ShowAsync(main, "Coding");
-                    var logo = System.IO.Path.Combine(data.FullName, "ShowBright logo.png");
+                    var logo = System.IO.Path.Combine(data.FullName, "Matsne logo.png");
                     var picture = new System.Windows.Media.Imaging.PngBitmapEncoder { Frames = { System.Windows.Media.Imaging.BitmapFrame.Create((System.Windows.Media.Imaging.BitmapSource)Application.Current.FindResource("Logo")) } };
                     using (var file = System.IO.File.Create(logo)) picture.Save(file);
                     var vm = new ArrangeViewModel(main, scene) { AskForPicture = () => logo, FindWindows = SceneTests.Open(main, program, chat) };

@@ -19,15 +19,15 @@ public sealed class TwitchSignedOutException() : Exception("Twitch has ended the
 
 /// <summary>
 /// The permission to read what happens on the user's own channel. The user signs in on Twitch's page in the browser and
-/// ShowBright never sees the password. What it gets can read followers, subscriptions and bits, and change nothing.
+/// Matsne never sees the password. What it gets can read followers, subscriptions and bits, and change nothing.
 /// </summary>
 public sealed class TwitchAccount(string clientId, TwitchAddresses addresses, Func<string?> load, Action<string?> save) : IDisposable
 {
     /// <summary>
-    /// ShowBright's own number at Twitch. It is no secret: every program that lets people sign in to Twitch shows it. Without
+    /// Matsne's own number at Twitch. It is no secret: every program that lets people sign in to Twitch shows it. Without
     /// it nobody can sign in, so the window does not offer it.
     /// </summary>
-    public const string ShowBright = "";
+    public const string Matsne = "";
 
     public const string Scopes = "moderator:read:followers channel:read:subscriptions bits:read";
 

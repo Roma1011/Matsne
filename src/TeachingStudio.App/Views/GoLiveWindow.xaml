@@ -6,7 +6,7 @@
         xmlns:vm="clr-namespace:TeachingStudio.App.ViewModels"
         xmlns:services="clr-namespace:TeachingStudio.App.Services"
         mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:LiveViewModel}"
-        Title="ShowBright: Go live" Width="560" SizeToContent="Height" ResizeMode="CanMinimize"
+        Title="Matsne: Go live" Width="560" SizeToContent="Height" ResizeMode="CanMinimize"
         WindowStartupLocation="CenterOwner" Style="{StaticResource StudioWindow}">
     <DockPanel>
         <!-- On a small screen the middle can be scrolled, and the button stays in sight. -->

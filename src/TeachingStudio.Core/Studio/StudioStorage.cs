@@ -5,7 +5,7 @@ using TeachingStudio.Core.Obs;
 
 namespace TeachingStudio.Core.Studio;
 
-/// <summary>Loads and saves the studio layout (%APPDATA%\ShowBright\studio.json).</summary>
+/// <summary>Loads and saves the studio layout (%APPDATA%\Matsne\studio.json).</summary>
 public sealed class StudioConfigStore
 {
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
@@ -17,15 +17,15 @@ public sealed class StudioConfigStore
     }
 
     /// <summary>
-    /// The settings folder in <paramref name="appData"/>. The program was called Teaching Studio until version 2.0:
-    /// its settings are copied over the first time, and the old folder stays as it is. When they can't be copied, the
+    /// The settings folder in <paramref name="appData"/>. The program was called ShowBright until version 2.11, and
+    /// Teaching Studio until 2.0: its settings are copied over the first time, and the old folder stays as it is. When they can't be copied, the
     /// old folder goes on being used, so nobody starts with an empty studio.
     /// </summary>
     internal static string DefaultFolder(string appData)
     {
-        var folder = Path.Combine(appData, "ShowBright");
-        var old = Path.Combine(appData, "TeachingStudio");
-        if (File.Exists(Path.Combine(folder, "studio.json")) || !File.Exists(Path.Combine(old, "studio.json"))) return folder;
+        var folder = Path.Combine(appData, "Matsne");
+        var old = new[] { "ShowBright", "TeachingStudio" }.Select(name => Path.Combine(appData, name)).FirstOrDefault(f => File.Exists(Path.Combine(f, "studio.json")));
+        if (File.Exists(Path.Combine(folder, "studio.json")) || old is null) return folder;
         try
         {
             // studio.json comes last: a copy that was interrupted before it is made again the next time.
@@ -61,7 +61,7 @@ public sealed class StudioConfigStore
         {
             var config = JsonSerializer.Deserialize<StudioConfig>(File.ReadAllText(ConfigPath), Options) ?? StudioDefaults.Create();
             var loadedVersion = config.Version;
-            // Made by a newer ShowBright: what this one does not know is lost when it saves, so the file is kept.
+            // Made by a newer Matsne: what this one does not know is lost when it saves, so the file is kept.
             if (loadedVersion > StudioDefaults.CurrentVersion) File.Copy(ConfigPath, ConfigPath + $".v{loadedVersion}.bak", overwrite: true);
             if (StudioDefaults.Upgrade(config))
             {
@@ -151,7 +151,7 @@ public sealed class SecretStore(string folder)
         var stored = LoadPassword();
         if (!string.IsNullOrEmpty(stored))
         {
-            source = "saved in ShowBright";
+            source = "saved in Matsne";
             return stored;
         }
 
@@ -190,7 +190,7 @@ public sealed class SecretStore(string folder)
         try
         {
             var ok = protect
-                ? CryptProtectData(ref input, "ShowBright", ref entropy, IntPtr.Zero, IntPtr.Zero, CryptProtectUiForbidden, out var output)
+                ? CryptProtectData(ref input, "Matsne", ref entropy, IntPtr.Zero, IntPtr.Zero, CryptProtectUiForbidden, out var output)
                 : CryptUnprotectData(ref input, IntPtr.Zero, ref entropy, IntPtr.Zero, IntPtr.Zero, CryptProtectUiForbidden, out output);
             if (!ok) throw new InvalidOperationException("Windows could not encrypt or decrypt the saved password.");
             try

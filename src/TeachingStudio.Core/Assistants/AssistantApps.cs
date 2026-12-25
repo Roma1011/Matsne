@@ -9,9 +9,9 @@ namespace TeachingStudio.Core.Assistants;
 
 public enum AssistantLink
 {
-    /// <summary>The program knows nothing of ShowBright.</summary>
+    /// <summary>The program knows nothing of Matsne.</summary>
     None,
-    /// <summary>It would start a ShowBright from another folder.</summary>
+    /// <summary>It would start a Matsne from another folder.</summary>
     OtherCopy,
     Connected,
 }
@@ -35,12 +35,14 @@ public sealed record AssistantPlaces(string Home, string Roaming, string Local, 
     }
 }
 
-/// <summary>An AI program that can use ShowBright once it is told how to start it.</summary>
+/// <summary>An AI program that can use Matsne once it is told how to start it.</summary>
 public abstract partial class AssistantApp
 {
-    /// <summary>What ShowBright is called in the settings of the others.</summary>
-    protected const string Entry = "showbright";
-    private const string BackupEnd = ".before-showbright";
+    /// <summary>What Matsne is called in the settings of the others.</summary>
+    protected const string Entry = "matsne";
+    /// <summary>What it was called there until version 2.11.</summary>
+    protected const string OldEntry = "showbright";
+    private const string BackupEnd = ".before-matsne";
 
     public abstract string Name { get; }
     /// <summary>What the user does so that the program notices.</summary>
@@ -51,8 +53,10 @@ public abstract partial class AssistantApp
     /// <summary>Says in words why it can't be done.</summary>
     public abstract void Connect(string exe);
     public abstract void Disconnect();
+    /// <summary>It starts this program, also when it knows a second place for it.</summary>
+    protected virtual bool Starts(string exe) => LinkTo(exe) == AssistantLink.Connected;
 
-    /// <summary>Those that ShowBright can connect by itself.</summary>
+    /// <summary>Those that Matsne can connect by itself.</summary>
     public static IReadOnlyList<AssistantApp> All(AssistantPlaces places) =>
     [
         new JsonApp("Claude", "Close Claude completely, also beside the clock, and open it again.", "mcpServers", null, ClaudeFolders(places), "claude_desktop_config.json"),
@@ -65,7 +69,7 @@ public abstract partial class AssistantApp
     /// <summary>For any other program: what most of them take in their settings.</summary>
     public static string Snippet(string exe) => new JsonObject { ["mcpServers"] = new JsonObject { [Entry] = EntryFor(exe, null) } }.ToJsonString(Written);
 
-    /// <summary>ShowBright is removed: the others don't look for it any more. What can't be changed stays.</summary>
+    /// <summary>Matsne is removed: the others don't look for it any more. What can't be changed stays.</summary>
     public static void DisconnectAll(AssistantPlaces places, string exe)
     {
         foreach (var app in All(places))
@@ -76,9 +80,33 @@ public abstract partial class AssistantApp
             }
             catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException)
             {
-                // The entry is left behind; the program then says that it can't start ShowBright.
+                // The entry is left behind; the program then says that it can't start Matsne.
             }
         }
+    }
+
+    /// <summary>
+    /// ShowBright became Matsne: the programs that started the one at <paramref name="oldExe"/> start Matsne from now
+    /// on, with what the user has set beside it. Those that never knew it are left alone.
+    /// </summary>
+    /// <returns>The names of the programs that were changed.</returns>
+    public static IReadOnlyList<string> TakeOver(AssistantPlaces places, string oldExe, string exe)
+    {
+        var changed = new List<string>();
+        foreach (var app in All(places))
+        {
+            try
+            {
+                if (!app.IsHere || !app.Starts(oldExe)) continue;
+                app.Connect(exe);
+                changed.Add(app.Name);
+            }
+            catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException)
+            {
+                // It has to be connected again by hand: Settings, AI assistants shows that it is not.
+            }
+        }
+        return changed;
     }
 
     /// <summary>Installed from the Microsoft Store way, Claude has a folder of its own; from the older installer, the usual one.</summary>
@@ -110,7 +138,7 @@ public abstract partial class AssistantApp
         command is null ? AssistantLink.None : command.Equals(exe, StringComparison.OrdinalIgnoreCase) ? AssistantLink.Connected : AssistantLink.OtherCopy;
 
     private static string? CommandIn(JsonObject settings, string servers) =>
-        (settings[servers] as JsonObject)?[Entry] is JsonObject entry && entry["command"] is JsonValue value && value.TryGetValue<string>(out var command) ? command : null;
+        settings[servers] is JsonObject list && (list[Entry] ?? list[OldEntry]) is JsonObject entry && entry["command"] is JsonValue value && value.TryGetValue<string>(out var command) ? command : null;
 
     /// <summary>Reads a settings file of another program. An empty or missing one is empty settings.</summary>
     private static JsonObject Read(string file, string name)
@@ -126,7 +154,7 @@ public abstract partial class AssistantApp
         }
         catch (Exception e) when (e is JsonException or ArgumentException)
         {
-            throw new InvalidOperationException($"The settings of {name} have comments or a mistake in them, so ShowBright leaves them alone. Copy the text below and add it yourself: {file}", e);
+            throw new InvalidOperationException($"The settings of {name} have comments or a mistake in them, so Matsne leaves them alone. Copy the text below and add it yourself: {file}", e);
         }
     }
 
@@ -137,7 +165,7 @@ public abstract partial class AssistantApp
         if (File.Exists(file) && File.ResolveLinkTarget(file, returnFinalTarget: true) is { } real) file = real.FullName;
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         if (File.Exists(file)) File.Copy(file, file + BackupEnd, overwrite: true);
-        var temp = file + ".showbright-new";
+        var temp = file + ".matsne-new";
         File.WriteAllText(temp, text, new UTF8Encoding(false));
         File.Move(temp, file, overwrite: true);
     }
@@ -163,16 +191,21 @@ public abstract partial class AssistantApp
             return links.Count == 0 ? AssistantLink.None : links.Min();
         }
 
+        protected override bool Starts(string exe) => Files().Any(f => Compare(CommandIn(Read(f, name), servers), exe) == AssistantLink.Connected);
+
         public override void Connect(string exe)
         {
             var files = Files().Select(f => (File: f, Settings: Read(f, name))).ToList(); // all of them first: nothing is half done
             if (files.Count == 0) throw new InvalidOperationException($"{name} was not found on this computer.");
             foreach (var (file, settings) in files)
             {
-                if (settings[servers] is not (null or JsonObject)) throw new InvalidOperationException($"ShowBright does not understand the settings of {name}: {file}");
+                if (settings[servers] is not (null or JsonObject)) throw new InvalidOperationException($"Matsne does not understand the settings of {name}: {file}");
                 var list = settings[servers] as JsonObject;
                 if (list is null) settings[servers] = list = [];
-                // What the user has set beside it stays.
+                // What the user has set beside it stays, also beside the entry with the old name.
+                var old = list[OldEntry];
+                list.Remove(OldEntry);
+                if (list[Entry] is null && old is JsonObject) list[Entry] = old;
                 if (list[Entry] is not JsonObject entry) list[Entry] = EntryFor(exe, type);
                 else (entry["command"], entry["args"]) = (exe, new JsonArray("mcp"));
                 Write(file, settings.ToJsonString(Written));
@@ -184,7 +217,7 @@ public abstract partial class AssistantApp
             foreach (var file in Files().Where(File.Exists))
             {
                 var settings = Read(file, name);
-                if (settings[servers] is not JsonObject list || !list.Remove(Entry)) continue;
+                if (settings[servers] is not JsonObject list || !(list.Remove(Entry) | list.Remove(OldEntry))) continue;
                 if (list.Count == 0 && type is null) settings.Remove(servers);
                 Write(file, settings.ToJsonString(Written));
             }
@@ -200,11 +233,9 @@ public abstract partial class AssistantApp
         public override string AfterConnecting => "A new session of Claude Code has it.";
         public override bool IsHere => places.ClaudeCommand is not null;
 
-        public override AssistantLink LinkTo(string exe)
-        {
-            var file = Path.Combine(places.ClaudeCodeHome ?? places.Home, ".claude.json");
-            return Compare(CommandIn(Read(file, Name), "mcpServers"), exe);
-        }
+        private JsonObject Settings() => Read(Path.Combine(places.ClaudeCodeHome ?? places.Home, ".claude.json"), Name);
+
+        public override AssistantLink LinkTo(string exe) => Compare(CommandIn(Settings(), "mcpServers"), exe);
 
         public override void Connect(string exe)
         {
@@ -213,14 +244,19 @@ public abstract partial class AssistantApp
             Run("mcp", "add", "--scope", "user", Entry, "--", exe, "mcp");
         }
 
-        public override void Disconnect() => Run("mcp", "remove", "--scope", "user", Entry);
+        public override void Disconnect()
+        {
+            var list = Settings()["mcpServers"] as JsonObject;
+            foreach (var entry in new[] { Entry, OldEntry })
+                if (list?[entry] is not null) Run("mcp", "remove", "--scope", "user", entry);
+        }
 
         private void Run(params string[] arguments)
         {
             var command = places.ClaudeCommand ?? throw new InvalidOperationException("Claude Code was not found on this computer.");
             // A .cmd file is read by the command prompt, which has its own idea of these signs.
             if (command.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase) && arguments.Any(a => a.IndexOfAny(['%', '&', '|', '<', '>', '^', '!', '"']) >= 0))
-                throw new InvalidOperationException("The folder of ShowBright has a sign in its name that Claude Code's command can't take. Copy the text below instead.");
+                throw new InvalidOperationException("The folder of Matsne has a sign in its name that Claude Code's command can't take. Copy the text below instead.");
             var start = new ProcessStartInfo(command)
             {
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true,
@@ -248,7 +284,7 @@ public abstract partial class AssistantApp
         }
     }
 
-    /// <summary>Codex keeps its settings in a TOML file. Only the lines about ShowBright are touched.</summary>
+    /// <summary>Codex keeps its settings in a TOML file. Only the lines about Matsne are touched.</summary>
     private sealed partial class Codex(string folder) : AssistantApp
     {
         private string FilePath => Path.Combine(folder, "config.toml");
@@ -268,9 +304,10 @@ public abstract partial class AssistantApp
         {
             var (others, own) = Split();
             if (others.Any(l => OtherWay().IsMatch(l)))
-                throw new InvalidOperationException($"The settings of Codex are written in a way ShowBright does not know, so it leaves them alone: {FilePath}");
+                throw new InvalidOperationException($"The settings of Codex are written in a way Matsne does not know, so it leaves them alone: {FilePath}");
             // What the user has set beside it stays, such as which tools need no question.
-            var kept = own.Where(l => !Command().IsMatch(l) && !Arguments().IsMatch(l) && !MainHeader().IsMatch(l)).ToList();
+            var kept = own.Where(l => !Command().IsMatch(l) && !Arguments().IsMatch(l) && !MainHeader().IsMatch(l))
+                .Select(l => OwnHeader().IsMatch(l) ? l.Replace(OldEntry, Entry) : l).ToList();
             while (others.Count > 0 && others[^1].Trim().Length == 0) others.RemoveAt(others.Count - 1);
             if (others.Count > 0) others.Add("");
             WriteLines([.. others, $"[mcp_servers.{Entry}]", $"command = {Quoted(exe)}", "args = [\"mcp\"]", .. kept]);
@@ -282,7 +319,7 @@ public abstract partial class AssistantApp
             if (own.Count > 0) WriteLines(others);
         }
 
-        /// <summary>The lines about ShowBright, with its tables below, and all the others.</summary>
+        /// <summary>The lines about Matsne, with its tables below, and all the others.</summary>
         private (List<string> Others, List<string> Own) Split()
         {
             List<string> others = [], own = [];
@@ -307,10 +344,10 @@ public abstract partial class AssistantApp
         private static string Unquoted(string text) => text.StartsWith('"') ? text.Trim('"').Replace(@"\\", "\\") : text.Trim('\'');
 
         [GeneratedRegex(@"^\s*\[{1,2}\s*[A-Za-z0-9_""']")] private static partial Regex AnyHeader();
-        [GeneratedRegex(@"^\s*\[\s*mcp_servers\s*\.\s*[""']?showbright[""']?\s*[\].]")] private static partial Regex OwnHeader();
-        [GeneratedRegex(@"^\s*\[\s*mcp_servers\s*\.\s*[""']?showbright[""']?\s*\]")] private static partial Regex MainHeader();
+        [GeneratedRegex(@"^\s*\[\s*mcp_servers\s*\.\s*[""']?(matsne|showbright)[""']?\s*[\].]")] private static partial Regex OwnHeader();
+        [GeneratedRegex(@"^\s*\[\s*mcp_servers\s*\.\s*[""']?(matsne|showbright)[""']?\s*\]")] private static partial Regex MainHeader();
         [GeneratedRegex(@"^\s*command\s*=\s*('[^']*'|""[^""]*"")")] private static partial Regex Command();
         [GeneratedRegex(@"^\s*args\s*=\s*\[[^\]]*\]")] private static partial Regex Arguments();
-        [GeneratedRegex(@"^\s*(mcp_servers\s*[=.]|[""']?showbright[""']?\s*[=.])")] private static partial Regex OtherWay();
+        [GeneratedRegex(@"^\s*(mcp_servers\s*[=.]|[""']?(matsne|showbright)[""']?\s*[=.])")] private static partial Regex OtherWay();
     }
 }

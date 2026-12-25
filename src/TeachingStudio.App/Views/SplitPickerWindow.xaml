@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:TeachingStudio.App.ViewModels"
         mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:SplitPickerViewModel}"
-        Title="ShowBright: Split Screen" Width="1040" Height="720" MinWidth="720" MinHeight="460"
+        Title="Matsne: Split Screen" Width="1040" Height="720" MinWidth="720" MinHeight="460"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Style="{StaticResource StudioWindow}">
 
     <Window.Resources>
@@ -126,7 +126,7 @@
             <StackPanel>
                 <TextBlock Text="What should each half show?" FontSize="18" FontWeight="SemiBold" />
                 <TextBlock Style="{StaticResource Muted}" Margin="0,4,12,0" TextWrapping="Wrap"
-                           Text="Pick one for the left half and one for the right: a studio source, or any open window, such as a second VSCodium window. Viewers see only these two. ShowBright, OBS and video calls are not in the list." />
+                           Text="Pick one for the left half and one for the right: a studio source, or any open window, such as a second VSCodium window. Viewers see only these two. Matsne, OBS and video calls are not in the list." />
             </StackPanel>
         </DockPanel>
 

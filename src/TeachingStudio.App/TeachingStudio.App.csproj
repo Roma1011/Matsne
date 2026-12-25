@@ -3,15 +3,15 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
-    <AssemblyName>ShowBright</AssemblyName>
+    <AssemblyName>Matsne</AssemblyName>
     <RootNamespace>TeachingStudio.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>Assets\ShowBright.ico</ApplicationIcon>
+    <ApplicationIcon>Assets\Matsne.ico</ApplicationIcon>
     <!-- WPF Fluent theme (ThemeMode) is marked experimental; we opt in deliberately. -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Resource Include="Assets\ShowBright.ico" />
+    <Resource Include="Assets\Matsne.ico" />
     <Resource Include="Assets\logo.png" />
   </ItemGroup>
   <ItemGroup>

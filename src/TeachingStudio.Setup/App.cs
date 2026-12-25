@@ -9,8 +9,8 @@ namespace TeachingStudio.Setup;
 /// <summary>
 /// Command line:
 /// <list type="bullet">
-/// <item><c>/uninstall</c> removes ShowBright (Installed apps runs the copy in the install folder this way).</item>
-/// <item><c>/silent</c> installs or removes without a window; exit code 0 done, 2 ShowBright is open, 1 failed.</item>
+/// <item><c>/uninstall</c> removes Matsne (Installed apps runs the copy in the install folder this way).</item>
+/// <item><c>/silent</c> installs or removes without a window; exit code 0 done, 2 Matsne is open, 1 failed.</item>
 /// <item><c>/dir=&lt;folder&gt;</c> installs into (or removes from) that folder.</item>
 /// <item><c>/nostartmenu</c>, <c>/nodesktop</c>, <c>/norun</c>, <c>/noregister</c> leave out a shortcut, starting the app, or the Installed apps entry.</item>
 /// </list>
@@ -61,7 +61,7 @@ public sealed class App : Application
         if (arguments.Silent) return RunSilent(arguments);
 
         var app = new App { ShutdownMode = ShutdownMode.OnMainWindowClose };
-        app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/ShowBrightSetup;component/SetupTheme.xaml") });
+        app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/MatsneSetup;component/SetupTheme.xaml") });
         var window = new WizardWindow(new WizardViewModel(arguments, Payload.OpenEmbedded()));
         app.MainWindow = window;
         window.Show();

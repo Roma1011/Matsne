@@ -11,7 +11,7 @@ namespace TeachingStudio.App.Views;
 
 /// <summary>
 /// The audience view of the built-in engine: the 1920×1080 picture, scaled to the window (1:1 when its content is
-/// 1920×1080 screen pixels, which ShowBright sets up). Google Meet shares this window (Present now → A window).
+/// 1920×1080 screen pixels, which Matsne sets up). Google Meet shares this window (Present now → A window).
 /// Unlike the control panel it is never hidden from screen capture, since being shared is its purpose. It holds
 /// nothing else: no desktop, no other window, no notifications.
 /// <para>
@@ -22,7 +22,7 @@ namespace TeachingStudio.App.Views;
 /// </summary>
 public sealed class StudentOutputWindow : Window
 {
-    public const string WindowTitle = "ShowBright — audience view";
+    public const string WindowTitle = "Matsne — audience view";
 
     private const int WM_SYSCOMMAND = 0x0112;
     private const long SC_MINIMIZE = 0xF020;
@@ -33,7 +33,7 @@ public sealed class StudentOutputWindow : Window
     public StudentOutputWindow(FrameworkElement stage, CameraCornerViewModel corner)
     {
         Title = WindowTitle;
-        Icon = BitmapFrame.Create(new Uri("pack://application:,,,/ShowBright;component/Assets/ShowBright.ico"));
+        Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Matsne;component/Assets/Matsne.ico"));
         Background = Brushes.Black;
         Width = 960;
         Height = 540;

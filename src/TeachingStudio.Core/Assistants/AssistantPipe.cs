@@ -26,7 +26,7 @@ public static class AssistantPipe
     public static string NameFor(bool ownData = false)
     {
         using var me = System.Diagnostics.Process.GetCurrentProcess();
-        return $"ShowBright.Assistant.{me.SessionId}{(ownData ? ".Data" : "")}";
+        return $"Matsne.Assistant.{me.SessionId}{(ownData ? ".Data" : "")}";
     }
 
     /// <summary>Asks the panel. Null when no panel is open.</summary>
@@ -44,7 +44,7 @@ public static class AssistantPipe
         }
         catch (UnauthorizedAccessException)
         {
-            return new AssistantAnswer("ShowBright runs as an administrator or for another Windows account, so it can't be reached. Ask the user to open it normally.", true);
+            return new AssistantAnswer("Matsne runs as an administrator or for another Windows account, so it can't be reached. Ask the user to open it normally.", true);
         }
         try
         {
@@ -53,7 +53,7 @@ public static class AssistantPipe
         }
         catch (Exception e) when (e is IOException or JsonException)
         {
-            return new AssistantAnswer("ShowBright was closed before it answered.", true);
+            return new AssistantAnswer("Matsne was closed before it answered.", true);
         }
     }
 

@@ -10,9 +10,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
-    <Company>ShowBright</Company>
-    <Product>ShowBright</Product>
-    <Copyright>© 2026 ShowBright</Copyright>
-    <Version>2.11.1</Version>
+    <Company>Matsne</Company>
+    <Product>Matsne</Product>
+    <Copyright>© 2026 Matsne</Copyright>
+    <Version>2.12.1</Version>
   </PropertyGroup>
 </Project>

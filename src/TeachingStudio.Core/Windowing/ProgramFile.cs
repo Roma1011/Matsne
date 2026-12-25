@@ -7,7 +7,7 @@ using System.Text.Json.Serialization;
 namespace TeachingStudio.Core.Windowing;
 
 /// <summary>
-/// A program on this computer, by its file: it can be put on the panel while it is not open, and ShowBright opens it.
+/// A program on this computer, by its file: it can be put on the panel while it is not open, and Matsne opens it.
 /// </summary>
 /// <param name="Path">The .exe file.</param>
 /// <param name="Name">What people call it: the name of its shortcut, or the one written in the file.</param>

@@ -59,12 +59,12 @@ public sealed class WindowEnumerator
     /// <summary>Never shown to viewers, not even when the teacher picks a window by hand.</summary>
     private static readonly HashSet<string> NeverShared = new(StringComparer.OrdinalIgnoreCase)
     {
-        "obs64.exe", "obs32.exe", "ShowBright.exe", "ShowBright.Cli.exe", "TeachingStudio.exe", "TeachingStudio.Cli.exe",
+        "obs64.exe", "obs32.exe", "Matsne.exe", "Matsne.Cli.exe", "ShowBright.exe", "ShowBright.Cli.exe", "TeachingStudio.exe", "TeachingStudio.Cli.exe",
         "TextInputHost.exe", "ShellExperienceHost.exe", "StartMenuExperienceHost.exe", "SearchHost.exe",
         "LockApp.exe", "NVIDIA Overlay.exe", FrameHost,
     };
 
-    /// <summary>A program whose windows never get to viewers: ShowBright itself, OBS, parts of Windows.</summary>
+    /// <summary>A program whose windows never get to viewers: Matsne itself, OBS, parts of Windows.</summary>
     public static bool IsNeverShown(string exeName) => NeverShared.Contains(exeName);
 
     /// <summary>Not offered for a source that follows a program by itself.</summary>
@@ -155,7 +155,7 @@ public sealed class WindowEnumerator
 
     /// <summary>
     /// The windows the teacher can share on their own (Free share), front-most first: every open program, also minimized
-    /// ones. Never OBS, ShowBright, the Windows shell or a video call.
+    /// ones. Never OBS, Matsne, the Windows shell or a video call.
     /// </summary>
     public IReadOnlyList<WindowInfo> GetShareableWindows()
     {

@@ -49,7 +49,7 @@ public sealed partial class MainViewModel
     /// </summary>
     internal async Task<string?> ShowForAssistantAsync(SceneDefinition scene)
     {
-        if (!CanControlScenes) return UsesObs && !IsConnected ? "ShowBright is not connected to OBS." : "ShowBright is busy or not set up yet.";
+        if (!CanControlScenes) return UsesObs && !IsConnected ? "Matsne is not connected to OBS." : "Matsne is busy or not set up yet.";
         if (_studio.ProgramsToOpen(scene) is { Count: > 0 } closed) return await OpenAndShowAsync(scene, closed, ask: false);
         if (_studio.LacksItsWindow(scene)) return $"The window of {scene.DisplayName} was closed. Ask the user to open it again, or give the scene another one with change_scene.";
         await ShowNowAsync(scene.Key, scene);

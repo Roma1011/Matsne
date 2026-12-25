@@ -7,7 +7,7 @@ using TeachingStudio.Engine;
 namespace TeachingStudio.App.ViewModels;
 
 /// <summary>
-/// Going live on Twitch and YouTube, from ShowBright itself: choose where, paste the stream key once, press Go live.
+/// Going live on Twitch and YouTube, from Matsne itself: choose where, paste the stream key once, press Go live.
 /// Everything technical (server, bitrate, reconnecting) is decided here. What is sent is the audience view window and
 /// nothing else.
 /// </summary>
