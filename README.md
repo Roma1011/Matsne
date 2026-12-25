@@ -22,9 +22,11 @@ The large picture on the left is what viewers see. The tiles on the right are yo
 
 What viewers see, in a few examples:
 
-| A message over a game, with you in the corner | A link with its QR code |
+| A message over a game, with you in the corner | The pen, to show what you mean |
 |:---|:---|
-| ![A racing game with the camera in the corner and a message at the bottom](docs/images/card-message.webp) | ![A slide with a card that holds a QR code](docs/images/card-link.webp) |
+| ![A racing game with the camera in the corner and a message at the bottom](docs/images/card-message.webp) | ![A game with a red circle and an arrow drawn on it](docs/images/game-pen.webp) |
+| **Two windows side by side** | **A link with its QR code** |
+| ![A slide on the left and an editor on the right](docs/images/side-by-side.webp) | ![A slide with a card that holds a QR code](docs/images/card-link.webp) |
 | **Zoom, for text that is too small** | **A spotlight on what you talk about** |
 | ![Enlarged code in an editor](docs/images/tool-zoom.webp) | ![An editor, dark except for a bright circle](docs/images/tool-spotlight.webp) |
 | **A picture and a timer before you start** | **A break that says when you are back** |
@@ -1070,5 +1072,5 @@ The installer also contains Microsoft's .NET, which has its own license; Setup p
 OBS Studio, Google Meet, Twitch, YouTube, Streamlabs and the other programs and services named here belong to their owners. Matsne
 is not connected with them.
 
-The racing game in the pictures is from the Forza series and belongs to Microsoft. It is shown as an example and is not under the
-license of Matsne.
+The games in the pictures belong to their makers; the racing game is from Microsoft's Forza series. They are shown as examples and
+are not under the license of Matsne.
