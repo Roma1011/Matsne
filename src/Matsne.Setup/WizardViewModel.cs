@@ -28,7 +28,7 @@ public sealed class WizardViewModel : ObservableObject
     private readonly SetupArguments _args;
     private readonly Payload? _payload;
     private readonly InstalledApp? _installed;
-    private readonly string? _cameraFolder;
+    private readonly CameraChoice _camera;
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     private WizardPage _page;
     private string _folder;
@@ -36,7 +36,6 @@ public sealed class WizardViewModel : ObservableObject
     private bool _startMenu = true;
     private bool _desktop = true;
     private bool _launch = true;
-    private bool _cameraPicture = true;
     private string? _cameraProblem;
     private bool _isWorking;
     private double _progress;
@@ -51,9 +50,7 @@ public sealed class WizardViewModel : ObservableObject
         _payload = payload;
         _installed = SetupEngine.FindInstalled();
         IsUninstallMode = args.Uninstall;
-        _cameraFolder = args.NoRegister ? null : VirtualCameraPicture.FindFolder();
-        OffersCameraPicture = !IsUninstallMode && VirtualCameraPicture.Shows(CameraPicture.Original, _cameraFolder);
-        RestoresCameraPicture = IsUninstallMode && VirtualCameraPicture.Shows(CameraPicture.Matsne, _cameraFolder);
+        _camera = new CameraChoice(args.NoRegister ? null : VirtualCameraPicture.FindFolder());
         _folder = args.Uninstall
             ? args.UninstallFolder() ?? Product.DefaultFolder
             : args.Folder ?? _installed?.UpdateFolder ?? Product.DefaultFolder;
@@ -176,9 +173,11 @@ public sealed class WizardViewModel : ObservableObject
     }
 
     public string KeepText => _installed is null
-        ? $"Nothing else on this computer is changed{(OffersCameraPicture ? ", except the picture of OBS's camera if you leave it ticked on the next page" : "")}."
-        : $"Your settings, hotkeys and windows stay as they are, and {(OffersCameraPicture ? "in OBS only the picture of its camera changes, if you leave it ticked on the next page" : "OBS is not changed")}. " +
+        ? $"Nothing else on this computer is changed{CameraException}."
+        : $"Your settings, hotkeys and windows stay as they are, and OBS is not changed{CameraException}. " +
           "The current version is copied to a backup folder first.";
+
+    private string CameraException => OffersCameraPicture ? ", except the picture of OBS's camera if you choose so on the next page" : "";
 
     // ------------------------------------------------------------------ options
 
@@ -217,16 +216,17 @@ public sealed class WizardViewModel : ObservableObject
     public bool Desktop { get => _desktop; set => Set(ref _desktop, value); }
     public bool Launch { get => _launch; set => Set(ref _launch, value); }
 
-    /// <summary>OBS's camera is on this computer and still has OBS's logo.</summary>
-    public bool OffersCameraPicture { get; }
+    /// <summary>OBS's camera is on this computer.</summary>
+    public bool OffersCameraPicture => !IsUninstallMode && _camera.Folder is not null;
     /// <summary>OBS's camera has Matsne's picture, which goes together with Matsne.</summary>
-    public bool RestoresCameraPicture { get; }
+    public bool RestoresCameraPicture => IsUninstallMode && _camera.WantsMatsne;
     public bool CameraPictureWanted
     {
-        get => _cameraPicture;
+        get => _camera.WantsMatsne;
         set
         {
-            if (Set(ref _cameraPicture, value)) OnPropertyChanged(nameof(WindowsWillAsk));
+            _camera.WantsMatsne = value;
+            foreach (var name in new[] { nameof(CameraPictureWanted), nameof(WindowsWillAsk), nameof(CameraDoneText), nameof(CameraProblemTitle) }) OnPropertyChanged(name);
         }
     }
 
@@ -268,7 +268,10 @@ public sealed class WizardViewModel : ObservableObject
     }
 
     public bool HasCameraProblem => CameraProblem is not null;
-    public bool IsCameraPictureDone => OffersCameraPicture && CameraPictureWanted && !HasCameraProblem;
+    public string CameraProblemTitle => $"OBS's camera still shows {(CameraPictureWanted ? "OBS's logo" : "Matsne's bird")}:";
+    public bool IsCameraPictureDone => _camera.Change is not null && !HasCameraProblem;
+    public string CameraDoneText => (CameraPictureWanted ? "OBS's camera shows Matsne's bird while OBS is closed." : "OBS's camera shows OBS's logo again.") +
+                                    " If a meeting still shows the old picture, restart the browser.";
 
     public string ShortcutText =>
         (StartMenu, Desktop) switch
@@ -302,7 +305,7 @@ public sealed class WizardViewModel : ObservableObject
     /// <summary>After this button Windows asks for permission, for the picture of OBS's camera.</summary>
     public bool WindowsWillAsk => Page switch
     {
-        WizardPage.Options => OffersCameraPicture && CameraPictureWanted,
+        WizardPage.Options => _camera.Change is not null,
         WizardPage.Remove => RestoresCameraPicture,
         _ => false,
     };
@@ -354,7 +357,8 @@ public sealed class WizardViewModel : ObservableObject
             Register = !_args.NoRegister,
             // A folder given on the command line is an installation beside the one that is there.
             Previous = _args.Folder is null ? _installed : null,
-            VirtualCameraFolder = OffersCameraPicture && CameraPictureWanted ? _cameraFolder : null,
+            VirtualCameraFolder = _camera.Folder,
+            CameraPicture = _camera.Change,
         };
         var outcome = await RunAsync(() => SetupEngine.Install(options, _payload!, Report, p => _dispatcher.BeginInvoke(() => Progress = p * 100)));
         Backup = outcome.Backup;
@@ -372,7 +376,7 @@ public sealed class WizardViewModel : ObservableObject
 
     private async Task UninstallAsync()
     {
-        var options = new InstallOptions { VirtualCameraFolder = _cameraFolder };
+        var options = new InstallOptions { VirtualCameraFolder = _camera.Folder };
         var outcome = await RunAsync(() => SetupEngine.Uninstall(Folder, options, unregister: !_args.NoRegister, report: Report));
         CameraProblem = outcome.CameraProblem;
         if (outcome.Result == SetupResult.Done) Page = WizardPage.Removed;

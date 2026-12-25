@@ -104,3 +104,25 @@ public static class VirtualCameraPicture
         }
     }
 }
+
+/// <summary>
+/// The box in Setup for the picture of OBS's camera. It shows what is there now, so the picture changes, and Windows
+/// asks for permission, only when someone ticks or unticks it.
+/// </summary>
+public sealed class CameraChoice
+{
+    private readonly bool _showsMatsne;
+
+    /// <param name="folder">The folder of OBS's virtual camera, or null when it is not on this computer.</param>
+    public CameraChoice(string? folder)
+    {
+        Folder = folder;
+        WantsMatsne = _showsMatsne = VirtualCameraPicture.Shows(CameraPicture.Matsne, folder);
+    }
+
+    public string? Folder { get; }
+    public bool WantsMatsne { get; set; }
+
+    /// <summary>The picture that was chosen, or null when it stays as it is.</summary>
+    public CameraPicture? Change => WantsMatsne == _showsMatsne ? null : WantsMatsne ? CameraPicture.Matsne : CameraPicture.Original;
+}

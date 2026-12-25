@@ -115,7 +115,7 @@
                         <TextBlock Text="OBS's camera" FontWeight="SemiBold" Margin="0,16,0,6" />
                         <CheckBox Content="Show Matsne's bird instead of OBS's logo" IsChecked="{Binding CameraPictureWanted}" />
                         <TextBlock Style="{StaticResource MutedBody}" Margin="0,6,0,0"
-                                   Text="Others see it in a meeting while OBS is closed. The picture is a file of OBS, so at the end Windows asks whether Matsne Setup may change it. Removing Matsne brings OBS's logo back." />
+                                   Text="Others see it in a meeting while OBS is closed. The picture is a file of OBS, so Windows asks for permission when you change this. Untick it later in Setup, or remove Matsne, and OBS's logo comes back." />
                     </StackPanel>
                     <TextBlock Style="{StaticResource MutedBody}" Margin="0,14,0,0"
                                Text="To remove Matsne again, open Windows Settings, Apps, Installed apps." />
@@ -154,15 +154,14 @@
                             </DockPanel>
                             <DockPanel Margin="0,8,0,0" Visibility="{Binding IsCameraPictureDone, Converter={StaticResource BoolToVisibility}}">
                                 <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE73E;" Foreground="{StaticResource LiveBrush}" Margin="0,3,10,0" />
-                                <TextBlock Style="{StaticResource Body}"
-                                           Text="OBS's camera shows Matsne's bird while OBS is closed. If a meeting still shows the old picture, restart the browser." />
+                                <TextBlock Style="{StaticResource Body}" Text="{Binding CameraDoneText}" />
                             </DockPanel>
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Card}" Margin="0,12,0,0" Background="{StaticResource WarnSoftBrush}" BorderBrush="{StaticResource WarnBrush}"
                             Visibility="{Binding HasCameraProblem, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Style="{StaticResource Body}">
-                            <Run Text="OBS's camera still shows OBS's logo:" />
+                            <Run Text="{Binding CameraProblemTitle, Mode=OneWay}" />
                             <Run Text="{Binding CameraProblem, Mode=OneWay}" />
                             <Run Text="Run Setup again to change it." />
                         </TextBlock>

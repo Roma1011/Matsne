@@ -135,11 +135,12 @@ public static class SetupTests
     {
         Check.Equal(0, Product.NewsSince("99.0.0").Count);
         // 2.10 is newer than 2.9, though not in the alphabet.
-        Check.Equal(0, Product.NewsSince("2.13.0").Count);
-        Check.Equal(1, Product.NewsSince("2.12.1").Count);
+        Check.Equal(0, Product.NewsSince("2.13.1").Count);
+        Check.Equal(1, Product.NewsSince("2.13.0").Count);
+        Check.Equal(2, Product.NewsSince("2.12.1").Count);
         Check.Equal(3, Product.NewsSince("2.11.1").Count);
         Check.Equal(3, Product.NewsSince("2.10.0").Count);
-        Check.That(Product.NewsSince("2.9.0") is [var one, _, _] && one.StartsWith("In a meeting", StringComparison.Ordinal), "from 2.9.0");
+        Check.That(Product.NewsSince("2.9.0") is [var one, _, _] && one.StartsWith("Setup leaves", StringComparison.Ordinal), "from 2.9.0");
         Check.Equal(3, Product.NewsSince("2.8.0").Count);
         Check.Equal(3, Product.NewsSince("1.4.0").Count, "more than fits");
         Check.Equal(3, Product.NewsSince("").Count, "a version that can't be read");
@@ -189,8 +190,7 @@ public static class SetupTests
     {
         var place = new Place();
         var options = place.Options(place.New);
-        Check.Equal<string?>(null, options.VirtualCameraFolder, "OBS is left alone unless asked");
-        options.VirtualCameraFolder = place.Camera;
+        (options.VirtualCameraFolder, options.CameraPicture) = (place.Camera, CameraPicture.Matsne);
         string Read(string name) => File.ReadAllText(Path.Combine(place.Camera, name));
         void Change()
         {
@@ -224,13 +224,58 @@ public static class SetupTests
     }
 
     [Test]
+    public static void ThePictureOfTheVirtualCameraChangesOnlyByTheBox()
+    {
+        var place = new Place();
+        string Picture() => File.ReadAllText(Path.Combine(place.Camera, "placeholder.png"));
+        var installed = 0;
+        void Install(CameraChoice box)
+        {
+            // Each into a folder of its own: two backups of one folder in the same second would have the same name.
+            var options = place.Options($"{place.New} {++installed}");
+            (options.VirtualCameraFolder, options.CameraPicture) = (box.Folder, box.Change);
+            using var payload = Files();
+            var outcome = SetupEngine.Install(options, payload);
+            Check.Equal((SetupResult.Done, (string?)null), (outcome.Result, outcome.CameraProblem));
+        }
+
+        Check.Equal<CameraPicture?>(null, new CameraChoice(null).Change, "without OBS's camera");
+
+        // Someone who has OBS and only clicks through: the box is not ticked, and OBS stays as it is.
+        place.CameraWith("OBS 32");
+        var box = new CameraChoice(place.Camera);
+        Check.That(!box.WantsMatsne && box.Change is null, "ticked at first");
+        Install(box);
+        Check.Equal(("placeholder.png", "OBS 32"), (place.CameraFiles, Picture()));
+
+        // Ticked, and unticked again before Install: nothing to do.
+        box.WantsMatsne = true;
+        Check.Equal<CameraPicture?>(CameraPicture.Matsne, box.Change);
+        box.WantsMatsne = false;
+        Check.Equal<CameraPicture?>(null, box.Change);
+
+        box.WantsMatsne = true;
+        Install(box);
+        Check.That(VirtualCameraPicture.Shows(CameraPicture.Matsne, place.Camera), "ticked, but not Matsne's picture");
+
+        // The next Setup shows the box ticked. Left ticked, the bird stays; unticked, OBS's logo comes back.
+        box = new CameraChoice(place.Camera);
+        Check.That(box.WantsMatsne && box.Change is null, "the bird is there, but the box is not ticked");
+        Install(box);
+        Check.That(VirtualCameraPicture.Shows(CameraPicture.Matsne, place.Camera), "the bird went away by itself");
+        box.WantsMatsne = false;
+        Install(box);
+        Check.Equal(("placeholder.png", "OBS 32"), (place.CameraFiles, Picture()));
+    }
+
+    [Test]
     public static void WithoutPermissionMatsneIsInstalledAndThePictureStaysAsItWas()
     {
         var place = new Place();
         place.CameraWith("OBS 32");
         var picture = new FileInfo(Path.Combine(place.Camera, "placeholder.png")) { IsReadOnly = true };
         var options = place.Options(place.New);
-        (options.VirtualCameraFolder, options.MayAsk) = (place.Camera, false);
+        (options.VirtualCameraFolder, options.CameraPicture, options.MayAsk) = (place.Camera, CameraPicture.Matsne, false);
         using var payload = Files();
         var outcome = SetupEngine.Install(options, payload);
         Check.Equal(SetupResult.Done, outcome.Result);

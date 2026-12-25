@@ -82,11 +82,12 @@ Run **MatsneSetup.exe** and follow the wizard: **Welcome → Location → Instal
 
 - It installs for your Windows account only, by default into `%LOCALAPPDATA%\Programs\Matsne`.
   It needs no administrator rights.
-- **If OBS's camera is on this computer**, Setup offers to show Matsne's bird in it instead of OBS's logo. Others see
-  that picture in a meeting when *OBS Virtual Camera* is chosen there and OBS is closed. The picture is a file of OBS
-  (`placeholder.png`), so Windows asks for your permission; say no, and only the picture stays as it was. OBS's own is
-  kept beside it as `placeholder-obs.png`. A browser that has used the camera keeps the old picture until you restart
-  it (in Chrome: `chrome://restart`). An update of OBS can bring its logo back: run Setup again.
+- **If OBS's camera is on this computer**, Setup has a box to show Matsne's bird in it instead of OBS's logo. Nothing
+  changes unless you tick it. Others see that picture in a meeting when *OBS Virtual Camera* is chosen there and OBS is
+  closed. The picture is a file of OBS (`placeholder.png`), so Windows asks for your permission; say no, and only the
+  picture stays as it was. OBS's own is kept beside it as `placeholder-obs.png`: run Setup again and untick the box, and
+  it comes back. A browser that has used the camera keeps the old picture until you restart it (in Chrome:
+  `chrome://restart`). An update of OBS can bring its logo back: tick the box again.
 - It adds **Matsne** to the Start menu and, if you want, the desktop, and lists it in
   **Settings → Apps → Installed apps**.
 - **Updating:** run the newer MatsneSetup.exe. It finds the installed version, copies it to
@@ -953,7 +954,8 @@ The panel accepts `--allow-capture` (for that run, its windows appear in screens
 
 ## Building from source
 
-The project needs the .NET 10 SDK on Windows 10 2004 or later.
+The project needs the .NET 10 SDK on Windows 10 2004 or later. [CONTRIBUTING.md](CONTRIBUTING.md) tells how to send a change,
+[CHANGELOG.md](CHANGELOG.md) what each version brought, and [SECURITY.md](SECURITY.md) how to report a security problem.
 
 ```
 dotnet build Matsne.slnx
@@ -966,7 +968,7 @@ window of the panel into PNG files, without showing it, for looking at a change 
 
 `build-setup.ps1` publishes the app and the command line together with .NET, zips them with this README and embeds the
 zip in **MatsneSetup.exe**, a single file of about 60 MB. Give that file to anyone who should install Matsne. The
-version comes from `Directory.Build.props`. At the end the script installs, starts and removes the new version in a
+version comes from the file `MATSNE_VERSION`. At the end the script installs, starts and removes the new version in a
 temporary folder, without the .NET of your computer; a Setup that fails this is not handed out.
 
 To have it signed, add how signtool finds the certificate: `-SignWith /sha1, <thumbprint>`. Windows then names the owner of

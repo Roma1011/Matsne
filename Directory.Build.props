@@ -13,6 +13,7 @@
     <Company>Matsne</Company>
     <Product>Matsne</Product>
     <Copyright>© 2026 Roma1011. Free software under the GNU GPL, version 3 or later.</Copyright>
-    <Version>2.13.0</Version>
+    <!-- One line, which the programs and the installer take their version from. -->
+    <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)MATSNE_VERSION').Trim())</Version>
   </PropertyGroup>
 </Project>

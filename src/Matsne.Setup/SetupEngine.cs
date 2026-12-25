@@ -25,6 +25,7 @@ public static class Product
     /// <summary>What the last versions brought, the newest first.</summary>
     private static readonly (string Version, string Text)[] News =
     [
+        ("2.13.1", "Setup leaves the picture of OBS's camera as it is, unless you tick the box for Matsne's bird. Untick it, and OBS's logo comes back."),
         ("2.13.0", "In a meeting, OBS's camera can show Matsne's bird instead of OBS's logo while OBS is closed."),
         ("2.12.0", "A new name and a new logo: ShowBright is now Matsne. Your scenes, settings and recordings stay as they are."),
         ("2.12.0", "A recording is no longer lost when the computer goes off in the middle: it is saved up to there."),
@@ -145,8 +146,10 @@ public sealed class InstallOptions
     public bool Register { get; set; } = true;
     /// <summary>The installation with an earlier name that Matsne replaces: removed once Matsne is in place.</summary>
     public InstalledApp? Previous { get; set; }
-    /// <summary>The folder of OBS's camera, which then shows Matsne's picture (after removal OBS's own again). Null leaves it as it is.</summary>
+    /// <summary>The folder of OBS's camera, or null when it is not on this computer or left alone.</summary>
     public string? VirtualCameraFolder { get; set; }
+    /// <summary>The picture OBS's camera gets; null leaves it as it is. Removing Matsne always brings OBS's own back.</summary>
+    public CameraPicture? CameraPicture { get; set; }
     /// <summary>Whether Windows may ask for the permission that OBS's folder needs.</summary>
     public bool MayAsk { get; set; } = true;
     public string StartMenuFolder { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
@@ -385,7 +388,7 @@ public static class SetupEngine
             if (backup is not null) RemoveEarlierBackups(backup, log);
 
             // 7. The picture of OBS's camera. Matsne is installed whether Windows gets the permission or not.
-            var cameraProblem = ChangeCamera(CameraPicture.Matsne, options, log);
+            var cameraProblem = options.CameraPicture is { } picture ? ChangeCamera(picture, options, log) : null;
             progress?.Invoke(1);
             log.Add("INSTALLED");
             log.Save(Path.Combine(folder, Product.LogName));
