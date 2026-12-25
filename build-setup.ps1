@@ -10,12 +10,22 @@
     At the end the new Setup is tried out in a temporary folder: it installs, both programs have to start without the
     .NET of this computer, and it removes everything again. Shortcuts and Installed apps are left alone.
 
+    With -SignWith, Matsne's own programs and Setup are signed. Without a signature Windows names the publisher as unknown.
+
+.PARAMETER SignWith
+    How signtool finds the certificate: '/sha1' and its thumbprint for one that Windows has in its store, which is also
+    where SimplySign Desktop shows a certificate in the cloud.
+
 .EXAMPLE
     .\build-setup.ps1 -OutDir C:\Users\me\Matsne-setup
+
+.EXAMPLE
+    .\build-setup.ps1 -OutDir C:\Users\me\Matsne-setup -SignWith /sha1, 0123456789abcdef0123456789abcdef01234567
 #>
 param(
     [Parameter(Mandatory)] [string] $OutDir,
-    [string] $Configuration = 'Release'
+    [string] $Configuration = 'Release',
+    [string[]] $SignWith
 )
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
@@ -29,6 +39,18 @@ function Publish([string] $Project, [string] $To, [string[]] $More) {
     if ($LASTEXITCODE) { throw "Publishing $Project failed." }
 }
 
+if ($SignWith) {
+    $signtool = Get-Item "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\signtool.exe" | Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1
+    if (-not $signtool) { throw 'Signing needs signtool.exe, a part of the Windows SDK.' }
+}
+
+# The name is what Windows shows when it asks for permission. The time stamp keeps the signature valid after the certificate has ended.
+function Sign([string] $Name, [string[]] $Files) {
+    if (-not $SignWith) { return }
+    & $signtool sign @SignWith /d $Name /fd sha256 /tr http://time.certum.pl /td sha256 /q $Files
+    if ($LASTEXITCODE) { throw "Signing $Name failed." }
+}
+
 try {
     # .NET comes with the programs; its messages only in English, like the programs themselves.
     $withDotNet = '-r', 'win-x64', '--self-contained', 'true', '-p:SatelliteResourceLanguages=en'
@@ -39,10 +61,13 @@ try {
     Publish Matsne.Setup "$stage\uninstaller" @()
     Copy-Item "$stage\uninstaller\MatsneSetup.exe" $app
     Copy-Item -LiteralPath "$root\README.md" -Destination $app
+    Sign 'Matsne' (Get-ChildItem "$app\Matsne*" -Include *.exe, *.dll -Exclude MatsneSetup.exe).FullName
+    Sign 'Matsne Setup' "$app\MatsneSetup.exe"
 
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [IO.Compression.ZipFile]::CreateFromDirectory($app, $zip, [IO.Compression.CompressionLevel]::SmallestSize, $false)
     Publish Matsne.Setup "$stage\setup" @("-p:PayloadZip=$zip")
+    Sign 'Matsne Setup' "$stage\setup\MatsneSetup.exe"
 
     # The try-out. A program that looks for the .NET of this computer is sent to an empty folder and finds none, as on a
     # new computer. (The folder has to exist: otherwise Windows' usual place is searched after all.)

@@ -25,6 +25,16 @@ public static class SetupTests
         public string New => Path.Combine(_root, "Programs", "Matsne");
         public string Before => Path.Combine(_root, "Programs", "ShowBright");
         public string Programs => Path.Combine(_root, "Programs");
+        public string Camera => Path.Combine(_root, "win-dshow");
+
+        /// <summary>OBS's camera with a picture of its own, as OBS or an update of it leaves it.</summary>
+        public void CameraWith(string picture)
+        {
+            Directory.CreateDirectory(Camera);
+            File.WriteAllText(Path.Combine(Camera, "placeholder.png"), picture);
+        }
+
+        public string CameraFiles => string.Join(",", Directory.EnumerateFiles(Camera).Select(Path.GetFileName).Order(StringComparer.Ordinal));
 
         public InstallOptions Options(string folder, InstalledApp? previous = null) => new()
         {
@@ -125,10 +135,11 @@ public static class SetupTests
     {
         Check.Equal(0, Product.NewsSince("99.0.0").Count);
         // 2.10 is newer than 2.9, though not in the alphabet.
-        Check.Equal(0, Product.NewsSince("2.12.0").Count);
-        Check.Equal(2, Product.NewsSince("2.11.1").Count);
+        Check.Equal(0, Product.NewsSince("2.13.0").Count);
+        Check.Equal(1, Product.NewsSince("2.12.1").Count);
+        Check.Equal(3, Product.NewsSince("2.11.1").Count);
         Check.Equal(3, Product.NewsSince("2.10.0").Count);
-        Check.That(Product.NewsSince("2.9.0") is [var one, _, _] && one.StartsWith("A new name", StringComparison.Ordinal), "from 2.9.0");
+        Check.That(Product.NewsSince("2.9.0") is [var one, _, _] && one.StartsWith("In a meeting", StringComparison.Ordinal), "from 2.9.0");
         Check.Equal(3, Product.NewsSince("2.8.0").Count);
         Check.Equal(3, Product.NewsSince("1.4.0").Count, "more than fits");
         Check.Equal(3, Product.NewsSince("").Count, "a version that can't be read");
@@ -171,5 +182,62 @@ public static class SetupTests
         using var again = Files();
         var update = SetupEngine.Install(place.Options(place.New), again);
         Check.That(update.Backup is not null && File.Exists(Path.Combine(update.Backup, "Matsne.exe")), "no backup of Matsne");
+    }
+
+    [Test]
+    public static void TheVirtualCameraShowsMatsneUntilMatsneIsRemoved()
+    {
+        var place = new Place();
+        var options = place.Options(place.New);
+        Check.Equal<string?>(null, options.VirtualCameraFolder, "OBS is left alone unless asked");
+        options.VirtualCameraFolder = place.Camera;
+        string Read(string name) => File.ReadAllText(Path.Combine(place.Camera, name));
+        void Change()
+        {
+            Check.Equal<string?>(null, VirtualCameraPicture.Change(CameraPicture.Matsne, place.Camera, mayAsk: false));
+            Check.That(VirtualCameraPicture.Shows(CameraPicture.Matsne, place.Camera) && !VirtualCameraPicture.Shows(CameraPicture.Original, place.Camera), "not Matsne's picture");
+        }
+
+        place.CameraWith("OBS 32");
+        Check.That(VirtualCameraPicture.Shows(CameraPicture.Original, place.Camera), "not OBS's picture");
+        using (var payload = Files())
+        {
+            var outcome = SetupEngine.Install(options, payload);
+            Check.Equal(SetupResult.Done, outcome.Result);
+            Check.Equal<string?>(null, outcome.CameraProblem);
+        }
+        Check.Equal("OBS 32", Read("placeholder-obs.png"));
+        using (var picture = File.OpenRead(Path.Combine(place.Camera, "placeholder.png")))
+        {
+            var frame = System.Windows.Media.Imaging.BitmapFrame.Create(picture);
+            Check.Equal((1920, 1080), (frame.PixelWidth, frame.PixelHeight), "the camera needs a picture of this size");
+        }
+        Change(); // an update of Matsne does not take its own picture for OBS's
+        Check.Equal("OBS 32", Read("placeholder-obs.png"));
+        place.CameraWith("OBS 33"); // an update of OBS brings its logo back
+        Change();
+        Check.Equal("OBS 33", Read("placeholder-obs.png"));
+
+        Check.Equal<string?>(null, SetupEngine.Uninstall(place.New, options, unregister: false).CameraProblem);
+        Check.Equal("placeholder.png", place.CameraFiles);
+        Check.Equal("OBS 33", Read("placeholder.png"));
+    }
+
+    [Test]
+    public static void WithoutPermissionMatsneIsInstalledAndThePictureStaysAsItWas()
+    {
+        var place = new Place();
+        place.CameraWith("OBS 32");
+        var picture = new FileInfo(Path.Combine(place.Camera, "placeholder.png")) { IsReadOnly = true };
+        var options = place.Options(place.New);
+        (options.VirtualCameraFolder, options.MayAsk) = (place.Camera, false);
+        using var payload = Files();
+        var outcome = SetupEngine.Install(options, payload);
+        Check.Equal(SetupResult.Done, outcome.Result);
+        Check.That(outcome.CameraProblem is not null && File.Exists(Path.Combine(place.New, "Matsne.exe")), "the problem is not told, or Matsne is missing");
+        Check.Equal("OBS 32", File.ReadAllText(picture.FullName));
+        // OBS's camera has its own picture, so there is nothing to put back.
+        Check.Equal<string?>(null, SetupEngine.Uninstall(place.New, options, unregister: false).CameraProblem);
+        Check.That(!VirtualCameraPicture.Shows(CameraPicture.Original, null) && !VirtualCameraPicture.Shows(CameraPicture.Matsne, Path.Combine(place.Programs, "nothing")), "a camera that is not there");
     }
 }

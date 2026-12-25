@@ -17,7 +17,9 @@
   <!-- Setup itself runs on .NET Framework, so its working parts are built into the tests instead of being referenced. -->
   <ItemGroup>
     <Compile Include="..\..\src\Matsne.Setup\SetupEngine.cs" Link="Setup\SetupEngine.cs" />
+    <Compile Include="..\..\src\Matsne.Setup\VirtualCameraPicture.cs" Link="Setup\VirtualCameraPicture.cs" />
     <Compile Include="..\..\src\Matsne.Setup\ShellLink.cs" Link="Setup\ShellLink.cs" />
+    <EmbeddedResource Include="..\..\branding\matsne-camera.png" LogicalName="matsne-camera.png" />
     <Compile Include="..\..\src\Matsne.Cli\Commands.cs" Link="Cli\Commands.cs" />
     <Compile Include="..\..\src\Matsne.Cli\Help.cs" Link="Cli\Help.cs" />
     <Using Include="System.IO" />

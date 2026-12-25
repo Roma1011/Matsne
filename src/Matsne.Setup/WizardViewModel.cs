@@ -28,6 +28,7 @@ public sealed class WizardViewModel : ObservableObject
     private readonly SetupArguments _args;
     private readonly Payload? _payload;
     private readonly InstalledApp? _installed;
+    private readonly string? _cameraFolder;
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     private WizardPage _page;
     private string _folder;
@@ -35,6 +36,8 @@ public sealed class WizardViewModel : ObservableObject
     private bool _startMenu = true;
     private bool _desktop = true;
     private bool _launch = true;
+    private bool _cameraPicture = true;
+    private string? _cameraProblem;
     private bool _isWorking;
     private double _progress;
     private string _problemText = "";
@@ -48,6 +51,9 @@ public sealed class WizardViewModel : ObservableObject
         _payload = payload;
         _installed = SetupEngine.FindInstalled();
         IsUninstallMode = args.Uninstall;
+        _cameraFolder = args.NoRegister ? null : VirtualCameraPicture.FindFolder();
+        OffersCameraPicture = !IsUninstallMode && VirtualCameraPicture.Shows(CameraPicture.Original, _cameraFolder);
+        RestoresCameraPicture = IsUninstallMode && VirtualCameraPicture.Shows(CameraPicture.Matsne, _cameraFolder);
         _folder = args.Uninstall
             ? args.UninstallFolder() ?? Product.DefaultFolder
             : args.Folder ?? _installed?.UpdateFolder ?? Product.DefaultFolder;
@@ -92,7 +98,7 @@ public sealed class WizardViewModel : ObservableObject
                      {
                          nameof(IsWelcomePage), nameof(IsOptionsPage), nameof(IsProgressPage), nameof(IsDonePage), nameof(IsProblemPage),
                          nameof(IsRemovePage), nameof(IsRemovedPage), nameof(Heading), nameof(Intro), nameof(PrimaryText),
-                         nameof(ShowBack), nameof(ShowCancel), nameof(CancelText),
+                         nameof(ShowBack), nameof(ShowCancel), nameof(CancelText), nameof(WindowsWillAsk),
                      })
                 OnPropertyChanged(name);
             var current = IsUninstallMode
@@ -107,6 +113,8 @@ public sealed class WizardViewModel : ObservableObject
             CommandManager.InvalidateRequerySuggested();
         }
     }
+
+    // ------------------------------------------------------------------ pages and their texts
 
     public bool IsWelcomePage => Page == WizardPage.Welcome;
     public bool IsOptionsPage => Page == WizardPage.Options;
@@ -136,14 +144,15 @@ public sealed class WizardViewModel : ObservableObject
         WizardPage.Welcome =>
             "Switch your scenes with one click or a hotkey, show your camera and draw on any window, " +
             "while viewers see one clean 1920×1080 picture: never your desktop, notifications or other tabs. No OBS needed.",
-        WizardPage.Options => "Matsne is installed for your Windows account only. No administrator rights are needed.",
+        WizardPage.Options => "Matsne is installed for your Windows account only. It needs no administrator rights.",
         WizardPage.Progress => "This takes a few seconds.",
         WizardPage.Done => _doneText,
         WizardPage.Problem => IsAppRunning
             ? "Its files can't be replaced while it is open. Nothing was changed."
             : "Nothing else was changed. Fix what is described below, then try again.",
         WizardPage.Remove => $"Matsne {SetupEngine.VersionOf(Folder)} will be removed from {Folder}.",
-        _ => "Your settings are kept: install Matsne again and it carries on where you left off.",
+        _ => "Your settings are kept: install Matsne again and it carries on where you left off." +
+             (HasCameraProblem ? $" OBS's camera still shows Matsne's bird: {CameraProblem} Installing OBS again brings its own picture back." : ""),
     };
 
     /// <summary>What Setup is about to do, shown on the Welcome page.</summary>
@@ -167,8 +176,11 @@ public sealed class WizardViewModel : ObservableObject
     }
 
     public string KeepText => _installed is null
-        ? "Nothing else on this computer is changed."
-        : "Your settings, hotkeys and windows stay as they are, and OBS is not changed. The current version is copied to a backup folder first.";
+        ? $"Nothing else on this computer is changed{(OffersCameraPicture ? ", except the picture of OBS's camera if you leave it ticked on the next page" : "")}."
+        : $"Your settings, hotkeys and windows stay as they are, and {(OffersCameraPicture ? "in OBS only the picture of its camera changes, if you leave it ticked on the next page" : "OBS is not changed")}. " +
+          "The current version is copied to a backup folder first.";
+
+    // ------------------------------------------------------------------ options
 
     public bool CanInstall => _payload is { HasApp: true } && SetupEngine.WindowsProblem is null;
 
@@ -205,6 +217,19 @@ public sealed class WizardViewModel : ObservableObject
     public bool Desktop { get => _desktop; set => Set(ref _desktop, value); }
     public bool Launch { get => _launch; set => Set(ref _launch, value); }
 
+    /// <summary>OBS's camera is on this computer and still has OBS's logo.</summary>
+    public bool OffersCameraPicture { get; }
+    /// <summary>OBS's camera has Matsne's picture, which goes together with Matsne.</summary>
+    public bool RestoresCameraPicture { get; }
+    public bool CameraPictureWanted
+    {
+        get => _cameraPicture;
+        set
+        {
+            if (Set(ref _cameraPicture, value)) OnPropertyChanged(nameof(WindowsWillAsk));
+        }
+    }
+
     public bool IsWorking
     {
         get => _isWorking;
@@ -231,6 +256,20 @@ public sealed class WizardViewModel : ObservableObject
 
     public bool HasBackup => Backup is not null;
 
+    /// <summary>Why OBS's camera still has its earlier picture.</summary>
+    public string? CameraProblem
+    {
+        get => _cameraProblem;
+        private set
+        {
+            Set(ref _cameraProblem, value);
+            foreach (var name in new[] { nameof(HasCameraProblem), nameof(IsCameraPictureDone) }) OnPropertyChanged(name);
+        }
+    }
+
+    public bool HasCameraProblem => CameraProblem is not null;
+    public bool IsCameraPictureDone => OffersCameraPicture && CameraPictureWanted && !HasCameraProblem;
+
     public string ShortcutText =>
         (StartMenu, Desktop) switch
         {
@@ -248,6 +287,8 @@ public sealed class WizardViewModel : ObservableObject
 
     public bool IsLiveDrawRunning => SetupEngine.IsLiveDrawRunning();
 
+    // ------------------------------------------------------------------ buttons
+
     public string PrimaryText => Page switch
     {
         WizardPage.Welcome => "Next",
@@ -256,6 +297,14 @@ public sealed class WizardViewModel : ObservableObject
         WizardPage.Done or WizardPage.Removed => "Finish",
         WizardPage.Problem => "Try again",
         _ => "Remove",
+    };
+
+    /// <summary>After this button Windows asks for permission, for the picture of OBS's camera.</summary>
+    public bool WindowsWillAsk => Page switch
+    {
+        WizardPage.Options => OffersCameraPicture && CameraPictureWanted,
+        WizardPage.Remove => RestoresCameraPicture,
+        _ => false,
     };
 
     public bool ShowBack => Page == WizardPage.Options;
@@ -287,6 +336,8 @@ public sealed class WizardViewModel : ObservableObject
         }
     }
 
+    // ------------------------------------------------------------------ installing and removing
+
     private async Task InstallAsync()
     {
         FolderError = SetupEngine.CheckFolder(Folder);
@@ -303,9 +354,11 @@ public sealed class WizardViewModel : ObservableObject
             Register = !_args.NoRegister,
             // A folder given on the command line is an installation beside the one that is there.
             Previous = _args.Folder is null ? _installed : null,
+            VirtualCameraFolder = OffersCameraPicture && CameraPictureWanted ? _cameraFolder : null,
         };
         var outcome = await RunAsync(() => SetupEngine.Install(options, _payload!, Report, p => _dispatcher.BeginInvoke(() => Progress = p * 100)));
         Backup = outcome.Backup;
+        CameraProblem = outcome.CameraProblem;
         if (outcome.Result == SetupResult.Done)
         {
             _doneText = outcome.Message;
@@ -319,7 +372,9 @@ public sealed class WizardViewModel : ObservableObject
 
     private async Task UninstallAsync()
     {
-        var outcome = await RunAsync(() => SetupEngine.Uninstall(Folder, unregister: !_args.NoRegister, report: Report));
+        var options = new InstallOptions { VirtualCameraFolder = _cameraFolder };
+        var outcome = await RunAsync(() => SetupEngine.Uninstall(Folder, options, unregister: !_args.NoRegister, report: Report));
+        CameraProblem = outcome.CameraProblem;
         if (outcome.Result == SetupResult.Done) Page = WizardPage.Removed;
         else ShowProblem(outcome);
     }
@@ -353,6 +408,8 @@ public sealed class WizardViewModel : ObservableObject
     }
 
     private void Report(string line) => _dispatcher.BeginInvoke(() => Log.Add(line));
+
+    // ------------------------------------------------------------------ small helpers
 
     private void Browse()
     {

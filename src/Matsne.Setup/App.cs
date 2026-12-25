@@ -12,6 +12,7 @@ namespace Matsne.Setup;
 /// <item><c>/uninstall</c> removes Matsne (Installed apps runs the copy in the install folder this way).</item>
 /// <item><c>/silent</c> installs or removes without a window; exit code 0 done, 2 Matsne is open, 1 failed.</item>
 /// <item><c>/dir=&lt;folder&gt;</c> installs into (or removes from) that folder.</item>
+/// <item><c>/camerapicture=matsne</c> or <c>=original</c> only changes what OBS's camera shows while OBS is closed; needs administrator rights.</item>
 /// <item><c>/nostartmenu</c>, <c>/nodesktop</c>, <c>/norun</c>, <c>/noregister</c> leave out a shortcut, starting the app, or the Installed apps entry.</item>
 /// </list>
 /// </summary>
@@ -24,12 +25,14 @@ public sealed class SetupArguments
     public bool NoDesktop { get; private init; }
     public bool NoRun { get; private init; }
     public bool NoRegister { get; private init; }
+    public CameraPicture? CameraPicture { get; private init; }
 
     public static SetupArguments Parse(IEnumerable<string> args)
     {
         var list = args.Select(a => a.Trim()).ToList();
         bool Has(string flag) => list.Any(a => a.Equals("/" + flag, StringComparison.OrdinalIgnoreCase) || a.Equals("--" + flag, StringComparison.OrdinalIgnoreCase));
-        var dir = list.FirstOrDefault(a => a.StartsWith("/dir=", StringComparison.OrdinalIgnoreCase))?[5..].Trim('"');
+        string? Value(string name) => list.FirstOrDefault(a => a.StartsWith($"/{name}=", StringComparison.OrdinalIgnoreCase))?[(name.Length + 2)..].Trim('"');
+        var dir = Value("dir");
         return new SetupArguments
         {
             Uninstall = Has("uninstall"),
@@ -39,6 +42,7 @@ public sealed class SetupArguments
             NoDesktop = Has("nodesktop"),
             NoRun = Has("norun"),
             NoRegister = Has("noregister"),
+            CameraPicture = Value("camerapicture")?.ToLowerInvariant() switch { "matsne" => Setup.CameraPicture.Matsne, "original" => Setup.CameraPicture.Original, _ => null },
         };
     }
 
@@ -58,6 +62,7 @@ public sealed class App : Application
     public static int Main(string[] args)
     {
         var arguments = SetupArguments.Parse(args);
+        if (arguments.CameraPicture is { } picture) return ChangePicture(picture);
         if (arguments.Silent) return RunSilent(arguments);
 
         var app = new App { ShutdownMode = ShutdownMode.OnMainWindowClose };
@@ -68,6 +73,9 @@ public sealed class App : Application
         return app.Run();
     }
 
+    private static int ChangePicture(CameraPicture picture) =>
+        VirtualCameraPicture.FindFolder() is { } folder && VirtualCameraPicture.Change(picture, folder, mayAsk: false) is null ? 0 : 1;
+
     private static int RunSilent(SetupArguments args)
     {
         SetupOutcome outcome;
@@ -75,7 +83,8 @@ public sealed class App : Application
         {
             var folder = args.UninstallFolder();
             if (folder is null) return 1;
-            outcome = SetupEngine.Uninstall(folder, unregister: !args.NoRegister);
+            var options = new InstallOptions { VirtualCameraFolder = args.NoRegister ? null : VirtualCameraPicture.FindFolder(), MayAsk = false };
+            outcome = SetupEngine.Uninstall(folder, options, unregister: !args.NoRegister);
         }
         else
         {

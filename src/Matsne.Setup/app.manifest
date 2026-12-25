@@ -4,7 +4,7 @@
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
     <security>
       <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">
-        <!-- Installs for the current Windows account only: no administrator rights, no UAC prompt. -->
+        <!-- Installs for the current Windows account only: no administrator rights. Windows asks only for the picture of OBS's camera (VirtualCameraPicture). -->
         <requestedExecutionLevel level="asInvoker" uiAccess="false" />
       </requestedPrivileges>
     </security>

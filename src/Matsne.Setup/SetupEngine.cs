@@ -25,6 +25,7 @@ public static class Product
     /// <summary>What the last versions brought, the newest first.</summary>
     private static readonly (string Version, string Text)[] News =
     [
+        ("2.13.0", "In a meeting, OBS's camera can show Matsne's bird instead of OBS's logo while OBS is closed."),
         ("2.12.0", "A new name and a new logo: ShowBright is now Matsne. Your scenes, settings and recordings stay as they are."),
         ("2.12.0", "A recording is no longer lost when the computer goes off in the middle: it is saved up to there."),
         ("2.11.0", "Alerts for new followers, subscribers and donations, from Twitch and YouTube, drawn by Matsne over your picture."),
@@ -144,6 +145,10 @@ public sealed class InstallOptions
     public bool Register { get; set; } = true;
     /// <summary>The installation with an earlier name that Matsne replaces: removed once Matsne is in place.</summary>
     public InstalledApp? Previous { get; set; }
+    /// <summary>The folder of OBS's camera, which then shows Matsne's picture (after removal OBS's own again). Null leaves it as it is.</summary>
+    public string? VirtualCameraFolder { get; set; }
+    /// <summary>Whether Windows may ask for the permission that OBS's folder needs.</summary>
+    public bool MayAsk { get; set; } = true;
     public string StartMenuFolder { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
     public string DesktopFolder { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
 }
@@ -151,13 +156,15 @@ public sealed class InstallOptions
 public enum SetupResult { Done, AppRunning, Failed }
 
 /// <param name="Backup">Where the previous version was copied before it was replaced.</param>
-public sealed record SetupOutcome(SetupResult Result, string Message, string? Backup = null);
+/// <param name="CameraProblem">Why OBS's camera still has its earlier picture, or null when it has the wanted one or was left alone.</param>
+public sealed record SetupOutcome(SetupResult Result, string Message, string? Backup = null, string? CameraProblem = null);
 
 /// <summary>
 /// Installs, updates and removes Matsne for the current Windows account. It never closes a running Matsne (it
 /// asks you to), backs up an installed version before replacing it, never touches the settings in
-/// %APPDATA%\Matsne or OBS, and on removal deletes only the files it installed. An installation from when the
-/// program had an earlier name is backed up and replaced in the same way.
+/// %APPDATA%\Matsne or of OBS, and on removal deletes only the files it installed. An installation from when the
+/// program had an earlier name is backed up and replaced in the same way. In OBS's folder it changes one picture,
+/// if you want it (<see cref="VirtualCameraPicture"/>).
 /// </summary>
 public static class SetupEngine
 {
@@ -376,10 +383,13 @@ public static class SetupEngine
                 RemoveOld(replaced, previous.Folder, folder, options, log);
             }
             if (backup is not null) RemoveEarlierBackups(backup, log);
+
+            // 7. The picture of OBS's camera. Matsne is installed whether Windows gets the permission or not.
+            var cameraProblem = ChangeCamera(CameraPicture.Matsne, options, log);
             progress?.Invoke(1);
             log.Add("INSTALLED");
             log.Save(Path.Combine(folder, Product.LogName));
-            return new SetupOutcome(SetupResult.Done, $"Matsne {Product.Version} is installed in {folder}.", backup);
+            return new SetupOutcome(SetupResult.Done, $"Matsne {Product.Version} is installed in {folder}.", backup, cameraProblem);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Security.SecurityException
                                        or System.Runtime.InteropServices.COMException)
@@ -511,12 +521,13 @@ public static class SetupEngine
 
     /// <summary>
     /// Removes the files Setup installed, its shortcuts and the Installed apps entry. Keeps the settings
-    /// (%APPDATA%\Matsne), backups, OBS's profile and scenes, and any file Setup did not install.
+    /// (%APPDATA%\Matsne), backups, OBS's profile and scenes, and any file Setup did not install. OBS's camera gets its
+    /// own picture back.
     /// </summary>
-    public static SetupOutcome Uninstall(string folder, InstallOptions? shortcuts = null, bool unregister = true, Action<string>? report = null)
+    public static SetupOutcome Uninstall(string folder, InstallOptions? options = null, bool unregister = true, Action<string>? report = null)
     {
         var log = new SetupLog(report);
-        shortcuts ??= new InstallOptions();
+        options ??= new InstallOptions();
         folder = Path.GetFullPath(folder).TrimEnd('\\');
         using var hold = HoldAssistants(folder);
         if (IsAppRunning(folder))
@@ -527,6 +538,7 @@ public static class SetupEngine
         try
         {
             DisconnectAssistants(folder, log);
+            var cameraProblem = VirtualCameraPicture.Shows(CameraPicture.Matsne, options.VirtualCameraFolder) ? ChangeCamera(CameraPicture.Original, options, log) : null;
             var self = Environment.ProcessPath;
             var removed = 0;
             foreach (var relative in ReadManifest(folder))
@@ -539,7 +551,7 @@ public static class SetupEngine
             DeleteEmptyFolders(folder);
             log.Add($"Removed {removed} files from {folder}.");
 
-            foreach (var place in new[] { shortcuts.StartMenuFolder, shortcuts.DesktopFolder })
+            foreach (var place in new[] { options.StartMenuFolder, options.DesktopFolder })
                 RemoveShortcut(Path.Combine(place, Product.ShortcutName), folder, log);
             ShellChange.Refresh();
 
@@ -548,13 +560,23 @@ public static class SetupEngine
             if (self is not null && Inside(folder, Path.GetFileName(self)) is { } inside && SamePath(self, inside)) DeleteAfterExit(self, folder);
             else if (Directory.Exists(folder) && !Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);
             log.Add("REMOVED");
-            return new SetupOutcome(SetupResult.Done, "Matsne was removed.");
+            return new SetupOutcome(SetupResult.Done, "Matsne was removed.", CameraProblem: cameraProblem);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             log.Add("FAILED: " + ex.Message);
             return new SetupOutcome(SetupResult.Failed, ex.Message);
         }
+    }
+
+    /// <summary>Why the picture of OBS's camera could not be changed, or null.</summary>
+    private static string? ChangeCamera(CameraPicture picture, InstallOptions options, SetupLog log)
+    {
+        if (options.VirtualCameraFolder is not { } folder) return null;
+        var problem = VirtualCameraPicture.Change(picture, folder, options.MayAsk);
+        var whose = picture is CameraPicture.Matsne ? "Matsne's" : "OBS's own";
+        log.Add(problem is null ? $"OBS's camera has {whose} picture: {folder}" : $"OBS's camera could not get {whose} picture: {problem}");
+        return problem;
     }
 
     /// <summary>The AI programs that were connected would go on looking for Matsne: the command line takes it out of their settings.</summary>

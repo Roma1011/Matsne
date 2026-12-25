@@ -108,11 +108,17 @@
                     <TextBlock Text="{Binding FolderError}" Foreground="{StaticResource ErrorBrush}" Style="{StaticResource Body}" Margin="0,6,0,0"
                                Visibility="{Binding HasFolderError, Converter={StaticResource BoolToVisibility}}" />
                     <TextBlock Text="{Binding SpaceText}" Style="{StaticResource MutedBody}" Margin="0,6,0,0" />
-                    <TextBlock Text="Shortcuts" FontWeight="SemiBold" Margin="0,22,0,6" />
+                    <TextBlock Text="Shortcuts" FontWeight="SemiBold" Margin="0,16,0,6" />
                     <CheckBox Content="Add Matsne to the Start menu" IsChecked="{Binding StartMenu}" />
                     <CheckBox Content="Add a shortcut to the desktop" IsChecked="{Binding Desktop}" Margin="0,4,0,0" />
-                    <TextBlock Style="{StaticResource MutedBody}" Margin="0,18,0,0"
-                               Text="To remove it again, open Windows Settings, Apps, Installed apps." />
+                    <StackPanel Visibility="{Binding OffersCameraPicture, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="OBS's camera" FontWeight="SemiBold" Margin="0,16,0,6" />
+                        <CheckBox Content="Show Matsne's bird instead of OBS's logo" IsChecked="{Binding CameraPictureWanted}" />
+                        <TextBlock Style="{StaticResource MutedBody}" Margin="0,6,0,0"
+                                   Text="Others see it in a meeting while OBS is closed. The picture is a file of OBS, so at the end Windows asks whether Matsne Setup may change it. Removing Matsne brings OBS's logo back." />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource MutedBody}" Margin="0,14,0,0"
+                               Text="To remove Matsne again, open Windows Settings, Apps, Installed apps." />
                 </StackPanel>
 
                 <!-- Working -->
@@ -146,7 +152,20 @@
                                     <Run Text="{Binding Backup, Mode=OneWay}" Foreground="{StaticResource MutedBrush}" />
                                 </TextBlock>
                             </DockPanel>
+                            <DockPanel Margin="0,8,0,0" Visibility="{Binding IsCameraPictureDone, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE73E;" Foreground="{StaticResource LiveBrush}" Margin="0,3,10,0" />
+                                <TextBlock Style="{StaticResource Body}"
+                                           Text="OBS's camera shows Matsne's bird while OBS is closed. If a meeting still shows the old picture, restart the browser." />
+                            </DockPanel>
                         </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}" Margin="0,12,0,0" Background="{StaticResource WarnSoftBrush}" BorderBrush="{StaticResource WarnBrush}"
+                            Visibility="{Binding HasCameraProblem, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Style="{StaticResource Body}">
+                            <Run Text="OBS's camera still shows OBS's logo:" />
+                            <Run Text="{Binding CameraProblem, Mode=OneWay}" />
+                            <Run Text="Run Setup again to change it." />
+                        </TextBlock>
                     </Border>
                     <Border Style="{StaticResource Card}" Margin="0,12,0,0" Background="{StaticResource WarnSoftBrush}" BorderBrush="{StaticResource WarnBrush}"
                             Visibility="{Binding IsLiveDrawRunning, Converter={StaticResource BoolToVisibility}}">
@@ -174,6 +193,8 @@
                     <StackPanel>
                         <TextBlock Text="Removed" FontWeight="SemiBold" Margin="0,0,0,4" />
                         <TextBlock Style="{StaticResource MutedBody}" Text="The program files Setup installed, the Start menu and desktop shortcuts, and the entry in Installed apps." />
+                        <TextBlock Style="{StaticResource MutedBody}" Margin="0,6,0,0" Visibility="{Binding RestoresCameraPicture, Converter={StaticResource BoolToVisibility}}"
+                                   Text="Matsne's bird in OBS's camera too: OBS's logo comes back. Windows asks whether Matsne Setup may change it." />
                         <TextBlock Text="Kept" FontWeight="SemiBold" Margin="0,14,0,4" />
                         <TextBlock Style="{StaticResource MutedBody}"
                                    Text="Your settings (%APPDATA%\Matsne), earlier backups, OBS Studio and its Matsne profile and scenes. Remove those yourself if you no longer want them." />
@@ -185,7 +206,13 @@
             <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
                 <Button Content="Back" Style="{StaticResource FooterButton}" Command="{Binding BackCommand}"
                         Visibility="{Binding ShowBack, Converter={StaticResource BoolToVisibility}}" />
-                <Button Content="{Binding PrimaryText}" Style="{StaticResource AccentFooterButton}" Command="{Binding PrimaryCommand}" IsDefault="True" />
+                <Button Style="{StaticResource AccentFooterButton}" Command="{Binding PrimaryCommand}" IsDefault="True" AutomationProperties.Name="{Binding PrimaryText}">
+                    <StackPanel Orientation="Horizontal">
+                        <Image Source="{x:Static local:ShieldIcon.Image}" Width="16" Height="16" Margin="0,0,7,0" RenderOptions.BitmapScalingMode="HighQuality"
+                               Visibility="{Binding WindowsWillAsk, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Text="{Binding PrimaryText}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
                 <Button Content="{Binding CancelText}" Style="{StaticResource FooterButton}" Command="{Binding CancelCommand}" IsCancel="True"
                         Visibility="{Binding ShowCancel, Converter={StaticResource BoolToVisibility}}" />
             </StackPanel>

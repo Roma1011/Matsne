@@ -17,6 +17,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>..\Matsne.App\Assets\Matsne.ico</ApplicationIcon>
     <Product>Matsne Setup</Product>
+    <AssemblyTitle>Matsne Setup</AssemblyTitle>
     <DebugType>embedded</DebugType>
     <!-- One file: no MatsneSetup.exe.config beside it. -->
     <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
@@ -35,6 +36,7 @@
     <Resource Include="..\Matsne.App\Assets\logo.png" Link="Assets\logo.png" />
     <Resource Include="..\Matsne.App\Assets\Matsne.ico" Link="Assets\Matsne.ico" />
     <Page Include="..\Matsne.App\Themes\Dark.xaml" Link="Themes\Dark.xaml" />
+    <EmbeddedResource Include="..\..\branding\matsne-camera.png" LogicalName="matsne-camera.png" />
   </ItemGroup>
   <ItemGroup Condition="'$(PayloadZip)' != ''">
     <EmbeddedResource Include="$(PayloadZip)" LogicalName="payload.zip" />

@@ -63,7 +63,12 @@ With the OBS engine, OBS builds the same scenes, Matsne switches them over obs-w
 Run **MatsneSetup.exe** and follow the wizard: **Welcome → Location → Install → Finish**.
 
 - It installs for your Windows account only, by default into `%LOCALAPPDATA%\Programs\Matsne`.
-  It needs no administrator rights and shows no UAC prompt.
+  It needs no administrator rights.
+- **If OBS's camera is on this computer**, Setup offers to show Matsne's bird in it instead of OBS's logo. Others see
+  that picture in a meeting when *OBS Virtual Camera* is chosen there and OBS is closed. The picture is a file of OBS
+  (`placeholder.png`), so Windows asks for your permission; say no, and only the picture stays as it was. OBS's own is
+  kept beside it as `placeholder-obs.png`. A browser that has used the camera keeps the old picture until you restart
+  it (in Chrome: `chrome://restart`). An update of OBS can bring its logo back: run Setup again.
 - It adds **Matsne** to the Start menu and, if you want, the desktop, and lists it in
   **Settings → Apps → Installed apps**.
 - **Updating:** run the newer MatsneSetup.exe. It finds the installed version, copies it to
@@ -77,13 +82,15 @@ Run **MatsneSetup.exe** and follow the wizard: **Welcome → Location → Instal
 - **Matsne must be closed** while Setup replaces its files. Setup never closes it for you, so a
   session in progress is never cut off: close it (X), then click **Try again**.
 - **Removing:** Settings → Apps → Installed apps → Matsne → **Uninstall**. This removes only the files
-  Setup installed, its shortcuts and the Installed apps entry. It keeps your settings
+  Setup installed, its shortcuts and the Installed apps entry, and gives OBS's camera its own picture back. It keeps your settings
   (`%APPDATA%\Matsne`), the backups and OBS's Matsne profile and scenes.
 - **Nothing else has to be installed.** Matsne brings the .NET it runs on, in its own folder, and Setup uses what is
   part of Windows. It needs Windows 11, or Windows 10 version 2004 or newer (64-bit), and about 140 MB; updating needs
   room for the backup too.
 - For IT departments: `MatsneSetup.exe /silent` installs without a window (`/dir=<folder>`,
-  `/nostartmenu`, `/nodesktop`, `/norun`), and `/uninstall /silent` removes it. Exit code 0 means done,
+  `/nostartmenu`, `/nodesktop`, `/norun`), and `/uninstall /silent` removes it. Without a window
+  Setup never asks for permission: `MatsneSetup.exe /camerapicture=matsne` (or `=original`), started as administrator, changes
+  the picture of OBS's camera. Exit code 0 means done,
   2 that Matsne is open, 1 that something failed.
 
 ### The setup guide
@@ -937,6 +944,9 @@ window of the panel into PNG files, without showing it, for looking at a change 
 zip in **MatsneSetup.exe**, a single file of about 60 MB. Give that file to anyone who should install Matsne. The
 version comes from `Directory.Build.props`. At the end the script installs, starts and removes the new version in a
 temporary folder, without the .NET of your computer; a Setup that fails this is not handed out.
+
+To have it signed, add how signtool finds the certificate: `-SignWith /sha1, <thumbprint>`. Windows then names the owner of
+the certificate as the publisher; without a signature it says *Unknown*.
 
 Security fixes for .NET reach your users only with a new version of Matsne: update the .NET SDK, then build Setup again.
 
