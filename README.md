@@ -39,13 +39,7 @@ Matsne is free software under the [GNU GPL](#license).
 
 Until version 2.11 the program was called ShowBright, and until version 2.0 Teaching Studio.
 
-```
- PowerPoint ──┐   each    ┌────────── Matsne ──────────┐            ┌──── Meet ────┐
- Editor ──────┤  window   │ scenes, pen, cards,        │  audience  │ Present now, │
- Any program ─┼─────────► │ whiteboard, camera corner, │ ─────────► │ A window     │
- Browser ─────┤  by       │ hotkeys                    │  view,     └──────────────┘
- Camera ──────┘  itself   └────────────────────────────┘  1920×1080
-```
+![How it works: Matsne captures each window by itself (PowerPoint, an editor, any program, a browser) and the camera, adds the pen, cards, whiteboard and camera corner, and gives Google Meet one window of exactly 1920×1080](docs/images/how-it-works.webp)
 
 With the OBS engine, OBS builds the same scenes, Matsne switches them over obs-websocket 5
 (authenticated, 127.0.0.1), and Meet shares OBS's *Windowed Projector* instead of the audience view.
