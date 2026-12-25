@@ -5,18 +5,21 @@ the second when it can do something new, the third when something was corrected.
 
 Installers are on the [Releases](https://github.com/Roma1011/Matsne/releases) page.
 
+## 2.13.2 (2026-12-26)
+
+- Setup says in plainer words what happens to the picture of the virtual camera.
+
 ## 2.13.1 (2026-12-26)
 
-- Setup leaves the picture of OBS's camera as it is, unless you tick the box for Matsne's bird. Before, the box was ticked
-  at first.
-- The box stays in Setup afterwards: untick it, and OBS's logo comes back.
+- Setup changes the picture of the virtual camera only if you tick its box. Before, the box was ticked at first.
+- The box stays in Setup afterwards: untick it, and the usual picture comes back.
 - Windows asks for permission only when that picture really changes.
 
 ## 2.13.0 (2026-12-25)
 
 The first version on GitHub, under the GNU GPL.
 
-- In a meeting, OBS's camera can show Matsne's bird instead of OBS's logo while OBS is closed.
+- Others in a meeting can see Matsne's bird while the virtual camera is off.
 - The installer can be signed, and carries the licences of Matsne and of .NET.
 
 ## Before GitHub

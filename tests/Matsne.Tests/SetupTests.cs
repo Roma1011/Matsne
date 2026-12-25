@@ -140,7 +140,7 @@ public static class SetupTests
         Check.Equal(2, Product.NewsSince("2.12.1").Count);
         Check.Equal(3, Product.NewsSince("2.11.1").Count);
         Check.Equal(3, Product.NewsSince("2.10.0").Count);
-        Check.That(Product.NewsSince("2.9.0") is [var one, _, _] && one.StartsWith("Setup leaves", StringComparison.Ordinal), "from 2.9.0");
+        Check.That(Product.NewsSince("2.9.0") is [var one, _, _] && one.StartsWith("Setup changes", StringComparison.Ordinal), "from 2.9.0");
         Check.Equal(3, Product.NewsSince("2.8.0").Count);
         Check.Equal(3, Product.NewsSince("1.4.0").Count, "more than fits");
         Check.Equal(3, Product.NewsSince("").Count, "a version that can't be read");

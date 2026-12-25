@@ -82,12 +82,12 @@ Run **MatsneSetup.exe** and follow the wizard: **Welcome → Location → Instal
 
 - It installs for your Windows account only, by default into `%LOCALAPPDATA%\Programs\Matsne`.
   It needs no administrator rights.
-- **If OBS's camera is on this computer**, Setup has a box to show Matsne's bird in it instead of OBS's logo. Nothing
-  changes unless you tick it. Others see that picture in a meeting when *OBS Virtual Camera* is chosen there and OBS is
-  closed. The picture is a file of OBS (`placeholder.png`), so Windows asks for your permission; say no, and only the
-  picture stays as it was. OBS's own is kept beside it as `placeholder-obs.png`: run Setup again and untick the box, and
-  it comes back. A browser that has used the camera keeps the old picture until you restart it (in Chrome:
-  `chrome://restart`). An update of OBS can bring its logo back: tick the box again.
+- **If OBS Studio's virtual camera is on this computer**, Setup has a box: *Show Matsne's bird while the virtual camera is
+  off*. Others see that picture in a meeting when the camera is chosen there but not running. Nothing changes unless you
+  tick it. The picture is a file of OBS Studio (`placeholder.png`), so Windows asks for your permission; say no, and only
+  the picture stays as it was. The usual one is kept beside it as `placeholder-obs.png`: run Setup again and untick the
+  box, and it comes back. A browser that has used the camera keeps the old picture until you restart it (in Chrome:
+  `chrome://restart`). An update of OBS Studio can bring the usual picture back: tick the box again.
 - It adds **Matsne** to the Start menu and, if you want, the desktop, and lists it in
   **Settings → Apps → Installed apps**.
 - **Updating:** run the newer MatsneSetup.exe. It finds the installed version, copies it to
@@ -101,7 +101,7 @@ Run **MatsneSetup.exe** and follow the wizard: **Welcome → Location → Instal
 - **Matsne must be closed** while Setup replaces its files. Setup never closes it for you, so a
   session in progress is never cut off: close it (X), then click **Try again**.
 - **Removing:** Settings → Apps → Installed apps → Matsne → **Uninstall**. This removes only the files
-  Setup installed, its shortcuts and the Installed apps entry, and gives OBS's camera its own picture back. It keeps your settings
+  Setup installed, its shortcuts and the Installed apps entry, and gives the virtual camera its usual picture back. It keeps your settings
   (`%APPDATA%\Matsne`), the backups and OBS's Matsne profile and scenes.
 - **Nothing else has to be installed.** Matsne brings the .NET it runs on, in its own folder, and Setup uses what is
   part of Windows. It needs Windows 11, or Windows 10 version 2004 or newer (64-bit), and about 140 MB; updating needs
@@ -109,7 +109,7 @@ Run **MatsneSetup.exe** and follow the wizard: **Welcome → Location → Instal
 - For IT departments: `MatsneSetup.exe /silent` installs without a window (`/dir=<folder>`,
   `/nostartmenu`, `/nodesktop`, `/norun`), and `/uninstall /silent` removes it. Without a window
   Setup never asks for permission: `MatsneSetup.exe /camerapicture=matsne` (or `=original`), started as administrator, changes
-  the picture of OBS's camera. Exit code 0 means done,
+  the picture of the virtual camera. Exit code 0 means done,
   2 that Matsne is open, 1 that something failed.
 
 ### The setup guide

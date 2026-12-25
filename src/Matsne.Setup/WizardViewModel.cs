@@ -140,7 +140,7 @@ public sealed class WizardViewModel : ObservableObject
     {
         WizardPage.Welcome =>
             "Switch your scenes with one click or a hotkey, show your camera and draw on any window, " +
-            "while viewers see one clean 1920×1080 picture: never your desktop, notifications or other tabs. No OBS needed.",
+            "while viewers see one clean 1920×1080 picture: never your desktop, notifications or other tabs.",
         WizardPage.Options => "Matsne is installed for your Windows account only. It needs no administrator rights.",
         WizardPage.Progress => "This takes a few seconds.",
         WizardPage.Done => _doneText,
@@ -149,7 +149,7 @@ public sealed class WizardViewModel : ObservableObject
             : "Nothing else was changed. Fix what is described below, then try again.",
         WizardPage.Remove => $"Matsne {SetupEngine.VersionOf(Folder)} will be removed from {Folder}.",
         _ => "Your settings are kept: install Matsne again and it carries on where you left off." +
-             (HasCameraProblem ? $" OBS's camera still shows Matsne's bird: {CameraProblem} Installing OBS again brings its own picture back." : ""),
+             (HasCameraProblem ? $" The virtual camera still shows Matsne's bird: {CameraProblem} Installing OBS Studio again brings the usual picture back." : ""),
     };
 
     /// <summary>What Setup is about to do, shown on the Welcome page.</summary>
@@ -174,10 +174,10 @@ public sealed class WizardViewModel : ObservableObject
 
     public string KeepText => _installed is null
         ? $"Nothing else on this computer is changed{CameraException}."
-        : $"Your settings, hotkeys and windows stay as they are, and OBS is not changed{CameraException}. " +
+        : $"Your settings, hotkeys and windows stay as they are{CameraException}. " +
           "The current version is copied to a backup folder first.";
 
-    private string CameraException => OffersCameraPicture ? ", except the picture of OBS's camera if you choose so on the next page" : "";
+    private string CameraException => OffersCameraPicture ? ", except the picture of the virtual camera if you choose so on the next page" : "";
 
     // ------------------------------------------------------------------ options
 
@@ -268,9 +268,9 @@ public sealed class WizardViewModel : ObservableObject
     }
 
     public bool HasCameraProblem => CameraProblem is not null;
-    public string CameraProblemTitle => $"OBS's camera still shows {(CameraPictureWanted ? "OBS's logo" : "Matsne's bird")}:";
+    public string CameraProblemTitle => $"The virtual camera still shows {(CameraPictureWanted ? "its usual picture" : "Matsne's bird")}:";
     public bool IsCameraPictureDone => _camera.Change is not null && !HasCameraProblem;
-    public string CameraDoneText => (CameraPictureWanted ? "OBS's camera shows Matsne's bird while OBS is closed." : "OBS's camera shows OBS's logo again.") +
+    public string CameraDoneText => (CameraPictureWanted ? "The virtual camera shows Matsne's bird while it is off." : "The virtual camera has its usual picture again.") +
                                     " If a meeting still shows the old picture, restart the browser.";
 
     public string ShortcutText =>
@@ -284,8 +284,7 @@ public sealed class WizardViewModel : ObservableObject
 
     public string NextStepText => HasBackup
         ? (_installed is { Old: { } old } ? $"If {old.Name} was pinned to the taskbar, pin Matsne there again. AI programs such as Claude find Matsne after you restart them. " : "") +
-          "Your settings are kept. Matsne now builds the viewers' picture itself: OBS is not needed (Settings can switch back to OBS). " +
-          "Click Open audience view and share that window in Google Meet."
+          "Your settings are kept. Click Open audience view and share that window in your meeting."
         : "When it first starts, its setup guide walks you through your screens and your camera.";
 
     public bool IsLiveDrawRunning => SetupEngine.IsLiveDrawRunning();

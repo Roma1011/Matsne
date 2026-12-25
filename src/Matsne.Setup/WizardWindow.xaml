@@ -112,10 +112,10 @@
                     <CheckBox Content="Add Matsne to the Start menu" IsChecked="{Binding StartMenu}" />
                     <CheckBox Content="Add a shortcut to the desktop" IsChecked="{Binding Desktop}" Margin="0,4,0,0" />
                     <StackPanel Visibility="{Binding OffersCameraPicture, Converter={StaticResource BoolToVisibility}}">
-                        <TextBlock Text="OBS's camera" FontWeight="SemiBold" Margin="0,16,0,6" />
-                        <CheckBox Content="Show Matsne's bird instead of OBS's logo" IsChecked="{Binding CameraPictureWanted}" />
+                        <TextBlock Text="Virtual camera" FontWeight="SemiBold" Margin="0,16,0,6" />
+                        <CheckBox Content="Show Matsne's bird while the virtual camera is off" IsChecked="{Binding CameraPictureWanted}" />
                         <TextBlock Style="{StaticResource MutedBody}" Margin="0,6,0,0"
-                                   Text="Others see it in a meeting while OBS is closed. The picture is a file of OBS, so Windows asks for permission when you change this. Untick it later in Setup, or remove Matsne, and OBS's logo comes back." />
+                                   Text="Others in a meeting then see the bird instead of the usual picture. It is a file of another program, so Windows asks for permission when you change this. Untick it later in Setup, or remove Matsne, and the usual picture comes back." />
                     </StackPanel>
                     <TextBlock Style="{StaticResource MutedBody}" Margin="0,14,0,0"
                                Text="To remove Matsne again, open Windows Settings, Apps, Installed apps." />
@@ -193,7 +193,7 @@
                         <TextBlock Text="Removed" FontWeight="SemiBold" Margin="0,0,0,4" />
                         <TextBlock Style="{StaticResource MutedBody}" Text="The program files Setup installed, the Start menu and desktop shortcuts, and the entry in Installed apps." />
                         <TextBlock Style="{StaticResource MutedBody}" Margin="0,6,0,0" Visibility="{Binding RestoresCameraPicture, Converter={StaticResource BoolToVisibility}}"
-                                   Text="Matsne's bird in OBS's camera too: OBS's logo comes back. Windows asks whether Matsne Setup may change it." />
+                                   Text="Matsne's bird in the virtual camera too: its usual picture comes back. Windows asks whether Matsne Setup may change it." />
                         <TextBlock Text="Kept" FontWeight="SemiBold" Margin="0,14,0,4" />
                         <TextBlock Style="{StaticResource MutedBody}"
                                    Text="Your settings (%APPDATA%\Matsne), earlier backups, OBS Studio and its Matsne profile and scenes. Remove those yourself if you no longer want them." />

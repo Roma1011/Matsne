@@ -25,8 +25,8 @@ public static class Product
     /// <summary>What the last versions brought, the newest first.</summary>
     private static readonly (string Version, string Text)[] News =
     [
-        ("2.13.1", "Setup leaves the picture of OBS's camera as it is, unless you tick the box for Matsne's bird. Untick it, and OBS's logo comes back."),
-        ("2.13.0", "In a meeting, OBS's camera can show Matsne's bird instead of OBS's logo while OBS is closed."),
+        ("2.13.1", "Setup changes the picture of the virtual camera only if you tick its box. Untick it, and the usual picture comes back."),
+        ("2.13.0", "Others in a meeting can see Matsne's bird while the virtual camera is off."),
         ("2.12.0", "A new name and a new logo: ShowBright is now Matsne. Your scenes, settings and recordings stay as they are."),
         ("2.12.0", "A recording is no longer lost when the computer goes off in the middle: it is saved up to there."),
         ("2.11.0", "Alerts for new followers, subscribers and donations, from Twitch and YouTube, drawn by Matsne over your picture."),
@@ -577,8 +577,8 @@ public static class SetupEngine
     {
         if (options.VirtualCameraFolder is not { } folder) return null;
         var problem = VirtualCameraPicture.Change(picture, folder, options.MayAsk);
-        var whose = picture is CameraPicture.Matsne ? "Matsne's" : "OBS's own";
-        log.Add(problem is null ? $"OBS's camera has {whose} picture: {folder}" : $"OBS's camera could not get {whose} picture: {problem}");
+        var whose = picture is CameraPicture.Matsne ? "Matsne's" : "its usual";
+        log.Add(problem is null ? $"The virtual camera has {whose} picture: {folder}" : $"The virtual camera could not get {whose} picture: {problem}");
         return problem;
     }
 
