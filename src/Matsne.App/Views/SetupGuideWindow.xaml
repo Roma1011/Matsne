@@ -1,0 +1,504 @@
+<Window x:Class="Matsne.App.Views.SetupGuideWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:Matsne.App.ViewModels"
+        xmlns:services="clr-namespace:Matsne.App.Services"
+        mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:SetupGuideViewModel}"
+        Title="Matsne: Setup guide" Width="1060" Height="740" MinWidth="920" MinHeight="620"
+        WindowStartupLocation="CenterOwner" Style="{StaticResource StudioWindow}">
+
+    <Window.Resources>
+        <Style x:Key="Body" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="LineHeight" Value="20" />
+        </Style>
+
+        <Style x:Key="MutedBody" TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="LineHeight" Value="19" />
+        </Style>
+
+        <!-- A step in the list on the left -->
+        <Style x:Key="StepButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Root" Background="Transparent" CornerRadius="10" Padding="10,8">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource CardHoverBrush}" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- A choice (a screen, a camera): highlighted when its IsSelected is true -->
+        <Style x:Key="OptionCard" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Root" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1" CornerRadius="10" Padding="15,11">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource CardHoverBrush}" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                <Setter TargetName="Root" Property="BorderThickness" Value="2" />
+                                <Setter TargetName="Root" Property="Padding" Value="14,10" />
+                            </DataTrigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Root" Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- A screen in the little map -->
+        <Style x:Key="MapScreen" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Root" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}"
+                                BorderThickness="2" CornerRadius="6">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource CardHoverBrush}" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ✓ / ! / ✕ line -->
+        <DataTemplate x:Key="CheckRow" DataType="{x:Type vm:CheckItemViewModel}">
+            <Grid Margin="0,0,0,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="36" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Width="24" Height="24" CornerRadius="12" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="0,1,0,0"
+                        services:StateColor.Of="{Binding State}">
+                    <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="12" Foreground="White"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel Grid.Column="1">
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding Detail}" Style="{StaticResource MutedBody}" Margin="0,2,0,0" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <!-- 1 Welcome -->
+        <DataTemplate DataType="{x:Type vm:WelcomeStepViewModel}">
+            <StackPanel>
+                <ItemsControl ItemsSource="{Binding Plan}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource Card}" Padding="14,12" Margin="0,0,0,8">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="48" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="34" Height="34" CornerRadius="10" Background="{DynamicResource AccentSoftBrush}"
+                                            HorizontalAlignment="Left" VerticalAlignment="Center">
+                                        <TextBlock Style="{StaticResource Icon}" Text="{Binding Icon}" FontSize="16" Foreground="{DynamicResource AccentBrush}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Text}" Style="{StaticResource MutedBody}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Border Style="{StaticResource Card}" Margin="0,8,0,0" Padding="14,12" Background="{DynamicResource LiveSoftBrush}" BorderBrush="Transparent">
+                    <TextBlock Style="{StaticResource Body}" Text="{Binding SafetyText}" />
+                </Border>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- 2 OBS -->
+        <DataTemplate DataType="{x:Type vm:ObsStepViewModel}">
+            <StackPanel>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <ContentControl Content="{Binding Installed}" ContentTemplate="{StaticResource CheckRow}" Focusable="False" />
+                        <ContentControl Content="{Binding Running}" ContentTemplate="{StaticResource CheckRow}" Focusable="False" />
+                        <ContentControl Content="{Binding WebSocket}" ContentTemplate="{StaticResource CheckRow}" Focusable="False" />
+                        <ContentControl Content="{Binding Connection}" ContentTemplate="{StaticResource CheckRow}" Focusable="False" />
+                        <StackPanel Orientation="Horizontal" Margin="36,2,0,0">
+                            <Button Style="{StaticResource AccentToolButton}" Margin="0,0,8,0" Content="Download OBS Studio" Command="{Binding DownloadObsCommand}"
+                                    Visibility="{Binding ShowDownload, Converter={StaticResource BoolToVisibility}}" />
+                            <Button Style="{StaticResource AccentToolButton}" Margin="0,0,8,0" Content="Start OBS" Command="{Binding StartObsCommand}"
+                                    Visibility="{Binding ShowStart, Converter={StaticResource BoolToVisibility}}" />
+                            <Button Style="{StaticResource ToolButton}" Margin="0" Content="Connect now" Command="{Binding ConnectCommand}"
+                                    Visibility="{Binding ShowConnect, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding ShowWebSocketHelp, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <TextBlock Text="Turn on OBS's WebSocket server, once" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Style="{StaticResource Body}" Margin="0,0,0,4">1. In OBS open <Run FontWeight="SemiBold" Text="Tools → WebSocket Server Settings" />.</TextBlock>
+                        <TextBlock Style="{StaticResource Body}" Margin="0,0,0,4">2. Tick <Run FontWeight="SemiBold" Text="Enable WebSocket server" />.</TextBlock>
+                        <TextBlock Style="{StaticResource Body}" Margin="0,0,0,4">3. Keep <Run FontWeight="SemiBold" Text="Enable Authentication" /> ticked. OBS makes a strong password; you never type it here.</TextBlock>
+                        <TextBlock Style="{StaticResource Body}">4. Leave the port at <Run FontWeight="SemiBold" Text="4455" /> and click <Run FontWeight="SemiBold" Text="OK" />. Matsne connects within a few seconds.</TextBlock>
+                        <TextBlock Style="{StaticResource MutedBody}" Margin="0,10,0,0"
+                                   Text="If Windows Firewall asks about OBS, choose Cancel: the connection never leaves this computer (127.0.0.1) and works without a firewall rule. Never share OBS's “Show Connect Info” with anyone." />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- 3 Screens -->
+        <DataTemplate DataType="{x:Type vm:ScreensStepViewModel}">
+            <StackPanel>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,12">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Command="{Binding IdentifyCommand}"
+                                    ToolTip="Shows each screen's number on that screen for a few seconds">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE7F8;" VerticalAlignment="Center" />
+                                    <TextBlock Text="Identify screens" Margin="8,0,0,0" />
+                                </StackPanel>
+                            </Button>
+                            <TextBlock Text="Your screens" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" Margin="2,0,0,0" />
+                        </DockPanel>
+
+                        <ItemsControl ItemsSource="{Binding Monitors}" Width="{Binding MapWidth}" Height="{Binding MapHeight}"
+                                      HorizontalAlignment="Center" Margin="0,0,0,16">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <Canvas />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemContainerStyle>
+                                <Style TargetType="ContentPresenter">
+                                    <Setter Property="Canvas.Left" Value="{Binding MapLeft}" />
+                                    <Setter Property="Canvas.Top" Value="{Binding MapTop}" />
+                                </Style>
+                            </ItemsControl.ItemContainerStyle>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource MapScreen}" Width="{Binding MapWidth}" Height="{Binding MapHeight}" ToolTip="{Binding Details}"
+                                            Command="{Binding DataContext.SelectCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}">
+                                        <Viewbox Stretch="Uniform" StretchDirection="DownOnly" Margin="6">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Number}" FontSize="30" FontWeight="Bold" HorizontalAlignment="Center" />
+                                                <TextBlock Text="{Binding Name}" FontSize="12" HorizontalAlignment="Center" />
+                                            </StackPanel>
+                                        </Viewbox>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <ItemsControl ItemsSource="{Binding Monitors}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource OptionCard}"
+                                            Command="{Binding DataContext.SelectCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="40" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Number}" FontSize="22" FontWeight="Bold" VerticalAlignment="Center" />
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                                <TextBlock Text="{Binding Details}" Style="{StaticResource MutedBody}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Border Style="{StaticResource Badge}" Background="{DynamicResource AccentSoftBrush}"
+                                                        Visibility="{Binding IsRecommended, Converter={StaticResource BoolToVisibility}}">
+                                                    <TextBlock Text="Recommended" FontSize="11" Foreground="{DynamicResource AccentBrush}" />
+                                                </Border>
+                                                <Border Style="{StaticResource Badge}" Margin="6,0,0,0"
+                                                        Visibility="{Binding Fits, Converter={StaticResource InverseBoolToVisibility}}">
+                                                    <TextBlock Text="Too small for the audience view" FontSize="11" Foreground="{DynamicResource WarnBrush}" />
+                                                </Border>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Style="{StaticResource Body}" Text="{Binding FitText}" Margin="2,4,0,0" />
+                    </StackPanel>
+                </Border>
+                <TextBlock Style="{StaticResource MutedBody}" Margin="4,12,0,0"
+                           Text="Matsne never captures a whole screen: viewers only ever get the audience view, even if Meet shares it from a screen full of other windows." />
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- 4 Studio -->
+        <DataTemplate DataType="{x:Type vm:StudioStepViewModel}">
+            <StackPanel>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Body}" Text="{Binding StateText}" />
+                        <Button Style="{StaticResource AccentToolButton}" HorizontalAlignment="Left" Margin="0,14,0,0" Command="{Binding SetupCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE90F;" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding ButtonText}" Margin="8,0,0,0" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding HasLog, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <TextBlock Text="What was done" Style="{StaticResource SectionTitle}" />
+                        <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding Log}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding}" Style="{StaticResource MutedBody}" Margin="0,0,0,4" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- 5 Camera -->
+        <DataTemplate DataType="{x:Type vm:CameraStepViewModel}">
+            <Grid>
+                <Border Style="{StaticResource Card}" VerticalAlignment="Top" Visibility="{Binding IsAvailable, Converter={StaticResource InverseBoolToVisibility}}">
+                    <TextBlock Style="{StaticResource Body}" Text="{Binding MessageText}" />
+                </Border>
+                <Grid Visibility="{Binding IsAvailable, Converter={StaticResource BoolToVisibility}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" MinWidth="250" />
+                        <ColumnDefinition Width="18" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="{Binding ListTitle}" Style="{StaticResource SectionTitle}" />
+                        <ItemsControl ItemsSource="{Binding Options}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource OptionCard}" IsEnabled="{Binding IsEnabled}"
+                                            Command="{Binding DataContext.SelectCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                                            <TextBlock Text="{Binding Detail}" Style="{StaticResource MutedBody}" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Style="{StaticResource ToolButton}" Margin="0,0,0,0" HorizontalAlignment="Left" Command="{Binding SearchCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE72C;" VerticalAlignment="Center" />
+                                <TextBlock Text="Search again" Margin="8,0,0,0" />
+                            </StackPanel>
+                        </Button>
+                        <CheckBox Margin="0,18,0,0" IsChecked="{Binding Mirror}" Content="Mirror the camera" />
+                        <TextBlock Style="{StaticResource MutedBody}" Margin="28,2,0,0"
+                                   Text="You appear the way you see yourself in a mirror. Text you hold up to the camera then reads backwards for viewers." />
+                        <CheckBox Margin="0,12,0,0" IsChecked="{Binding Blur}" Content="Blur the background"
+                                  Visibility="{Binding BlurAvailable, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Width="420">
+                        <TextBlock Text="What viewers see of the camera" Style="{StaticResource SectionTitle}" />
+                        <Border Background="Black" Height="236" CornerRadius="12" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                            <Grid>
+                                <TextBlock Text="No picture" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Visibility="{Binding HasPreview, Converter={StaticResource InverseBoolToVisibility}}" />
+                                <Image Source="{Binding Preview}" Stretch="Uniform" Margin="1" />
+                            </Grid>
+                        </Border>
+                        <TextBlock Style="{StaticResource MutedBody}" Margin="0,8,0,0" Text="{Binding PreviewCaption}" />
+                        <TextBlock Style="{StaticResource Body}" Margin="0,6,0,0" Text="{Binding StatusText}" />
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </DataTemplate>
+
+        <!-- 6 Ready -->
+        <DataTemplate DataType="{x:Type vm:ReadyStepViewModel}">
+            <StackPanel>
+                <Border Style="{StaticResource Card}" Padding="16,16,16,4">
+                    <StackPanel>
+                        <ContentControl Content="{Binding ObsRow}" ContentTemplate="{StaticResource CheckRow}" Focusable="False" />
+                        <ContentControl Content="{Binding StudioRow}" ContentTemplate="{StaticResource CheckRow}" Focusable="False" />
+                        <ContentControl Content="{Binding ScreenRow}" ContentTemplate="{StaticResource CheckRow}" Focusable="False" />
+                        <ContentControl Content="{Binding CameraRow}" ContentTemplate="{StaticResource CheckRow}" Focusable="False" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Share with viewers" Style="{StaticResource SectionTitle}" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource AccentToolButton}" Command="{Binding OpenProjectorCommand}" VerticalAlignment="Top">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE7F4;" VerticalAlignment="Center" />
+                                    <TextBlock Text="Open audience view" Margin="8,0,0,0" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </Button>
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock Style="{StaticResource Body}" Margin="0,0,0,4">1. <Run FontWeight="SemiBold" Text="Open audience view" /> (also at the top right of the panel).</TextBlock>
+                                <TextBlock Style="{StaticResource Body}">2. In Google Meet: <Run FontWeight="SemiBold" Text="{Binding ShareInMeet, Mode=OneTime}" />. Never share the entire screen.</TextBlock>
+                            </StackPanel>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Hotkeys, in every app and during the slide show" Style="{StaticResource SectionTitle}" />
+                        <ItemsControl ItemsSource="{Binding Hotkeys}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="2" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,12,8">
+                                        <Border Style="{StaticResource Badge}" MinWidth="112">
+                                            <TextBlock Text="{Binding Keys}" FontFamily="Cascadia Mono, Consolas" FontSize="12" HorizontalAlignment="Center" />
+                                        </Border>
+                                        <TextBlock Text="{Binding What}" Margin="10,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Style="{StaticResource MutedBody}" Margin="0,4,0,0"
+                                   Text="Change them in Settings. The pen and its tools are under the large picture." />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="236" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Steps -->
+        <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0" Padding="16,24,16,18">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,0,0,24">
+                    <Image Source="{StaticResource Logo}" Width="44" Height="44" RenderOptions.BitmapScalingMode="HighQuality" />
+                    <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="Matsne" Style="{StaticResource Muted}" Margin="0,0,0,1" />
+                        <TextBlock Text="Setup guide" FontSize="19" FontWeight="SemiBold" />
+                    </StackPanel>
+                </StackPanel>
+                <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource MutedBody}" Margin="10,0,4,0"
+                           Text="Open this guide again any time with the ? button at the top of the panel." />
+                <ItemsControl ItemsSource="{Binding Steps}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Style="{StaticResource StepButton}" CommandParameter="{Binding}"
+                                    Command="{Binding DataContext.GoToCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="36" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border x:Name="Circle" Width="24" Height="24" CornerRadius="12" BorderThickness="1.5"
+                                            BorderBrush="{DynamicResource LineBrush}" HorizontalAlignment="Left">
+                                        <Grid>
+                                            <TextBlock x:Name="Num" Text="{Binding Number}" FontSize="11.5" FontWeight="SemiBold"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            <TextBlock x:Name="Check" Style="{StaticResource Icon}" Text="&#xE73E;" FontSize="11" Foreground="White"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+                                        </Grid>
+                                    </Border>
+                                    <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="13.5" VerticalAlignment="Center" />
+                                </Grid>
+                            </Button>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsComplete}" Value="True">
+                                    <Setter TargetName="Circle" Property="Background" Value="{DynamicResource LiveBrush}" />
+                                    <Setter TargetName="Circle" Property="BorderBrush" Value="{DynamicResource LiveBrush}" />
+                                    <Setter TargetName="Num" Property="Visibility" Value="Collapsed" />
+                                    <Setter TargetName="Check" Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                    <Setter TargetName="Circle" Property="Background" Value="{DynamicResource AccentBrush}" />
+                                    <Setter TargetName="Circle" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                    <Setter TargetName="Num" Property="Visibility" Value="Visible" />
+                                    <Setter TargetName="Num" Property="Foreground" Value="White" />
+                                    <Setter TargetName="Check" Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </DockPanel>
+        </Border>
+
+        <!-- Current step -->
+        <DockPanel Grid.Column="1" Margin="30,24,30,18">
+            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,18">
+                <TextBlock Text="{Binding StepText}" Style="{StaticResource Muted}" Margin="0,0,0,4" />
+                <TextBlock Text="{Binding Current.Heading}" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding Current.Intro}" Style="{StaticResource Muted}" FontSize="13.5" LineHeight="21"
+                           Margin="0,8,0,0" MaxWidth="780" HorizontalAlignment="Left" />
+            </StackPanel>
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Style="{StaticResource ToolButton}" Content="Back" Command="{Binding BackCommand}" MinWidth="96" />
+                    <Button Style="{StaticResource AccentToolButton}" Content="{Binding NextText}" Command="{Binding NextCommand}" MinWidth="110" IsDefault="True" />
+                </StackPanel>
+                <TextBlock Text="{Binding ErrorText}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0" />
+            </DockPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
+                <ContentControl Content="{Binding Current}" Focusable="False" />
+            </ScrollViewer>
+        </DockPanel>
+    </Grid>
+</Window>

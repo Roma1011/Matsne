@@ -882,9 +882,9 @@ The panel accepts `--allow-capture` (for that run, its windows appear in screens
 | Encrypted Streamlabs token for alerts | `%APPDATA%\Matsne\streamlabs-alerts.secret` |
 | Encrypted permission for Twitch alerts | `%APPDATA%\Matsne\twitch-alerts.secret` |
 | Settings of an AI program before it was connected | beside its settings file, ending in `.before-matsne` |
-| Profile of the clean browser | `%LOCALAPPDATA%\TeachingStudio\DemoBrowserProfile` |
+| Profile of the clean browser | `%LOCALAPPDATA%\Matsne\DemoBrowserProfile` |
 | OBS backups | `%APPDATA%\obs-studio-backups\` |
-| Build output | `%LOCALAPPDATA%\TeachingStudio\build` (kept out of OneDrive) |
+| Build output | `%LOCALAPPDATA%\Matsne\build` (kept out of OneDrive) |
 
 ---
 
@@ -925,12 +925,12 @@ The panel accepts `--allow-capture` (for that run, its windows appear in screens
 The project needs the .NET 10 SDK on Windows 10 2004 or later.
 
 ```
-dotnet build TeachingStudio.slnx
-dotnet run --project tests\TeachingStudio.Tests
+dotnet build Matsne.slnx
+dotnet run --project tests\Matsne.Tests
 .\build-setup.ps1 -OutDir C:\Matsne-setup
 ```
 
-The tests need no other package. `dotnet run --project tests\TeachingStudio.Tests -- --pictures <folder> dark` (or `light`) draws every
+The tests need no other package. `dotnet run --project tests\Matsne.Tests -- --pictures <folder> dark` (or `light`) draws every
 window of the panel into PNG files, without showing it, for looking at a change in all sizes.
 
 `build-setup.ps1` publishes the app and the command line together with .NET, zips them with this README and embeds the
@@ -942,22 +942,22 @@ Security fixes for .NET reach your users only with a new version of Matsne: upda
 
 The solution has six projects:
 
-- **TeachingStudio.Core**: the OBS WebSocket 5 client (authentication, requests, events), window
+- **Matsne.Core**: the OBS WebSocket 5 client (authentication, requests, events), window
   discovery and matching (Win32), slide-show geometry, studio configuration, provisioning, the built-in
   engine's live captures and the controller. It has no UI and no NuGet dependencies.
-- **TeachingStudio.App**: the WPF control panel (.NET 10, dark and light, MVVM). It contains the
+- **Matsne.App**: the WPF control panel (.NET 10, dark and light, MVVM). It contains the
   view models, the hotkey service (RegisterHotKey on a message-only window) and the capture guard
   (SetWindowDisplayAffinity).
-- **TeachingStudio.Cli**: the command line for setup, diagnostics and automation.
-- **TeachingStudio.Setup**: the installer wizard (WPF on .NET Framework 4.8, which every supported Windows has). It installs per user, backs up before updating, never
+- **Matsne.Cli**: the command line for setup, diagnostics and automation.
+- **Matsne.Setup**: the installer wizard (WPF on .NET Framework 4.8, which every supported Windows has). It installs per user, backs up before updating, never
   closes a running Matsne, registers in Installed apps and uninstalls only what it installed.
-- **TeachingStudio.Engine**: the built-in engine's capture: windows (Windows Graphics Capture) and cameras
+- **Matsne.Engine**: the built-in engine's capture: windows (Windows Graphics Capture) and cameras
   (Media Foundation), recording, and the live stream (H.264 and AAC over RTMPS), through COM directly, with no NuGet packages.
-- **TeachingStudio.Tests**: the tests, and the pictures of the windows.
+- **Matsne.Tests**: the tests, and the pictures of the windows.
 
 **Alerts from Twitch.** Every program that lets people sign in to Twitch has to be registered there once: at
 <https://dev.twitch.tv/console>, *Register Your Application*, with the client type **Public**. Put the *Client ID* it shows into
-`Matsne` in `src/TeachingStudio.Core/Alerts/TwitchAccount.cs`, or, to try it, into `studio.json` as `"TwitchClientId"` under `"Alerts"`.
+`Matsne` in `src/Matsne.Core/Alerts/TwitchAccount.cs`, or, to try it, into `studio.json` as `"TwitchClientId"` under `"Alerts"`.
 The Client ID is no secret. Without one, *Go live* does not offer the sign-in.
 
 ---

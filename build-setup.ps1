@@ -32,17 +32,17 @@ function Publish([string] $Project, [string] $To, [string[]] $More) {
 try {
     # .NET comes with the programs; its messages only in English, like the programs themselves.
     $withDotNet = '-r', 'win-x64', '--self-contained', 'true', '-p:SatelliteResourceLanguages=en'
-    Publish TeachingStudio.App $app $withDotNet
+    Publish Matsne.App $app $withDotNet
     # Both programs share the .NET of the app. The command line's own has a WindowsBase.dll without WPF, so only its own files are taken.
-    Publish TeachingStudio.Cli "$stage\cli" $withDotNet
+    Publish Matsne.Cli "$stage\cli" $withDotNet
     Copy-Item "$stage\cli\Matsne.Cli.*" $app
-    Publish TeachingStudio.Setup "$stage\uninstaller" @()
+    Publish Matsne.Setup "$stage\uninstaller" @()
     Copy-Item "$stage\uninstaller\MatsneSetup.exe" $app
     Copy-Item -LiteralPath "$root\README.md" -Destination $app
 
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [IO.Compression.ZipFile]::CreateFromDirectory($app, $zip, [IO.Compression.CompressionLevel]::SmallestSize, $false)
-    Publish TeachingStudio.Setup "$stage\setup" @("-p:PayloadZip=$zip")
+    Publish Matsne.Setup "$stage\setup" @("-p:PayloadZip=$zip")
 
     # The try-out. A program that looks for the .NET of this computer is sent to an empty folder and finds none, as on a
     # new computer. (The folder has to exist: otherwise Windows' usual place is searched after all.)

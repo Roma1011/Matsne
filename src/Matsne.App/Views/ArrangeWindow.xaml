@@ -1,0 +1,124 @@
+<Window x:Class="Matsne.App.Views.ArrangeWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:Matsne.App.ViewModels"
+        xmlns:views="clr-namespace:Matsne.App.Views"
+        mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:ArrangeViewModel}"
+        Title="{Binding WindowTitle, Mode=OneWay}" Width="1240" Height="720" MinWidth="860" MinHeight="560"
+        WindowStartupLocation="CenterOwner" Style="{StaticResource StudioWindow}">
+    <Window.InputBindings>
+        <KeyBinding Modifiers="Control" Key="Z" Command="{Binding UndoCommand}" />
+    </Window.InputBindings>
+    <Grid Margin="22,20,22,20">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition />
+            <ColumnDefinition Width="290" />
+        </Grid.ColumnDefinitions>
+
+        <DockPanel Margin="0,0,20,0">
+            <TextBlock DockPanel.Dock="Top" Text="{Binding Heading, Mode=OneWay}" Style="{StaticResource PageTitle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+            <TextBlock DockPanel.Dock="Top" Text="{Binding Note, Mode=OneWay}" Style="{StaticResource Muted}" Margin="0,4,0,14" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock DockPanel.Dock="Bottom" Text="{Binding Problem}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorBrush}" Margin="0,10,0,0" AutomationProperties.LiveSetting="Assertive"
+                       Visibility="{Binding Problem, Converter={StaticResource NullToCollapsed}}" />
+            <Border Background="{DynamicResource WellBrush}" CornerRadius="12">
+                <Grid>
+                    <Viewbox x:Name="StageHost" Margin="14" Stretch="Uniform" />
+                    <views:ArrangeSurface x:Name="Surface" Room="14" AutomationProperties.Name="The picture. The arrow keys move what is chosen in the list." />
+                </Grid>
+            </Border>
+        </DockPanel>
+
+        <DockPanel Grid.Column="1">
+            <TextBlock DockPanel.Dock="Top" Text="Put over the scene" Style="{StaticResource SectionTitle}" />
+            <UniformGrid DockPanel.Dock="Top" Columns="3" Margin="-3,0,-3,20">
+                <Button Style="{StaticResource ToolButton}" Margin="3,0" Padding="4,10" Command="{Binding AddPictureCommand}" ToolTip="A logo, a frame or any other picture from a file. Transparent parts stay transparent.">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE8B9;" FontSize="18" HorizontalAlignment="Center" />
+                        <TextBlock Text="Picture" Margin="0,6,0,0" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource ToolButton}" Margin="3,0" Padding="4,10" Command="{Binding AddTextCommand}" ToolTip="Your name, the topic, a line of text">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE8D2;" FontSize="18" HorizontalAlignment="Center" />
+                        <TextBlock Text="Text" Margin="0,6,0,0" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="WindowButton" Style="{StaticResource ToolButton}" Margin="3,0" Padding="4,10" Click="OnAddWindow" ToolTip="One more open window, such as the chat">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE737;" FontSize="18" HorizontalAlignment="Center" />
+                        <TextBlock Text="Window" Margin="0,6,0,0" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+            </UniformGrid>
+
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+                <Button DockPanel.Dock="Right" Style="{StaticResource AccentToolButton}" Content="Done" MinWidth="84" Click="OnDone" IsCancel="True" />
+                <StackPanel Orientation="Horizontal">
+                    <Button Style="{StaticResource ToolButton}" Margin="0" Content="Undo" Command="{Binding UndoCommand}" ToolTip="Takes back the last change (Ctrl+Z)" />
+                    <Button Style="{StaticResource ToolButton}" Content="Reset" Command="{Binding ResetCommand}" ToolTip="Puts the windows of the scene back where they were at first. What you put over them stays." />
+                </StackPanel>
+            </DockPanel>
+
+            <TextBlock DockPanel.Dock="Top" Text="In the picture" Style="{StaticResource SectionTitle}" />
+
+            <StackPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+                <TextBlock Text="{Binding SelectedHint, Mode=OneWay}" Style="{StaticResource Muted}">
+                    <TextBlock.Visibility>
+                        <Binding Path="SelectedHint" Mode="OneWay" Converter="{StaticResource NullToCollapsed}" />
+                    </TextBlock.Visibility>
+                </TextBlock>
+
+                <StackPanel Visibility="{Binding IsText, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" Margin="0,0,0,10">
+                    <TextBox x:Name="TextField" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="96" VerticalScrollBarVisibility="Auto" MaxLength="400" AutomationProperties.Name="The text" />
+                    <DockPanel Margin="0,10,0,0">
+                        <CheckBox DockPanel.Dock="Right" IsChecked="{Binding OnCard}" Content="Dark card" MinWidth="0" ToolTip="Puts a dark card behind the text, so it can be read over anything" />
+                        <ItemsControl ItemsSource="{Binding Colors}" Focusable="False" VerticalAlignment="Center">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:TextColorChoice}">
+                                    <Button Command="{Binding Command}" Width="24" Height="24" Margin="0,0,3,0" Cursor="Hand" ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}" FocusVisualStyle="{StaticResource FocusRing}">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Grid Background="Transparent">
+                                                    <Ellipse x:Name="Ring" Stroke="{DynamicResource AccentTextBrush}" StrokeThickness="2" Visibility="{Binding IsChosen, Converter={StaticResource BoolToVisibility}}" />
+                                                    <Ellipse Margin="4" Fill="{Binding Brush}" Stroke="{DynamicResource LineStrongBrush}" StrokeThickness="1" />
+                                                </Grid>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </DockPanel>
+                </StackPanel>
+
+                <CheckBox IsChecked="{Binding InEveryScene}" Content="In every scene" Margin="0,0,0,10" Visibility="{Binding IsExtra, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+
+                <WrapPanel Margin="0,0,0,-6">
+                    <Button Style="{StaticResource ToolButton}" Margin="0,0,6,6" Content="Fill the picture" Command="{Binding FillCommand}" Visibility="{Binding CanFill, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Style="{StaticResource ToolButton}" Margin="0,0,6,6" Content="Forward" Command="{Binding ForwardCommand}" ToolTip="In front of what covers it" Visibility="{Binding IsExtra, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Style="{StaticResource ToolButton}" Margin="0,0,6,6" Content="Back" Command="{Binding BackwardCommand}" ToolTip="Behind what it covers" Visibility="{Binding IsExtra, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Style="{StaticResource ToolButton}" Margin="0,0,6,6" Content="Take off" Command="{Binding RemoveCommand}" ToolTip="Takes it off the picture (Delete)" Visibility="{Binding IsExtra, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                </WrapPanel>
+            </StackPanel>
+
+            <ListBox ItemsSource="{Binding Parts}" SelectedItem="{Binding Selected}" ItemContainerStyle="{StaticResource ListRow}" Background="Transparent" BorderThickness="0" Padding="0"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="What is in the picture, the front one first">
+                <ListBox.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:ArrangePart}">
+                        <DockPanel>
+                            <TextBlock Style="{StaticResource Icon}" Text="{Binding Icon}" Foreground="{DynamicResource MutedBrush}" FontSize="15" Margin="0,0,11,0" />
+                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+    </Grid>
+</Window>

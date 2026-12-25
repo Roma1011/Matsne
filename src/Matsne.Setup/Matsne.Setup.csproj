@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    MatsneSetup.exe: the installer wizard. build-setup.ps1 publishes the app and the command line, zips them
+    and passes the zip as PayloadZip, which is embedded here as "payload.zip". Built without it (a plain solution
+    build), Setup only removes Matsne and has nothing to install: that is the uninstaller in the install folder.
+
+    Setup runs on .NET Framework 4.8, which is part of every Windows that Matsne supports. So it starts on a
+    computer without any .NET of its own, and Matsne's .NET 10 is in the download only once.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>MatsneSetup</AssemblyName>
+    <RootNamespace>Matsne.Setup</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\Matsne.App\Assets\Matsne.ico</ApplicationIcon>
+    <Product>Matsne Setup</Product>
+    <DebugType>embedded</DebugType>
+    <!-- One file: no MatsneSetup.exe.config beside it. -->
+    <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
+    <DefineConstants>$(DefineConstants);SETUP</DefineConstants>
+  </PropertyGroup>
+  <!-- Compiled against the .NET Framework in Windows itself: no developer pack and no NuGet package is needed. -->
+  <PropertyGroup>
+    <WindowsDotNet>$(SystemRoot)\Microsoft.NET\Framework64\v4.0.30319</WindowsDotNet>
+    <FrameworkPathOverride>$(WindowsDotNet)</FrameworkPathOverride>
+    <AssemblySearchPaths>$(AssemblySearchPaths);$(WindowsDotNet)\WPF</AssemblySearchPaths>
+    <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.IO.Compression" />
+    <Compile Include="..\Matsne.Core\Assistants\AssistantStop.cs" Link="AssistantStop.cs" />
+    <Resource Include="..\Matsne.App\Assets\logo.png" Link="Assets\logo.png" />
+    <Resource Include="..\Matsne.App\Assets\Matsne.ico" Link="Assets\Matsne.ico" />
+    <Page Include="..\Matsne.App\Themes\Dark.xaml" Link="Themes\Dark.xaml" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(PayloadZip)' != ''">
+    <EmbeddedResource Include="$(PayloadZip)" LogicalName="payload.zip" />
+  </ItemGroup>
+</Project>

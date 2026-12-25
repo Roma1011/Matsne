@@ -1,11 +1,11 @@
 <Project>
   <!--
-    Build output goes to %LOCALAPPDATA%\TeachingStudio\build instead of bin/obj folders,
+    Build output goes to %LOCALAPPDATA%\Matsne\build instead of bin/obj folders,
     so OneDrive does not sync compiler output from this Desktop folder.
   -->
   <PropertyGroup>
     <UseArtifactsOutput>true</UseArtifactsOutput>
-    <ArtifactsPath>$(LOCALAPPDATA)\TeachingStudio\build</ArtifactsPath>
+    <ArtifactsPath>$(LOCALAPPDATA)\Matsne\build</ArtifactsPath>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

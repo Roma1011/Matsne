@@ -1,0 +1,232 @@
+<Window x:Class="Matsne.App.Views.AddSceneWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:Matsne.App.ViewModels"
+        xmlns:views="clr-namespace:Matsne.App.Views"
+        mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:AddSceneViewModel}"
+        Title="{Binding WindowTitle}" Width="880" Height="690" MinWidth="620" MinHeight="500"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Style="{StaticResource StudioWindow}">
+
+    <Window.Resources>
+        <!-- One kind of thing on the first page -->
+        <Style x:Key="KindCard" TargetType="Button" BasedOn="{StaticResource SceneTile}">
+            <Setter Property="Padding" Value="16,14" />
+            <Setter Property="Margin" Value="0,0,12,12" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+        </Style>
+
+        <!-- A window or a source on the second page: green would say live, so the chosen one is violet. -->
+        <Style x:Key="PartCard" TargetType="Button" BasedOn="{StaticResource SceneTile}">
+            <Setter Property="Width" Value="196" />
+            <Setter Property="Margin" Value="0,0,10,10" />
+            <Setter Property="Padding" Value="7,7,7,9" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsChosen}" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                    <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="HalfButton" TargetType="Button" BasedOn="{StaticResource ToolButton}">
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                    <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="24,18,24,18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <DockPanel Margin="0,0,0,16">
+            <Button DockPanel.Dock="Left" Style="{StaticResource QuietButton}" Command="{Binding BackCommand}" Margin="-8,0,6,0" VerticalAlignment="Top" AutomationProperties.Name="Back" ToolTip="Back to all kinds"
+                    Visibility="{Binding CanGoBack, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE72B;" />
+            </Button>
+            <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Command="{Binding RefreshCommand}" VerticalAlignment="Top"
+                    ToolTip="Take new pictures of the windows. Windows you open or close appear by themselves."
+                    Visibility="{Binding OffersWindows, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE72C;" VerticalAlignment="Center" />
+                    <TextBlock Text="Refresh" Margin="8,0,0,0" />
+                </StackPanel>
+            </Button>
+            <StackPanel>
+                <TextBlock Text="{Binding Heading}" FontFamily="{StaticResource DisplayFont}" FontSize="21" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Explanation}" Style="{StaticResource Muted}" Margin="0,4,12,0" />
+            </StackPanel>
+        </DockPanel>
+
+        <!-- The two halves: a click below fills the marked one -->
+        <Grid Grid.Row="1" Margin="0,0,0,14" Visibility="{Binding IsSplit, Converter={StaticResource BoolToVisibility}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Button Style="{StaticResource HalfButton}" Tag="{Binding IsLeftActive}" Command="{Binding LeftCommand}" AutomationProperties.Name="{Binding LeftName, StringFormat=Left half: {0}}">
+                <StackPanel>
+                    <TextBlock Text="Left half" FontSize="12" Foreground="{DynamicResource MutedBrush}" />
+                    <TextBlock Text="{Binding LeftName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                </StackPanel>
+            </Button>
+            <Button Grid.Column="1" Style="{StaticResource QuietButton}" Command="{Binding SwapCommand}" Margin="6,0" ToolTip="Swap the two halves" AutomationProperties.Name="Swap the two halves">
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE8AB;" />
+            </Button>
+            <Button Grid.Column="2" Style="{StaticResource HalfButton}" Tag="{Binding IsRightActive}" Command="{Binding RightCommand}" AutomationProperties.Name="{Binding RightName, StringFormat=Right half: {0}}">
+                <StackPanel>
+                    <TextBlock Text="Right half" FontSize="12" Foreground="{DynamicResource MutedBrush}" />
+                    <TextBlock Text="{Binding RightName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <!-- First page: what kind of thing -->
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,0,-12,0" Visibility="{Binding IsChoosingKind, Converter={StaticResource BoolToVisibility}}">
+            <ItemsControl ItemsSource="{Binding Kinds}" Focusable="False" KeyboardNavigation.DirectionalNavigation="Contained">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="3" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:TileKind}">
+                        <Button Style="{StaticResource KindCard}" Command="{Binding Command}" IsEnabled="{Binding CanAdd}" MinHeight="132" AutomationProperties.Name="{Binding}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Text="On the panel" FontSize="12" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"
+                                               Visibility="{Binding IsAdded, Converter={StaticResource BoolToVisibility}}" />
+                                    <Border Width="40" Height="40" CornerRadius="10" Background="{DynamicResource AccentSoftBrush}" HorizontalAlignment="Left">
+                                        <TextBlock Style="{StaticResource Icon}" Text="{Binding Icon}" FontSize="19" Foreground="{DynamicResource AccentTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                </DockPanel>
+                                <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,0" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Detail}" Style="{StaticResource Muted}" FontSize="12.5" Margin="0,3,0,0" />
+                            </StackPanel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <!-- Second page: which window -->
+        <ScrollViewer x:Name="PartsScroller" Grid.Row="2" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,0,-10,0" Visibility="{Binding OffersWindows, Converter={StaticResource BoolToVisibility}}">
+            <ItemsControl x:Name="Parts" ItemsSource="{Binding Choices}" Focusable="False" KeyboardNavigation.DirectionalNavigation="Contained">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:PartChoice}">
+                        <Button Style="{StaticResource PartCard}" Command="{Binding DataContext.PickCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                MouseDoubleClick="OnDoubleClick" ToolTip="{Binding ToolTip}" AutomationProperties.Name="{Binding}">
+                            <StackPanel>
+                                <Border Height="100" CornerRadius="6" Background="{DynamicResource BgBrush}" ClipToBounds="True">
+                                    <Grid>
+                                        <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="28" Foreground="{DynamicResource AccentTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   Visibility="{Binding HasGlyph, Converter={StaticResource BoolToVisibility}}" />
+                                        <Image Source="{Binding LargeIcon}" Width="48" Height="48" RenderOptions.BitmapScalingMode="HighQuality" />
+                                        <TextBlock Text="{Binding Placeholder}" Style="{StaticResource Muted}" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        <Image Source="{Binding Picture}" Stretch="Uniform" StretchDirection="DownOnly" RenderOptions.BitmapScalingMode="HighQuality" />
+                                        <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="5" CornerRadius="6" Padding="8,2,8,3" Background="{DynamicResource AccentBrush}"
+                                                Visibility="{Binding IsChosen, Converter={StaticResource BoolToVisibility}}">
+                                            <TextBlock Text="{Binding Mark}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource OnAccentBrush}" />
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="3,8,3,0" />
+                                <DockPanel Margin="3,3,3,0">
+                                    <Image Source="{Binding Icon}" Width="16" Height="16" Margin="0,0,6,0" RenderOptions.BitmapScalingMode="HighQuality">
+                                        <Image.Style>
+                                            <Style TargetType="Image">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Icon}" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Image.Style>
+                                    </Image>
+                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Muted}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
+                            </StackPanel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+        <TextBlock Grid.Row="2" Style="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Text="No window is open. Open the program you want to show, and it appears here by itself. Or give its path below."
+                   Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}" />
+
+        <!-- Second page of a picture -->
+        <DockPanel Grid.Row="2" Visibility="{Binding IsPicture, Converter={StaticResource BoolToVisibility}}">
+            <Button DockPanel.Dock="Bottom" Style="{StaticResource ToolButton}" Command="{Binding ChoosePictureCommand}" Content="Choose another picture…" HorizontalAlignment="Center" Margin="0,12,0,0" />
+            <views:AspectBox Radius="10">
+                <Grid Background="{DynamicResource WellBrush}">
+                    <Image Source="{Binding Picture}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="The chosen picture" />
+                </Grid>
+            </views:AspectBox>
+        </DockPanel>
+
+        <!-- Name, hotkey and what to do -->
+        <StackPanel Grid.Row="3" Margin="0,14,0,0">
+            <!-- A program that is not open now -->
+            <DockPanel Margin="0,0,0,14" Visibility="{Binding OffersWindows, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock DockPanel.Dock="Top" Text="Not open now? Paste the program's path here, or find it with Browse." Style="{StaticResource Muted}" FontSize="12" Margin="1,0,0,4" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Command="{Binding BrowseProgramCommand}" Content="Browse…" Margin="8,0,0,0" ToolTip="Choose a program or a shortcut to one" />
+                <TextBox x:Name="PathBox" Text="{Binding ProgramPath, UpdateSourceTrigger=PropertyChanged}" LostKeyboardFocus="OnPathLeft" AutomationProperties.Name="Path of the program">
+                    <TextBox.InputBindings>
+                        <KeyBinding Key="Enter" Command="{Binding UsePathCommand}" />
+                    </TextBox.InputBindings>
+                </TextBox>
+            </DockPanel>
+            <Button Style="{StaticResource QuietButton}" Command="{Binding BringBackCommand}" HorizontalAlignment="Left" Margin="-9,-6,0,0" Foreground="{DynamicResource AccentTextBrush}" Content="Bring back the scenes from before"
+                    Visibility="{Binding OffersEarlier, Converter={StaticResource BoolToVisibility}}" />
+            <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource WarnBrush}" TextWrapping="Wrap" Margin="0,0,0,10" AutomationProperties.LiveSetting="Assertive"
+                       Visibility="{Binding Problem, Converter={StaticResource NullToCollapsed}}" />
+            <Grid Visibility="{Binding IsChoosing, Converter={StaticResource BoolToVisibility}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MaxWidth="300" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="Name on the panel" Style="{StaticResource Muted}" FontSize="12" Margin="1,0,0,4" />
+                    <TextBox x:Name="NameBox" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" MaxLength="60" AutomationProperties.Name="Name on the panel" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="12,0,0,0" Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="Hotkey" Style="{StaticResource Muted}" FontSize="12" Margin="1,0,0,4" />
+                    <StackPanel Orientation="Horizontal">
+                        <TextBox Width="150" Text="{Binding Hotkey, Mode=TwoWay}" IsReadOnly="True" IsReadOnlyCaretVisible="False" Cursor="Hand" ToolTip="Click, then press the new keys. Backspace empties it."
+                                 PreviewKeyDown="OnHotkeyKeyDown" GotKeyboardFocus="OnHotkeyFocus" LostKeyboardFocus="OnHotkeyBlur" AutomationProperties.Name="Hotkey" />
+                        <Button Style="{StaticResource QuietButton}" Command="{Binding NoHotkeyCommand}" ToolTip="No hotkey" AutomationProperties.Name="No hotkey">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="12" />
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+                <TextBlock Grid.Column="2" Text="{Binding Hint}" Style="{StaticResource Muted}" FontSize="12.5" VerticalAlignment="Bottom" Margin="16,0,10,7" MaxHeight="52" />
+                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Bottom">
+                    <Button Style="{StaticResource ToolButton}" Content="Cancel" IsCancel="True" Click="OnCancel" />
+                    <Button Style="{StaticResource AccentToolButton}" Command="{Binding ConfirmCommand}" Content="{Binding ConfirmText}" IsDefault="True" MinWidth="130" />
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </Grid>
+</Window>

@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Matsne.App/Matsne.App.csproj" />
+    <Project Path="src/Matsne.Cli/Matsne.Cli.csproj" />
+    <Project Path="src/Matsne.Core/Matsne.Core.csproj" />
+    <Project Path="src/Matsne.Engine/Matsne.Engine.csproj" />
+    <Project Path="src/Matsne.Setup/Matsne.Setup.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Matsne.Tests/Matsne.Tests.csproj" />
+  </Folder>
+</Solution>
