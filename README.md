@@ -1,9 +1,15 @@
 # Matsne
 
+![The logo of Matsne: a swallow that beats its wings, with small swallows flying past](docs/images/matsne.gif)
+
 A control panel for presenting, teaching and streaming live, in Google Meet or any other call that can share a window. Viewers see one
 1920×1080 picture, the **audience view**, and nothing else: never your desktop, notifications, other browser tabs or
 private windows. You choose what is in it with one click or a hotkey: any program, slides, two windows side by side, a
 clean browser, your camera, a picture, a whiteboard or a break with a countdown.
+
+![The panel of Matsne, switching from slides to a racing game, to two windows side by side, to an editor with the pen, and to a starting picture](docs/images/panel.gif)
+
+The large picture on the left is what viewers see. The tiles on the right are your scenes: click one, and viewers see it.
 
 - **A panel you fill yourself**: it starts empty, and holds only what you add to it.
 - **Sessions with a plan**: parts with their minutes, the picture that belongs to each, and notes only you see.
@@ -14,6 +20,16 @@ clean browser, your camera, a picture, a whiteboard or a break with a countdown.
 - **AI assistants** such as Claude can fill the panel for you: connect one, and say what you need.
 - **Recording** of exactly what viewers see, with chapters, snapshots, and a summary page to send afterwards.
 
+What viewers see, in a few examples:
+
+| A message over a game, with you in the corner | A link with its QR code |
+|:---|:---|
+| ![A racing game with the camera in the corner and a message at the bottom](docs/images/card-message.webp) | ![A slide with a card that holds a QR code](docs/images/card-link.webp) |
+| **Zoom, for text that is too small** | **A spotlight on what you talk about** |
+| ![Enlarged code in an editor](docs/images/tool-zoom.webp) | ![An editor, dark except for a bright circle](docs/images/tool-spotlight.webp) |
+| **A picture and a timer before you start** | **A break that says when you are back** |
+| ![A picture that says "We start in a few minutes", with a timer](docs/images/card-timer.webp) | ![A countdown and the time when the break ends](docs/images/break.webp) |
+
 Matsne builds the picture itself, with its **built-in engine**; nothing else has to be installed. It can also
 drive OBS Studio (Settings, *Engine*; see [Built-in engine and OBS](#built-in-engine-and-obs)).
 
@@ -22,11 +38,11 @@ Matsne is free software under the [GNU GPL](#license).
 Until version 2.11 the program was called ShowBright, and until version 2.0 Teaching Studio.
 
 ```
- PowerPoint ─┐
- Editor ─────┤  window capture   ┌───────────── Matsne ────────────┐   Audience view       ┌─── Meet ──────┐
- Any program ┼─────────────────► │ scenes, pen, cards, whiteboard, │ ─────────────────────► │ Present now,  │
- Browser ────┤  (per window)     │ camera corner, hotkeys          │   exactly 1920×1080    │ A window      │
- Camera ─────┘                   └─────────────────────────────────┘                        └───────────────┘
+ PowerPoint ──┐   each    ┌────────── Matsne ──────────┐            ┌──── Meet ────┐
+ Editor ──────┤  window   │ scenes, pen, cards,        │  audience  │ Present now, │
+ Any program ─┼─────────► │ whiteboard, camera corner, │ ─────────► │ A window     │
+ Browser ─────┤  by       │ hotkeys                    │  view,     └──────────────┘
+ Camera ──────┘  itself   └────────────────────────────┘  1920×1080
 ```
 
 With the OBS engine, OBS builds the same scenes, Matsne switches them over obs-websocket 5
@@ -222,6 +238,8 @@ Matsne sends the stream itself. No other program is needed.
 
 **Every other time**: click **Go live**, then **Go live** in the window. The key is saved.
 
+<img src="docs/images/go-live.webp" width="480" alt="The window while you are live on Twitch and YouTube, with what viewers hear and the state of the connection">
+
 - Viewers there see the **audience view** and nothing else, 1920×1080 at 60 pictures a second, a few seconds later than you.
   If the audience view is closed, it opens. Scenes, pen, cards, whiteboard and break work as always.
 - **More than Full HD:** YouTube also takes **1440p** and **4K**; choose it under *Picture* in the YouTube card. Windows and
@@ -269,6 +287,8 @@ The right side of the panel holds what you can show. It is empty at first: you d
    at once. For a program, click its window in the list, or [give its path](#a-program-that-is-not-open) when it is not open; for
    two side by side, choose one for each half; for a picture, choose the file.
 3. Give it a name if you like, and click **Add to the panel**.
+
+![The window for adding a scene, with the nine kinds of scenes](docs/images/add-scene.webp)
 
 Adding something never changes what viewers see. They see it when you click its tile or press its hotkey.
 
@@ -533,6 +553,8 @@ understands:
 > Prepare a session of an hour from this agenda, with the slides for the first half and the editor for the second.
 
 The first time, Matsne asks you in a small window whether the assistant may work here. Click **Allow**, and it goes on by itself.
+
+<img src="docs/images/assistant.webp" width="520" alt="Matsne asks whether Claude may work in it, with the buttons Not now and Allow">
 
 **Connecting:** **Settings**, *AI assistants*, **Connect** beside the program. Matsne knows Claude, Claude Code, Cursor, Visual
 Studio Code and Codex, and shows those it finds. Claude and Cursor have to be closed completely and opened again afterwards.
@@ -1047,3 +1069,6 @@ The installer also contains Microsoft's .NET, which has its own license; Setup p
 
 OBS Studio, Google Meet, Twitch, YouTube, Streamlabs and the other programs and services named here belong to their owners. Matsne
 is not connected with them.
+
+The racing game in the pictures is from the Forza series and belongs to Microsoft. It is shown as an example and is not under the
+license of Matsne.
