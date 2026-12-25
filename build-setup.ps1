@@ -61,6 +61,11 @@ try {
     Publish Matsne.Setup "$stage\uninstaller" @()
     Copy-Item "$stage\uninstaller\MatsneSetup.exe" $app
     Copy-Item -LiteralPath "$root\README.md" -Destination $app
+    Copy-Item -LiteralPath "$root\LICENSE" -Destination "$app\LICENSE.txt"
+    # .NET goes along, so its own licences do too.
+    $dotnet = Split-Path (Get-Command dotnet).Source
+    Copy-Item -LiteralPath "$dotnet\LICENSE.txt" -Destination "$app\DOTNET-LICENSE.txt"
+    Copy-Item -LiteralPath "$dotnet\ThirdPartyNotices.txt" -Destination "$app\DOTNET-NOTICES.txt"
     Sign 'Matsne' (Get-ChildItem "$app\Matsne*" -Include *.exe, *.dll -Exclude MatsneSetup.exe).FullName
     Sign 'Matsne Setup' "$app\MatsneSetup.exe"
 

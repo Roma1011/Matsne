@@ -17,6 +17,8 @@ clean browser, your camera, a picture, a whiteboard or a break with a countdown.
 Matsne builds the picture itself, with its **built-in engine**; nothing else has to be installed. It can also
 drive OBS Studio (Settings, *Engine*; see [Built-in engine and OBS](#built-in-engine-and-obs)).
 
+Matsne is free software under the [GNU GPL](#license).
+
 Until version 2.11 the program was called ShowBright, and until version 2.0 Teaching Studio.
 
 ```
@@ -53,6 +55,7 @@ With the OBS engine, OBS builds the same scenes, Matsne switches them over obs-w
 19. [Troubleshooting](#troubleshooting)
 20. [Building from source](#building-from-source)
 21. [Built-in engine and OBS](#built-in-engine-and-obs)
+22. [License](#license)
 
 ---
 
@@ -1030,3 +1033,17 @@ Limits:
 - Frames of the windows pass through the CPU once (GPU → memory → GPU). What is sent and recorded stays on the graphics card.
 - A picture larger than the screen is drawn in parts beside each other. When everything in it moves, about one picture in a hundred can be
   a frame apart at the seam. On a screen as large as the picture there is no seam.
+
+## License
+
+Copyright © 2026 Roma1011
+
+Matsne is free software: you may use it, share it and change it under the terms of the GNU General Public License,
+version 3 or (at your option) any later version. Whoever passes on a changed Matsne passes on its source code under the same
+license. It comes without any warranty. The full text is in [LICENSE](LICENSE).
+
+The installer also contains Microsoft's .NET, which has its own license; Setup puts it beside the program
+(`DOTNET-LICENSE.txt`, `DOTNET-NOTICES.txt`).
+
+OBS Studio, Google Meet, Twitch, YouTube, Streamlabs and the other programs and services named here belong to their owners. Matsne
+is not connected with them.
